@@ -354,3 +354,6 @@ h3 { font-size: 17px; font-weight: 600; }
 .delta { font-family: var(--display); font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
 .delta.up { background: rgba(74, 159, 240, 0.2); color: #9cc9f7; }
 .delta.down { background: rgba(224, 122, 46, 0.2); color: #f0b07e; }
+
+/* Google draws its button in an iframe; a dark page scheme gives that iframe a white backdrop */
+.gsi { color-scheme: light; }
