@@ -3,15 +3,17 @@ import type { Modifiers } from '../../../shared/game.ts';
 import { ROUND_OPTIONS } from '../../../shared/protocol.ts';
 
 export function Seg<T extends string | number>({
-  value, onChange, options, disabled,
+  value, onChange, options, disabled, tiles,
 }: {
   value: T;
   onChange?(v: T): void;
   options: { value: T; title: string; desc?: string }[];
   disabled?: boolean;
+  /** Roomy tile grid for options with descriptions: two columns on a phone. */
+  tiles?: boolean;
 }) {
   return (
-    <div className="seg">
+    <div className={tiles ? 'seg tiles' : 'seg'}>
       {options.map((o) => (
         <button
           key={String(o.value)}

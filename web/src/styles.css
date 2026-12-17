@@ -124,6 +124,13 @@ h3 { font-size: 17px; font-weight: 600; }
 .seg button[aria-pressed='true'] { border-color: var(--glint); background: rgba(255, 200, 58, 0.1); }
 .seg .t { display: block; font-weight: 700; font-size: 16px; }
 .seg .d { display: block; color: var(--mist-dim); font-size: 13px; line-height: 1.3; margin-top: 2px; }
+.seg.tiles { gap: 10px; }
+.seg.tiles button { flex: 1 1 180px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-start; }
+.seg.tiles .d { margin-top: 4px; line-height: 1.35; }
+@media (max-width: 560px) {
+  .seg.tiles { display: grid; grid-template-columns: 1fr 1fr; }
+  .seg.tiles button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .toggle {
   display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; cursor: pointer;
   background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; text-align: left; color: #fff; width: 100%;

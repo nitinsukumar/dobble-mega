@@ -214,6 +214,7 @@ export function Solo() {
           <section style={{ marginTop: 22 }}>
             <h3>Mode</h3>
             <Seg
+              tiles
               value={settings.mode}
               onChange={(mode) => update({ mode })}
               options={[
@@ -259,6 +260,7 @@ export function Solo() {
               <section>
                 <h3>Bot speed</h3>
                 <Seg
+                  tiles
                   value={settings.level}
                   onChange={(level) => update({ level })}
                   options={[
