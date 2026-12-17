@@ -8,4 +8,4 @@ cd "$(dirname "$0")/.."
 rsync -az --delete \
   --exclude node_modules --exclude dist --exclude data --exclude .git --exclude '*.db*' --exclude .env \
   ./ "$VPS:$DIR/"
-ssh "$VPS" "cd $DIR/deploy && docker compose up -d --build && docker compose ps"
+ssh "$VPS" "cd $DIR/deploy && docker compose up -d --build && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && docker compose ps"

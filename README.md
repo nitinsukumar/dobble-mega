@@ -66,4 +66,4 @@ The SQLite database is in the `glint_data` volume.
 VPS=root@<vps-ip> ./deploy/deploy.sh
 ```
 
-To add another game, add a service to `deploy/compose.yaml` and a `handle /<game>*` block to `deploy/Caddyfile`.
+To add another game, add a service to `deploy/compose.yaml` and a `handle /<game>*` block to `deploy/caddy/Caddyfile`.

@@ -8,6 +8,6 @@
 
 	# No hub page yet: send the root to the first game.
 	handle {
-		redir /glint/ 302
+		redir * /glint/ 302
 	}
 }
