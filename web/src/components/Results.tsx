@@ -16,8 +16,11 @@ export function Results({ view, you, colors, actions, note }: Props) {
   const mine = st.find((s) => s.id === you)!;
   const deck = DECKS[view.config.deck];
   const sprint = view.config.mode === 'sprint';
+  const training = view.config.mode === 'training';
   const winner = st[0];
-  const headline = sprint
+  const headline = training
+    ? 'Drill done'
+    : sprint
     ? 'Time’s up'
     : st.length === 1
       ? 'Deck cleared'
@@ -31,12 +34,20 @@ export function Results({ view, you, colors, actions, note }: Props) {
     <div className="results" role="dialog" aria-label="Results">
       <div className="results-inner">
         <p className="muted" style={{ margin: 0 }}>
-          {sprint ? 'Sprint' : 'Rush'}, {deck.name} deck
+          {training ? 'Training' : sprint ? 'Sprint' : st.length === 1 ? 'Solo' : 'Rush'}, {deck.name} deck
           {view.config.modifiers.mono ? ', greyscale' : ''}
           {view.config.modifiers.spin ? ', spinning' : ''}
         </p>
         <h1 style={{ marginTop: 6 }}>{headline}</h1>
-        {sprint ? (
+        {training ? (
+          <div style={{ margin: '22px 0' }}>
+            <div className="bigscore">{(mine.avgReactionMs / 1000).toFixed(2)}s</div>
+            <p className="lede" style={{ marginTop: 6 }}>
+              average per match over {mine.score} matches. Fastest {ms(mine.fastestMs)}
+              {mine.wrong ? `, ${mine.wrong} wrong ${mine.wrong === 1 ? 'tap' : 'taps'}` : ', no wrong taps'}.
+            </p>
+          </div>
+        ) : sprint ? (
           <div style={{ margin: '22px 0' }}>
             <div className="bigscore">{mine.score}</div>
             <p className="lede" style={{ marginTop: 6 }}>

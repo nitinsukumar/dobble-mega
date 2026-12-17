@@ -3,13 +3,17 @@ import { api, setSession, ApiError } from '../api.ts';
 
 interface Props {
   onClose(): void;
-  /** called once the player has a name, after they've seen their recovery code */
+  /** called once the player is in, after they've seen their recovery code */
   onDone?(): void;
-  reason?: string;
+  /** with an invite, the player picks a new name; without, they sign in with a recovery code */
+  invite?: string;
+  invitedBy?: string;
+  /** a modal over the page, or inline on a page of its own */
+  inline?: boolean;
 }
 
-export function NameGate({ onClose, onDone, reason }: Props) {
-  const [mode, setMode] = useState<'new' | 'existing'>('new');
+export function NameGate({ onClose, onDone, invite, invitedBy, inline }: Props) {
+  const joining = !!invite;
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -22,8 +26,8 @@ export function NameGate({ onClose, onDone, reason }: Props) {
     setBusy(true);
     setError('');
     try {
-      if (mode === 'new') {
-        const res = await api.createUser(name.trim());
+      if (joining) {
+        const res = await api.createUser(name.trim(), invite!);
         setSession({ token: res.token, user: res.user });
         setRecovery(res.recoveryCode);
       } else {
@@ -33,91 +37,87 @@ export function NameGate({ onClose, onDone, reason }: Props) {
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Couldn’t reach the server. Check your connection and try again.');
-      if (err instanceof ApiError && err.status === 409) setMode('existing');
     } finally {
       setBusy(false);
     }
   };
 
+  const body = recovery ? (
+    <div className="stack">
+      <h2 id="gate-title">You’re in. Keep this code.</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        This phone stays signed in as <strong style={{ color: '#fff' }}>{name.trim()}</strong>. The code is how you sign in on another
+        phone or laptop. It won’t be shown again, so screenshot it or save it in your notes.
+      </p>
+      <div className="recovery">{recovery}</div>
+      <div className="row">
+        <button
+          className="btn btn-ghost"
+          onClick={() => {
+            void navigator.clipboard?.writeText(recovery);
+            setCopied(true);
+          }}
+        >
+          {copied ? 'Copied' : 'Copy code'}
+        </button>
+        <span className="spacer" />
+        <button className="btn btn-primary" onClick={() => (onDone ?? onClose)()} autoFocus>
+          Start playing
+        </button>
+      </div>
+    </div>
+  ) : (
+    <form className="stack" onSubmit={submit}>
+      <h2 id="gate-title">{joining ? (invitedBy ? `${invitedBy} invited you` : 'Pick your name') : 'Sign in'}</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        {joining
+          ? 'Pick the name your friends will see. No password: this device remembers you.'
+          : 'Enter your name and the recovery code you saved when you joined.'}
+      </p>
+      <div className="field">
+        <label htmlFor="gate-name">Name</label>
+        <input
+          id="gate-name"
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={20}
+          autoComplete="nickname"
+          autoFocus
+          required
+        />
+      </div>
+      {!joining && (
+        <div className="field">
+          <label htmlFor="gate-code">Recovery code</label>
+          <input
+            id="gate-code"
+            className="input code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="XXXX-XXXX-XXXX"
+            autoComplete="off"
+            required
+          />
+        </div>
+      )}
+      {error && <p className="error-text">{error}</p>}
+      <button className="btn btn-primary" disabled={busy || name.trim().length < 2}>
+        {joining ? 'Join' : 'Sign in'}
+      </button>
+      {!inline && (
+        <button type="button" className="btn btn-ghost btn-small" onClick={onClose}>
+          Cancel
+        </button>
+      )}
+    </form>
+  );
+
+  if (inline) return <div className="panel" style={{ maxWidth: 460 }}>{body}</div>;
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && !recovery && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gate-title">
-        {recovery ? (
-          <div className="stack">
-            <h2 id="gate-title">Keep this code</h2>
-            <p className="muted" style={{ margin: 0 }}>
-              It’s how you sign in as <strong style={{ color: '#fff' }}>{name.trim()}</strong> on another phone or browser. It
-              won’t be shown again.
-            </p>
-            <div className="recovery">{recovery}</div>
-            <div className="row">
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(recovery);
-                  setCopied(true);
-                }}
-              >
-                {copied ? 'Copied' : 'Copy code'}
-              </button>
-              <span className="spacer" />
-              <button className="btn btn-primary" onClick={() => (onDone ?? onClose)()} autoFocus>
-                Done
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form className="stack" onSubmit={submit}>
-            <h2 id="gate-title">{mode === 'new' ? 'Pick a name' : 'Sign in'}</h2>
-            <p className="muted" style={{ margin: 0 }}>
-              {reason ??
-                (mode === 'new'
-                  ? 'Your name shows to other players and keeps your scores. No password needed.'
-                  : 'Enter your name and the recovery code you got when you made it.')}
-            </p>
-            <div className="field">
-              <label htmlFor="gate-name">Name</label>
-              <input
-                id="gate-name"
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={20}
-                autoComplete="nickname"
-                autoFocus
-                required
-              />
-            </div>
-            {mode === 'existing' && (
-              <div className="field">
-                <label htmlFor="gate-code">Recovery code</label>
-                <input
-                  id="gate-code"
-                  className="input code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="XXXX-XXXX-XXXX"
-                  autoComplete="off"
-                  required
-                />
-              </div>
-            )}
-            {error && <p className="error-text">{error}</p>}
-            <button className="btn btn-primary" disabled={busy || name.trim().length < 2}>
-              {mode === 'new' ? 'Use this name' : 'Sign in'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => {
-                setMode(mode === 'new' ? 'existing' : 'new');
-                setError('');
-              }}
-            >
-              {mode === 'new' ? 'I already have a name' : 'Make a new name instead'}
-            </button>
-          </form>
-        )}
+        {body}
       </div>
     </div>
   );

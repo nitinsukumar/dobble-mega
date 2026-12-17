@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Router, Route, Switch, Link, useRoute } from 'wouter';
-import { BASE, api, useSession } from './api.ts';
+import { BASE, api, setSession, useSession } from './api.ts';
 import { Home } from './pages/Home.tsx';
 import { Solo } from './pages/Solo.tsx';
 import { RoomPage } from './pages/Room.tsx';
 import { Profile } from './pages/Profile.tsx';
 import { Leaderboard } from './pages/Leaderboard.tsx';
+import { Private, Join } from './pages/Private.tsx';
 import { NameGate } from './components/NameGate.tsx';
 import { initials } from './ui.ts';
 
@@ -28,7 +29,7 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-export function TopBar() {
+export function TopBar({ bare }: { bare?: boolean }) {
   const session = useSession();
   const [gate, setGate] = useState(false);
   return (
@@ -37,29 +38,33 @@ export function TopBar() {
         <Logo />
         Glint
       </Link>
-      <nav>
-        <span className="hide-sm"><NavLink href="/solo">Solo</NavLink></span>
-        <NavLink href="/leaderboard">Leaderboard</NavLink>
-        {session ? (
-          <Link href="/me" className="whoami" title="Your stats">
-            <span className="avatar">{initials(session.user.name)}</span>
-            <span className="hide-sm">{session.user.name}</span>
-          </Link>
-        ) : (
-          <button className="btn btn-ghost btn-small" onClick={() => setGate(true)}>
-            Pick a name
-          </button>
-        )}
-      </nav>
+      {!bare && (
+        <nav>
+          <span className="hide-sm">
+            <NavLink href="/solo">Solo</NavLink>
+          </span>
+          <NavLink href="/leaderboard">Leaderboard</NavLink>
+          {session ? (
+            <Link href="/me" className="whoami" title="Your stats and coach">
+              <span className="avatar">{initials(session.user.name)}</span>
+              <span className="hide-sm">{session.user.name}</span>
+            </Link>
+          ) : (
+            <button className="btn btn-ghost btn-small" onClick={() => setGate(true)}>
+              Sign in
+            </button>
+          )}
+        </nav>
+      )}
       {gate && <NameGate onClose={() => setGate(false)} />}
     </header>
   );
 }
 
-export function Page({ children }: { children: React.ReactNode }) {
+export function Page({ children, bare }: { children: React.ReactNode; bare?: boolean }) {
   return (
     <div className="shell">
-      <TopBar />
+      <TopBar bare={bare} />
       <main className="page">{children}</main>
     </div>
   );
@@ -67,14 +72,23 @@ export function Page({ children }: { children: React.ReactNode }) {
 
 export function App() {
   const session = useSession();
-  // Check the saved session is still good (e.g. after the database was reset).
+  // Check the saved session is still good, and pick up admin status.
   useEffect(() => {
-    if (session) api.me().catch(() => {});
+    if (!session) return;
+    api
+      .me()
+      .then((r) => {
+        if (r.user.isAdmin !== session.user.isAdmin || r.user.name !== session.user.name) setSession({ ...session, user: r.user });
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [session?.token]);
+
   return (
     <Router base={BASE}>
       <Switch>
+        <Route path="/join/:code" component={Join} />
+        {!session && <Route component={Private} />}
         <Route path="/" component={Home} />
         <Route path="/solo" component={Solo} />
         <Route path="/r/:code" component={RoomPage} />

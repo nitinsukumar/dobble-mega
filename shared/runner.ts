@@ -44,8 +44,8 @@ export class GameRunner {
     this.botTimers.clear();
   }
 
-  claim(playerId: string, symbol: number, round: number): ClaimResult {
-    const res = claim(this.state, playerId, symbol, round, this.now());
+  claim(playerId: string, symbol: number, round: number, rtMs?: number): ClaimResult {
+    const res = claim(this.state, playerId, symbol, round, this.now(), rtMs);
     if (res.kind === 'win') {
       this.onEvent({ t: 'win', playerId, symbol, reactionMs: res.reactionMs, earnedFreeze: res.earnedFreeze, bonusMs: res.bonusMs }, this.state);
       this.clearBots();

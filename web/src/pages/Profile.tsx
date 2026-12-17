@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { Page } from '../App.tsx';
 import { api, setSession, useSession, type Stats } from '../api.ts';
+import { Coach } from '../components/Coach.tsx';
+import { CircleAdmin } from '../components/CircleAdmin.tsx';
+
+type Tab = 'stats' | 'coach' | 'circle';
 import { DECKS, type DeckId } from '../../../shared/deck.ts';
 import { ago, ms, ordinal } from '../ui.ts';
 
@@ -12,6 +16,14 @@ export function Profile() {
   const mine = !params.name || params.name.toLowerCase() === session?.user.name.toLowerCase();
   const [data, setData] = useState<{ name: string; stats: Stats } | null>(null);
   const [error, setError] = useState('');
+  const [tab, setTabState] = useState<Tab>(() => {
+    const t = new URLSearchParams(location.search).get('tab');
+    return t === 'coach' || t === 'circle' ? t : 'stats';
+  });
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    history.replaceState(null, '', t === 'stats' ? location.pathname : `${location.pathname}?tab=${t}`);
+  };
 
   useEffect(() => {
     setData(null);
@@ -43,6 +55,7 @@ export function Profile() {
                 className="btn btn-ghost btn-small"
                 onClick={() => {
                   if (confirm('Sign out on this device? You’ll need your recovery code to sign back in.')) {
+                    void api.signOut().catch(() => {});
                     setSession(null);
                     navigate('/');
                   }
@@ -53,6 +66,18 @@ export function Profile() {
             )}
           </div>
 
+          {mine && (
+            <div className="tabs" role="tablist">
+              {(['stats', 'coach', ...(session?.user.isAdmin ? ['circle'] : [])] as Tab[]).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
+                  {t === 'stats' ? 'Stats' : t === 'coach' ? 'Coach' : 'Circle'}
+                </button>
+              ))}
+            </div>
+          )}
+          {mine && tab === 'coach' && <Coach />}
+          {mine && tab === 'circle' && session?.user.isAdmin && <CircleAdmin />}
+          {(!mine || tab === 'stats') && (<>
           <div className="statgrid">
             <Stat v={data.stats.games} k="games played" />
             <Stat v={`${data.stats.wins}/${data.stats.rushGames}`} k="rush games won" />
@@ -94,12 +119,12 @@ export function Profile() {
                     {data.stats.recent.map((g) => (
                       <tr key={g.id}>
                         <td>
-                          {g.mode === 'sprint' ? 'Sprint' : 'Rush'}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
+                          {g.mode === 'sprint' ? 'Sprint' : g.mode === 'training' ? 'Training' : 'Rush'}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
                           {g.modifiers.mono ? ', grey' : ''}
                           {g.modifiers.spin ? ', spin' : ''}
                         </td>
                         <td>
-                          {g.mode === 'sprint' || g.players === 1 ? (
+                          {g.mode !== 'rush' || g.players === 1 ? (
                             '—'
                           ) : (
                             <span className={`badge ${g.rank === 1 ? 'win' : ''}`}>{g.rank === 1 ? 'Won' : ordinal(g.rank)}</span>
@@ -116,6 +141,7 @@ export function Profile() {
               </div>
             )}
           </section>
+          </>)}
         </div>
       )}
     </Page>

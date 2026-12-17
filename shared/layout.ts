@@ -61,3 +61,9 @@ export function layoutCard(symbols: readonly number[], seed: number, chaos: Chao
   }
   throw new Error('Could not lay out card');
 }
+
+/** How much symbol sizes vary on each deck: bigger decks are messier. */
+export const CHAOS = { classic: 0.5, mega: 0.75, insane: 1 } as const;
+
+/** The layout seed for one card in one game, so every player sees the same card the same way. */
+export const cardSeed = (gameSeed: number, card: number) => (gameSeed ^ Math.imul(card + 1, 2654435761)) >>> 0;

@@ -1,11 +1,11 @@
-import { createGame, standings, type BotLevel, type GameState } from '../shared/game.ts';
+import { createGame, standings, isBotLevel, type BotLevel, type GameState } from '../shared/game.ts';
 import { GameRunner, type GameEvent } from '../shared/runner.ts';
-import { BOT_NAMES } from '../shared/bots.ts';
+import { BOT_NAMES, defaultPaceMs } from '../shared/bots.ts';
 import { DECK_IDS } from '../shared/deck.ts';
 import { randomSeed } from '../shared/rng.ts';
 import {
   MAX_PLAYERS, ROUND_OPTIONS,
-  type ClientMsg, type RoomPlayer, type RoomSettings, type RoomView, type ServerMsg,
+  type ClientMsg, type Notice, type RoomPlayer, type RoomSettings, type RoomView, type ServerMsg,
 } from '../shared/protocol.ts';
 import type { Db } from './db.ts';
 import { toGameView } from '../shared/view.ts';
@@ -14,6 +14,8 @@ export interface Conn {
   userId: number;
   name: string;
   send(msg: ServerMsg): void;
+  /** end the connection (used when someone is removed from the circle) */
+  close?(): void;
   room?: Room;
 }
 
@@ -76,7 +78,9 @@ export class Room {
     } else {
       if (this.playing) return 'This room is mid-game. Join when the game ends.';
       if (this.members.length >= MAX_PLAYERS) return `This room is full (${MAX_PLAYERS} players).`;
-      this.members.push({ id, name: conn.name, userId: conn.userId, conn, connected: true, color: this.nextColor() });
+      const color = this.nextColor();
+      this.members.push({ id, name: conn.name, userId: conn.userId, conn, connected: true, color });
+      this.notice({ kind: 'joined', name: conn.name, color }, id);
     }
     conn.room = this;
     this.emptySince = null;
@@ -94,7 +98,10 @@ export class Room {
     m.connected = false;
     m.leftAt = Date.now();
     this.setConnected(m.id, false);
-    if (!disconnected && !this.playing) this.members = this.members.filter((x) => x !== m);
+    if (!disconnected) {
+      this.notice({ kind: 'left', name: m.name, color: m.color }, m.id);
+      if (!this.playing) this.members = this.members.filter((x) => x !== m);
+    }
     this.fixHost();
     this.broadcastRoom();
     if (this.runner) this.broadcastGame();
@@ -123,7 +130,10 @@ export class Room {
     const host = this.members.find((m) => m.id === this.hostId);
     if (host?.connected) return;
     const next = this.members.find((m) => !m.bot && m.connected);
-    if (next) this.hostId = next.id;
+    if (next && next.id !== this.hostId) {
+      this.hostId = next.id;
+      this.notice({ kind: 'host', name: next.name, color: next.color });
+    }
   }
 
   handle(conn: Conn, msg: ClientMsg) {
@@ -141,7 +151,7 @@ export class Room {
       case 'addBot': {
         if (!isHost || this.playing) return;
         if (this.members.length >= MAX_PLAYERS) return err('full', 'The room is full.');
-        const level: BotLevel = ['easy', 'normal', 'hard', 'insane'].includes(msg.level) ? msg.level : 'normal';
+        const level: BotLevel = isBotLevel(msg.level) ? msg.level : 'normal';
         const used = new Set(this.members.map((m) => m.name));
         const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${this.members.length}`;
         this.members.push({ id: `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name, bot: level, connected: true, color: this.nextColor() });
@@ -167,7 +177,7 @@ export class Room {
         return;
       case 'claim':
         if (!this.runner || typeof msg.symbol !== 'number' || typeof msg.round !== 'number') return;
-        this.runner.claim(me.id, msg.symbol, msg.round);
+        this.runner.claim(me.id, msg.symbol, msg.round, typeof msg.rt === 'number' ? msg.rt : undefined);
         return;
       case 'freeze':
         this.runner?.freeze(me.id);
@@ -184,7 +194,10 @@ export class Room {
     this.members = this.members.filter((m) => m.connected);
     const players = this.members.map((m) => ({ id: m.id, name: m.name, bot: m.bot, userId: m.userId }));
     const state = createGame(
-      { mode: 'rush', deck: this.settings.deck, modifiers: this.settings.modifiers, rounds: this.settings.rounds, sprintMs: 0, seed: randomSeed() },
+      {
+        mode: 'rush', deck: this.settings.deck, modifiers: this.settings.modifiers, rounds: this.settings.rounds, sprintMs: 0, seed: randomSeed(),
+        adaptiveBaseMs: this.members.some((m) => m.bot === 'adaptive') ? this.roomPace() : undefined,
+      },
       players,
       Date.now(),
     );
@@ -203,10 +216,46 @@ export class Room {
       if (st.some((x) => x.userId)) {
         this.db.saveGame({
           mode: 'rush', deck: s.config.deck, modifiers: s.config.modifiers, rounds: s.totalRounds,
-          roomCode: this.code, startedAt: s.startedAt, endedAt: Date.now(), standings: st,
+          roomCode: this.code, startedAt: s.startedAt, endedAt: Date.now(), standings: st, seed: s.config.seed, log: s.log,
         });
       }
     }
+  }
+
+  /** Pop-up for everyone in the room (except `skip`, usually the person it's about). */
+  private notice(n: Notice, skip?: string) {
+    for (const m of this.members) if (m.id !== skip) m.conn?.send({ t: 'notice', notice: n });
+  }
+
+  /** Adaptive bots start at the humans' median pace on this deck, a touch slower. */
+  private roomPace(): number {
+    const paces = this.members
+      .filter((m) => m.userId && !m.bot)
+      .map((m) => this.db.paceFor(m.userId!, this.settings.deck) ?? defaultPaceMs(this.settings.deck))
+      .sort((a, b) => a - b);
+    const mid = paces.length ? paces[paces.length >> 1] : defaultPaceMs(this.settings.deck);
+    return Math.round(mid * 1.05);
+  }
+
+  /** Someone was removed from the circle: take them out of the room. */
+  removeUser(userId: number) {
+    const m = this.members.find((x) => x.userId === userId);
+    if (!m) return;
+    if (m.conn) {
+      m.conn.room = undefined;
+      m.conn.send({ t: 'left' });
+      m.conn.close?.();
+    }
+    m.conn = undefined;
+    m.connected = false;
+    this.setConnected(m.id, false);
+    if (!this.playing) this.members = this.members.filter((x) => x !== m);
+    this.fixHost();
+    this.broadcastRoom();
+  }
+
+  get inGame() {
+    return !!this.runner && this.runner.state.phase !== 'over';
   }
 
   endGame() {
@@ -261,6 +310,17 @@ export class Rooms {
 
   get size() {
     return this.rooms.size;
+  }
+
+  /** rooms with a game in progress: don't redeploy while this is above zero */
+  get playing() {
+    let n = 0;
+    for (const r of this.rooms.values()) if (r.inGame) n++;
+    return n;
+  }
+
+  dropUser(userId: number) {
+    for (const r of this.rooms.values()) r.removeUser(userId);
   }
 
   private newCode(): string {

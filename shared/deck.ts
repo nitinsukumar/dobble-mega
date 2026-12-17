@@ -125,3 +125,17 @@ export function sharedSymbol(a: readonly number[], b: readonly number[]): number
   for (const s of a) if (b.includes(s)) return s;
   throw new Error('Cards share no symbol');
 }
+
+const byCardCache = new Map<DeckId, number[][]>();
+
+/** For each symbol, the indices of the cards it appears on (q + 1 of them). */
+export function cardsWithSymbol(id: DeckId): number[][] {
+  let out = byCardCache.get(id);
+  if (!out) {
+    const cards = deckCards(id);
+    out = Array.from({ length: cards.length }, () => [] as number[]);
+    cards.forEach((card, i) => card.forEach((s) => out![s].push(i)));
+    byCardCache.set(id, out);
+  }
+  return out;
+}

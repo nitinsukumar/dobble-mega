@@ -1,9 +1,8 @@
 import { memo, useMemo } from 'react';
-import { layoutCard } from '../../../shared/layout.ts';
+import { layoutCard, CHAOS } from '../../../shared/layout.ts';
 import { SYMBOL_LABELS } from '../../../shared/symbols.ts';
-import type { DeckId } from '../../../shared/deck.ts';
 
-export const CHAOS: Record<DeckId, number> = { classic: 0.5, mega: 0.75, insane: 1 };
+export { CHAOS };
 
 /** symbols live in a circle of this radius inside the 200-unit card */
 const INNER = 92;

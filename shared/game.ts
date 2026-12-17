@@ -9,11 +9,14 @@
  *
  * Sprint: one player, one clock. Match as many as you can before time runs out;
  * streaks add time.
+ *
+ * Training: one player, a fixed number of rounds, no clock. Each new centre card
+ * is picked so the match is one of the player's weak symbols (config.focus).
  */
-import { DECKS, deckCards, sharedSymbol, type DeckId } from './deck.ts';
+import { DECKS, cardsWithSymbol, deckCards, sharedSymbol, type DeckId } from './deck.ts';
 import { rng, shuffle } from './rng.ts';
 
-export type Mode = 'rush' | 'sprint';
+export type Mode = 'rush' | 'sprint' | 'training';
 
 export interface Modifiers {
   /** symbols drawn in greyscale: no matching by colour */
@@ -26,12 +29,20 @@ export interface GameConfig {
   mode: Mode;
   deck: DeckId;
   modifiers: Modifiers;
-  /** Rush: rounds to play, 0 = whole deck */
+  /** Rush and Training: rounds to play, 0 = whole deck (Rush only) */
   rounds: number;
   /** Sprint: starting clock */
   sprintMs: number;
   seed: number;
+  /** Training: symbols to steer matches toward, weakest first */
+  focus?: number[];
+  /** Adaptive bots: starting median time to find a match on this deck, in ms */
+  adaptiveBaseMs?: number;
 }
+
+export const BOT_LEVELS = ['easy', 'normal', 'hard', 'insane', 'adaptive'] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+export const isBotLevel = (v: unknown): v is BotLevel => BOT_LEVELS.includes(v as BotLevel);
 
 export interface PlayerInit {
   id: string;
@@ -40,8 +51,6 @@ export interface PlayerInit {
   /** registered user id, for saving results */
   userId?: number;
 }
-
-export type BotLevel = 'easy' | 'normal' | 'hard' | 'insane';
 
 export interface PlayerState extends PlayerInit {
   /** index into the deck's cards of the card this player is holding */
@@ -53,6 +62,8 @@ export interface PlayerState extends PlayerInit {
   lockedUntil: number;
   frozenUntil: number;
   wrong: number;
+  /** wrong symbols tapped in the current round */
+  roundWrong: number[];
   /** total and count of winning reaction times, for averages */
   reactionSum: number;
   reactionCount: number;
@@ -71,6 +82,19 @@ export interface LastWin {
   reactionMs: number;
 }
 
+/** One player's view of one finished round: what they were hunting and how it went. */
+export interface RoundEntry {
+  round: number;
+  playerId: string;
+  held: number;
+  center: number;
+  target: number;
+  won: boolean;
+  /** time to find it, for the winner only (client-measured when given) */
+  ms: number;
+  wrong: number[];
+}
+
 export interface GameState {
   config: GameConfig;
   phase: Phase;
@@ -87,6 +111,12 @@ export interface GameState {
   /** Sprint only: when the clock runs out */
   endsAt: number;
   lastWin: LastWin | null;
+  /** every finished round, for coaching; never sent to clients */
+  log: RoundEntry[];
+  /** adaptive bots' speed multiplier: below 1 means faster than the base */
+  botMult: number;
+  /** Training: cards recently used, to avoid repeats */
+  recent: number[];
 }
 
 export const COUNTDOWN_MS = 3000;
@@ -98,6 +128,12 @@ export const MAX_FREEZES = 2;
 export const SPRINT_STREAK_BONUS_MS = 2000;
 /** Sprint: a match slower than this breaks the streak */
 export const SPRINT_STREAK_WINDOW_MS = 4000;
+export const TRAINING_ROUNDS = 20;
+/** Adaptive bots aim to let humans win this share of rounds, times humans / players */
+const ADAPTIVE_EDGE = 1.2;
+const ADAPTIVE_STEP = 0.18;
+export const ADAPTIVE_MIN_MULT = 0.45;
+export const ADAPTIVE_MAX_MULT = 2.2;
 
 export const DEFAULT_MODIFIERS: Modifiers = { mono: false, spin: false };
 
@@ -120,16 +156,21 @@ export function createGame(config: GameConfig, players: PlayerInit[], now: numbe
     lockedUntil: 0,
     frozenUntil: 0,
     wrong: 0,
+    roundWrong: [],
     reactionSum: 0,
     reactionCount: 0,
     fastest: 0,
     connected: true,
   }));
-  const center = pile[drawPos++];
   const available = cards.length - players.length; // centre cards there are to win
   const totalRounds =
-    config.mode === 'sprint' ? 0 : config.rounds > 0 ? Math.min(config.rounds, available) : available;
-  return {
+    config.mode === 'sprint'
+      ? 0
+      : config.mode === 'training'
+        ? config.rounds > 0 ? config.rounds : TRAINING_ROUNDS
+        : config.rounds > 0 ? Math.min(config.rounds, available) : available;
+  const center = pile[drawPos++];
+  const state: GameState = {
     config,
     phase: 'countdown',
     players: ps,
@@ -143,7 +184,15 @@ export function createGame(config: GameConfig, players: PlayerInit[], now: numbe
     startedAt: now + COUNTDOWN_MS,
     endsAt: config.mode === 'sprint' ? now + COUNTDOWN_MS + config.sprintMs : 0,
     lastWin: null,
+    log: [],
+    botMult: 1,
+    recent: [],
   };
+  if (config.mode === 'training') {
+    state.recent = [ps[0].card];
+    state.center = pickTrainingCenter(state);
+  }
+  return state;
 }
 
 export function cardSymbols(state: GameState, card: number): number[] {
@@ -168,8 +217,12 @@ export type ClaimResult =
   | { kind: 'wrong'; lockMs: number }
   | { kind: 'ignored'; reason: 'not-playing' | 'stale' | 'locked' | 'frozen' };
 
-/** A player tapped a symbol for the given round. */
-export function claim(state: GameState, playerId: string, symbol: number, round: number, now: number): ClaimResult {
+/**
+ * A player tapped a symbol for the given round. `rtMs`, if given, is the
+ * player's own measure of how long they took (from their device, so it leaves
+ * out network delay); it's used for coaching, not for deciding who was first.
+ */
+export function claim(state: GameState, playerId: string, symbol: number, round: number, now: number, rtMs?: number): ClaimResult {
   if (state.phase !== 'playing') return { kind: 'ignored', reason: 'not-playing' };
   if (round !== state.round) return { kind: 'ignored', reason: 'stale' };
   const p = findPlayer(state, playerId);
@@ -181,18 +234,20 @@ export function claim(state: GameState, playerId: string, symbol: number, round:
     p.lockedUntil = now + WRONG_LOCK_MS;
     p.streak = 0;
     p.wrong++;
+    if (p.roundWrong.length < 12) p.roundWrong.push(symbol);
     return { kind: 'wrong', lockMs: WRONG_LOCK_MS };
   }
 
   const reactionMs = Math.max(0, now - state.roundStartedAt);
+  const measured = rtMs !== undefined && Number.isFinite(rtMs) && rtMs > 0 && rtMs < 120_000 ? Math.round(rtMs) : reactionMs;
   const isSprint = state.config.mode === 'sprint';
   if (isSprint && reactionMs > SPRINT_STREAK_WINDOW_MS) p.streak = 0;
   p.streak++;
   p.bestStreak = Math.max(p.bestStreak, p.streak);
   p.score++;
-  p.reactionSum += reactionMs;
+  p.reactionSum += measured;
   p.reactionCount++;
-  p.fastest = p.fastest === 0 ? reactionMs : Math.min(p.fastest, reactionMs);
+  p.fastest = p.fastest === 0 ? measured : Math.min(p.fastest, measured);
 
   let earnedFreeze = false;
   let bonusMs = 0;
@@ -208,11 +263,39 @@ export function claim(state: GameState, playerId: string, symbol: number, round:
   // Someone else winning breaks your streak.
   for (const other of state.players) if (other.id !== p.id) other.streak = 0;
 
+  // Log the round for everyone before the winner's card changes.
+  for (const other of state.players) {
+    state.log.push({
+      round: state.round,
+      playerId: other.id,
+      held: other.card,
+      center: state.center,
+      target: targetFor(state, other.id),
+      won: other.id === p.id,
+      ms: other.id === p.id ? measured : 0,
+      wrong: other.roundWrong,
+    });
+    other.roundWrong = [];
+  }
+  adaptBots(state, !p.bot);
+
   state.lastWin = { playerId, symbol, heldCard: p.card, centerCard: state.center, reactionMs };
   p.card = state.center;
   state.phase = 'reveal';
   state.phaseEndsAt = now + REVEAL_MS;
   return { kind: 'win', reactionMs, earnedFreeze, bonusMs };
+}
+
+/**
+ * Rubber-bands adaptive bots toward a fair game: if humans win more than their
+ * share, the bots speed up a little; if bots win more, they slow down.
+ */
+function adaptBots(state: GameState, humanWon: boolean) {
+  if (!state.players.some((p) => p.bot === 'adaptive')) return;
+  const humans = state.players.filter((p) => !p.bot).length;
+  const target = Math.min(0.8, (ADAPTIVE_EDGE * humans) / state.players.length);
+  const err = (humanWon ? 1 : 0) - target;
+  state.botMult = Math.min(ADAPTIVE_MAX_MULT, Math.max(ADAPTIVE_MIN_MULT, state.botMult * Math.exp(-ADAPTIVE_STEP * err)));
 }
 
 /** Spend a freeze: every opponent's cards blur and their taps are ignored briefly. */
@@ -250,12 +333,19 @@ export function tick(state: GameState, now: number): boolean {
 }
 
 function nextRound(state: GameState, now: number) {
-  if (state.config.mode === 'rush') {
+  const mode = state.config.mode;
+  if (mode === 'rush') {
     if (state.round >= state.totalRounds || state.drawPos >= state.pile.length) {
       state.phase = 'over';
       return;
     }
     state.center = state.pile[state.drawPos++];
+  } else if (mode === 'training') {
+    if (state.round >= state.totalRounds) {
+      state.phase = 'over';
+      return;
+    }
+    state.center = pickTrainingCenter(state);
   } else {
     // Sprint never runs dry: cycle the pile, skipping the card in hand.
     const held = state.players[0].card;
@@ -267,6 +357,54 @@ function nextRound(state: GameState, now: number) {
   state.round++;
   state.phase = 'playing';
   state.roundStartedAt = now;
+}
+
+/**
+ * Training: choose the next centre card so the match is one of the focus
+ * symbols on the player's card. Two cards that both hold symbol s share only s,
+ * so any other card through s works. Weighted toward the weakest symbols, with
+ * some chance of an ordinary card so it doesn't become predictable.
+ */
+function pickTrainingCenter(state: GameState): number {
+  const random = rng((state.config.seed ^ Math.imul(state.round + 1, 0x9e3779b1)) >>> 0);
+  const held = state.players[0].card;
+  const cards = deckCards(state.config.deck);
+  const through = cardsWithSymbol(state.config.deck);
+  const focus = state.config.focus ?? [];
+  const rank = new Map(focus.map((s, i) => [s, i]));
+  const recent = new Set(state.recent);
+  // The held card always contains the symbol just matched; don't serve it straight back.
+  const lastTargets = new Set(state.log.slice(-3).map((e) => e.target));
+  const options = cards[held].filter((s) => rank.has(s) && !lastTargets.has(s));
+  let center = -1;
+  if (options.length && random() < 0.85) {
+    // weight 1/(rank+1): the weakest symbol is most likely
+    const weights = options.map((s) => 1 / (rank.get(s)! + 1));
+    let r = random() * weights.reduce((a, b) => a + b, 0);
+    let s = options[0];
+    for (let i = 0; i < options.length; i++) {
+      r -= weights[i];
+      if (r <= 0) {
+        s = options[i];
+        break;
+      }
+    }
+    const candidates = through[s].filter((c) => c !== held && !recent.has(c));
+    const pool = candidates.length ? candidates : through[s].filter((c) => c !== held);
+    center = pool[Math.floor(random() * pool.length)];
+  }
+  if (center < 0) {
+    const fresh = (c: number) => c !== held && !lastTargets.has(sharedSymbol(cards[held], cards[c]));
+    let pool = cards.map((_, i) => i).filter((c) => fresh(c) && !recent.has(c));
+    if (!pool.length) pool = cards.map((_, i) => i).filter(fresh);
+    // Set up the next round: a centre card carrying a focus symbol becomes the
+    // player's card, so next time there's a weak symbol to aim at.
+    const setsUp = pool.filter((c) => cards[c].some((x) => rank.has(x) && x !== sharedSymbol(cards[held], cards[c])));
+    if (setsUp.length && random() < 0.9) pool = setsUp;
+    center = pool[Math.floor(random() * pool.length)];
+  }
+  state.recent = [...state.recent, center].slice(-12);
+  return center;
 }
 
 /** The next time tick() needs to run, or null if nothing is pending. */

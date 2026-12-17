@@ -3,12 +3,13 @@ import { Link, useLocation, useParams } from 'wouter';
 import { Page } from '../App.tsx';
 import { GameTable } from '../components/GameTable.tsx';
 import { DeckPicker, ModifierToggles, RoundsPicker } from '../components/Settings.tsx';
-import { NameGate } from '../components/NameGate.tsx';
-import { net, serverNow, useNet } from '../net.ts';
+import { net, serverNow, useNet, type NetState } from '../net.ts';
 import { BASE, useSession } from '../api.ts';
 import { initials, playerColor } from '../ui.ts';
 import { MAX_PLAYERS, type RoomSettings, type RoomView } from '../../../shared/protocol.ts';
-import type { BotLevel } from '../../../shared/game.ts';
+import { BOT_LEVELS, type BotLevel } from '../../../shared/game.ts';
+import { BOT_LABELS } from '../../../shared/bots.ts';
+import { sfx } from '../sound.ts';
 
 const LAST_SETTINGS = 'glint.room';
 
@@ -46,13 +47,6 @@ export function RoomPage() {
     if (code === 'new' && n.room) navigate(`/r/${n.room.code}`, { replace: true });
   }, [code, n.room, navigate]);
 
-  if (!session) {
-    return (
-      <Page>
-        <NameGate reason="Pick a name so the room knows who you are. No password needed." onClose={() => navigate('/')} onDone={() => {}} />
-      </Page>
-    );
-  }
 
   const room = n.room && (code === 'new' || n.room.code === code.toUpperCase()) ? n.room : null;
 
@@ -89,7 +83,8 @@ export function RoomPage() {
           now={serverNow}
           event={n.event}
           colors={colors}
-          onClaim={(symbol, round) => net.send({ t: 'claim', symbol, round })}
+          onClaim={(symbol, round, rt) => net.send({ t: 'claim', symbol, round, rt })}
+          notices={n.notices}
           onFreeze={() => net.send({ t: 'freeze' })}
           onExit={() => {
             if (n.game?.phase === 'over' || confirm('Leave this game? You can rejoin with the same link.')) {
@@ -123,14 +118,25 @@ export function RoomPage() {
     );
   }
 
-  return <Lobby room={room} isHost={isHost} status={n.status} error={n.error?.message} />;
+  return <Lobby room={room} isHost={isHost} status={n.status} error={n.error?.message} notices={n.notices} />;
 }
 
-function Lobby({ room, isHost, status, error }: { room: RoomView; isHost: boolean; status: string; error?: string }) {
+function Lobby({ room, isHost, status, error, notices }: { room: RoomView; isHost: boolean; status: string; error?: string; notices: NetState['notices'] }) {
   const [, navigate] = useLocation();
   const [copied, setCopied] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>('normal');
   const link = `${location.origin}${BASE}/r/${room.code}`;
+  const [pops, setPops] = useState<NetState['notices']>([]);
+  const seen = useRef(notices.at(-1)?.seq ?? 0);
+  useEffect(() => {
+    const fresh = notices.filter((x) => x.seq > seen.current);
+    if (!fresh.length) return;
+    seen.current = fresh.at(-1)!.seq;
+    if (fresh.some((x) => x.kind === 'joined')) sfx.count(false);
+    setPops((p) => [...p, ...fresh].slice(-3));
+    const ids = new Set(fresh.map((x) => x.seq));
+    setTimeout(() => setPops((p) => p.filter((x) => !ids.has(x.seq))), 2600);
+  }, [notices]);
   const ready = room.players.filter((p) => p.connected).length >= 2;
 
   const change = (patch: Partial<RoomSettings>) => {
@@ -156,6 +162,13 @@ function Lobby({ room, isHost, status, error }: { room: RoomView; isHost: boolea
   return (
     <Page>
       {status !== 'open' && <div className="banner" style={{ marginBottom: 16 }}>Connection lost. Reconnecting…</div>}
+      <div className="feed lobby-feed" aria-live="polite">
+        {pops.map((x) => (
+          <div key={x.seq} className="feed-item" style={{ ['--tc' as string]: playerColor(x.color) }}>
+            {x.kind === 'joined' ? `${x.name} joined` : x.kind === 'left' ? `${x.name} left` : `${x.name} is the host now`}
+          </div>
+        ))}
+      </div>
       <div className="setup">
         <div>
           <p className="muted" style={{ margin: 0 }}>Room code</p>
@@ -199,7 +212,7 @@ function Lobby({ room, isHost, status, error }: { room: RoomView; isHost: boolea
                     {p.id === room.you && ' (you)'}
                   </div>
                   <div className="tag">
-                    {p.id === room.hostId ? 'Host' : p.bot ? `Bot, ${p.bot}` : p.connected ? 'Ready' : 'Away'}
+                    {p.id === room.hostId ? 'Host' : p.bot ? `Bot, ${BOT_LABELS[p.bot].toLowerCase()}` : p.connected ? 'Ready' : 'Away'}
                   </div>
                 </div>
                 {isHost && p.id !== room.you && (
@@ -213,10 +226,11 @@ function Lobby({ room, isHost, status, error }: { room: RoomView; isHost: boolea
           {isHost && room.players.length < MAX_PLAYERS && (
             <div className="row">
               <select className="input" style={{ height: 44, flex: 1, fontSize: 15 }} value={botLevel} onChange={(e) => setBotLevel(e.target.value as BotLevel)} aria-label="Bot speed">
-                <option value="easy">Easy bot</option>
-                <option value="normal">Normal bot</option>
-                <option value="hard">Hard bot</option>
-                <option value="insane">Insane bot</option>
+                {BOT_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l === 'adaptive' ? 'Bot that matches us' : `${BOT_LABELS[l]} bot`}
+                  </option>
+                ))}
               </select>
               <button className="btn btn-ghost btn-small" onClick={() => net.send({ t: 'addBot', level: botLevel })}>
                 Add bot

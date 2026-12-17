@@ -3,18 +3,20 @@ import { useLocation } from 'wouter';
 import { Page } from '../App.tsx';
 import { GameTable } from '../components/GameTable.tsx';
 import { DeckPicker, ModifierToggles, RoundsPicker, Seg } from '../components/Settings.tsx';
-import { NameGate } from '../components/NameGate.tsx';
-import { createGame, standings, type BotLevel, type GameState, type Modifiers } from '../../../shared/game.ts';
+import { createGame, standings, TRAINING_ROUNDS, type BotLevel, type GameState, type Modifiers } from '../../../shared/game.ts';
 import { GameRunner, type GameEvent } from '../../../shared/runner.ts';
-import { BOT_NAMES } from '../../../shared/bots.ts';
+import { BOT_NAMES, defaultPaceMs } from '../../../shared/bots.ts';
+import { COACH_READY_ROUNDS } from '../../../shared/coach.ts';
+import { SYMBOL_LABELS } from '../../../shared/symbols.ts';
 import { toGameView } from '../../../shared/view.ts';
 import { randomSeed } from '../../../shared/rng.ts';
 import type { DeckId } from '../../../shared/deck.ts';
 import type { GameView } from '../../../shared/protocol.ts';
-import { api, useSession } from '../api.ts';
+import { api, useSession, type Coach } from '../api.ts';
 import { sfx } from '../sound.ts';
+import { ms } from '../ui.ts';
 
-type SoloMode = 'sprint' | 'gauntlet';
+type SoloMode = 'sprint' | 'gauntlet' | 'training';
 
 interface SoloSettings {
   mode: SoloMode;
@@ -26,7 +28,7 @@ interface SoloSettings {
 }
 
 const KEY = 'glint.solo';
-const DEFAULTS: SoloSettings = { mode: 'sprint', deck: 'mega', modifiers: { mono: false, spin: false }, bots: 2, level: 'normal', rounds: 30 };
+const DEFAULTS: SoloSettings = { mode: 'sprint', deck: 'mega', modifiers: { mono: false, spin: false }, bots: 2, level: 'adaptive', rounds: 30 };
 
 function loadSettings(): SoloSettings {
   try {
@@ -36,39 +38,60 @@ function loadSettings(): SoloSettings {
   }
 }
 
-const LEVELS: { value: BotLevel; title: string; desc: string }[] = [
-  { value: 'easy', title: 'Easy', desc: 'about 5 s a match' },
-  { value: 'normal', title: 'Normal', desc: 'about 3.5 s' },
-  { value: 'hard', title: 'Hard', desc: 'about 2.3 s' },
-  { value: 'insane', title: 'Insane', desc: 'under 1.5 s' },
-];
+/** Open straight into a mode, e.g. /solo?mode=training from the coach. */
+function modeFromUrl(): SoloMode | null {
+  const m = new URLSearchParams(location.search).get('mode');
+  return m === 'sprint' || m === 'gauntlet' || m === 'training' ? m : null;
+}
 
 export function Solo() {
   const session = useSession();
   const [, navigate] = useLocation();
-  const [settings, setSettings] = useState<SoloSettings>(loadSettings);
+  const [settings, setSettings] = useState<SoloSettings>(() => {
+    const s = loadSettings();
+    const m = modeFromUrl();
+    return m ? { ...s, mode: m } : s;
+  });
+  const [coach, setCoach] = useState<Coach | null>(null);
   const [view, setView] = useState<GameView | null>(null);
   const [event, setEvent] = useState<{ ev: GameEvent; seq: number } | null>(null);
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle');
-  const [gate, setGate] = useState(false);
+  const [focusLabels, setFocusLabels] = useState<string[]>([]);
   const runner = useRef<GameRunner | null>(null);
   const seq = useRef(0);
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(settings)), [settings]);
   useEffect(() => () => runner.current?.stop(), []);
+  useEffect(() => {
+    api.coach().then(setCoach).catch(() => {});
+  }, [view === null]);
 
   const update = (patch: Partial<SoloSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const pace = coach?.pace[settings.deck];
 
   const start = () => {
     sfx.unlock();
     runner.current?.stop();
-    const isSprint = settings.mode === 'sprint';
+    const mode = settings.mode;
+    const withBots = mode === 'gauntlet';
     const players = [
       { id: 'you', name: session?.user.name ?? 'You' },
-      ...(isSprint ? [] : Array.from({ length: settings.bots }, (_, i) => ({ id: `b${i}`, name: BOT_NAMES[i], bot: settings.level }))),
+      ...(withBots ? Array.from({ length: settings.bots }, (_, i) => ({ id: `b${i}`, name: BOT_NAMES[i], bot: settings.level })) : []),
     ];
+    const focus = mode === 'training' ? (coach?.focus ?? []) : undefined;
+    setFocusLabels((focus ?? []).slice(0, 4).map((s) => SYMBOL_LABELS[s]));
     const state = createGame(
-      { mode: isSprint ? 'sprint' : 'rush', deck: settings.deck, modifiers: settings.modifiers, rounds: settings.rounds, sprintMs: 60_000, seed: randomSeed() },
+      {
+        mode: mode === 'gauntlet' ? 'rush' : mode,
+        deck: settings.deck,
+        modifiers: settings.modifiers,
+        rounds: mode === 'training' ? TRAINING_ROUNDS : settings.rounds,
+        sprintMs: 60_000,
+        seed: randomSeed(),
+        focus,
+        // "Matches you" starts a touch slower than your usual pace and adapts from there.
+        adaptiveBaseMs: withBots && settings.level === 'adaptive' ? Math.round((pace ?? defaultPaceMs(settings.deck)) * 1.05) : undefined,
+      },
       players,
       Date.now(),
     );
@@ -87,7 +110,6 @@ export function Solo() {
   };
 
   const save = (s: GameState) => {
-    if (!session) return;
     api
       .saveGame({
         mode: s.config.mode,
@@ -96,6 +118,8 @@ export function Solo() {
         rounds: s.totalRounds,
         startedAt: s.startedAt,
         standings: standings(s),
+        seed: s.config.seed,
+        log: s.log.filter((e) => e.playerId === 'you'),
       })
       .then(() => setSaved('saved'))
       .catch(() => setSaved('failed'));
@@ -109,6 +133,7 @@ export function Solo() {
 
   if (view) {
     const colors: Record<string, number> = Object.fromEntries(view.players.map((p, i) => [p.id, i]));
+    const training = view.config.mode === 'training';
     return (
       <GameTable
         view={view}
@@ -116,38 +141,34 @@ export function Solo() {
         now={Date.now}
         event={event}
         colors={colors}
-        onClaim={(symbol, round) => runner.current?.claim('you', symbol, round)}
+        onClaim={(symbol, round, rt) => runner.current?.claim('you', symbol, round, rt)}
         onFreeze={() => runner.current?.freeze('you')}
         onExit={exit}
         resultsNote={
-          !session ? (
-            <p className="muted">
-              This score wasn’t saved.{' '}
-              <button className="btn btn-ghost btn-small" onClick={() => setGate(true)}>
-                Pick a name to keep scores
-              </button>
-              {gate && <NameGate onClose={() => setGate(false)} />}
-            </p>
-          ) : saved === 'failed' ? (
+          saved === 'failed' ? (
             <p className="error-text">Couldn’t save this game. Check your connection.</p>
+          ) : training && focusLabels.length ? (
+            <p className="muted">This drill leaned on {focusLabels.join(', ')}. Your coach updates after every game.</p>
           ) : null
         }
         resultsActions={
           <>
             <button className="btn btn-primary" onClick={start} autoFocus>
-              Play again
+              {training ? 'Drill again' : 'Play again'}
+            </button>
+            <button className="btn btn-ghost" onClick={() => navigate('/me?tab=coach')}>
+              See my coach
             </button>
             <button className="btn btn-ghost" onClick={exit}>
               Change settings
-            </button>
-            <button className="btn btn-ghost" onClick={() => navigate('/')}>
-              Home
             </button>
           </>
         }
       />
     );
   }
+
+  const coachNeeds = coach ? Math.max(0, COACH_READY_ROUNDS - coach.speedRounds) : null;
 
   return (
     <Page>
@@ -162,6 +183,7 @@ export function Solo() {
               options={[
                 { value: 'sprint', title: 'Sprint', desc: 'As many matches as you can in 60 seconds' },
                 { value: 'gauntlet', title: 'Versus bots', desc: 'Race bots for every centre card' },
+                { value: 'training', title: 'Training', desc: `${TRAINING_ROUNDS} matches aimed at your weak symbols` },
               ]}
             />
           </section>
@@ -169,18 +191,53 @@ export function Solo() {
             <h3>Deck</h3>
             <DeckPicker value={settings.deck} onChange={(deck) => update({ deck })} />
           </section>
+          {settings.mode === 'training' && (
+            <section className="panel stack" style={{ gap: 8 }}>
+              {coach && coach.focus.length > 0 ? (
+                <>
+                  <h3 style={{ margin: 0 }}>Your drill</h3>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Most matches will be one of the symbols you’re slowest on:{' '}
+                    <strong style={{ color: '#fff' }}>{coach.focus.slice(0, 5).map((s) => SYMBOL_LABELS[s]).join(', ')}</strong>.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 style={{ margin: 0 }}>Warming up</h3>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Your coach needs about {coachNeeds ?? COACH_READY_ROUNDS} more matches from Sprint or Training to spot your weak symbols.
+                    Until then this drill uses a mix of everything.
+                  </p>
+                </>
+              )}
+            </section>
+          )}
           {settings.mode === 'gauntlet' && (
             <>
               <section>
                 <h3>Bot speed</h3>
-                <Seg value={settings.level} onChange={(level) => update({ level })} options={LEVELS} />
+                <Seg
+                  value={settings.level}
+                  onChange={(level) => update({ level })}
+                  options={[
+                    {
+                      value: 'adaptive',
+                      title: 'Matches you',
+                      desc: pace ? `starts near your ${ms(pace)}, then adapts` : 'learns your pace as you play',
+                    },
+                    { value: 'easy', title: 'Easy', desc: 'about 5 s a match' },
+                    { value: 'normal', title: 'Normal', desc: 'about 3.5 s' },
+                    { value: 'hard', title: 'Hard', desc: 'about 2.3 s' },
+                    { value: 'insane', title: 'Insane', desc: 'under 1.5 s' },
+                  ]}
+                />
               </section>
               <section>
                 <h3>Bots</h3>
                 <Seg
                   value={settings.bots}
                   onChange={(bots) => update({ bots })}
-                  options={[1, 2, 3, 4, 5].map((n) => ({ value: n, title: String(n) }))}
+                  options={[1, 2, 3, 4, 5, 7, 9].map((n) => ({ value: n, title: String(n) }))}
                 />
               </section>
               <section>
@@ -194,9 +251,8 @@ export function Solo() {
           <h3>Twists</h3>
           <ModifierToggles value={settings.modifiers} onChange={(modifiers) => update({ modifiers })} />
           <button className="btn btn-primary" onClick={start} style={{ marginTop: 8 }}>
-            Start
+            {settings.mode === 'training' ? 'Start drill' : 'Start'}
           </button>
-          {!session && <p className="muted small" style={{ margin: 0 }}>Scores are saved once you pick a name.</p>}
         </aside>
       </div>
     </Page>

@@ -11,7 +11,7 @@ export interface RoomSettings {
 }
 
 export const ROUND_OPTIONS = [15, 30, 50, 0] as const;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 10;
 
 export interface RoomPlayer {
   id: string;
@@ -66,15 +66,24 @@ export type ClientMsg =
   | { t: 'addBot'; level: BotLevel }
   | { t: 'kick'; id: string }
   | { t: 'start' }
-  | { t: 'claim'; symbol: number; round: number }
+  /** rt: the player's own measure of how long they took, from their device */
+  | { t: 'claim'; symbol: number; round: number; rt?: number }
   | { t: 'freeze' }
   | { t: 'lobby' }
   | { t: 'ping'; c: number };
+
+/** Room pop-ups that the server announces (game events come with the game). */
+export interface Notice {
+  kind: 'joined' | 'left' | 'host';
+  name: string;
+  color: number;
+}
 
 export type ServerMsg =
   | { t: 'welcome'; userId: number; name: string }
   | { t: 'room'; room: RoomView }
   | { t: 'left' }
+  | { t: 'notice'; notice: Notice }
   | { t: 'game'; game: GameView; ev?: GameEvent; now: number }
   | { t: 'error'; code: string; message: string }
   | { t: 'pong'; c: number; s: number };

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Card, CHAOS } from './Card.tsx';
+import { Card } from './Card.tsx';
+import { CHAOS, cardSeed } from '../../../shared/layout.ts';
 import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
 import { STREAK_FOR_REWARD } from '../../../shared/game.ts';
 import { SYMBOL_LABELS } from '../../../shared/symbols.ts';
-import type { GameView } from '../../../shared/protocol.ts';
+import type { GameView, Notice } from '../../../shared/protocol.ts';
 import type { GameEvent } from '../../../shared/runner.ts';
 import { sfx, isMuted, setMuted } from '../sound.ts';
 import { playerColor, initials } from '../ui.ts';
@@ -15,12 +16,23 @@ interface Props {
   now: () => number;
   event: { ev: GameEvent; seq: number } | null;
   colors: Record<string, number>;
-  onClaim(symbol: number, round: number): void;
+  /** rt: how long the player took, measured on this device from when the card appeared */
+  onClaim(symbol: number, round: number, rt: number): void;
   onFreeze(): void;
   onExit(): void;
   resultsActions: ReactNode;
   resultsNote?: ReactNode;
+  /** room pop-ups from the server (joins, leaves, host changes) */
+  notices?: (Notice & { seq: number })[];
 }
+
+interface FeedItem {
+  key: string;
+  text: string;
+  color: string;
+}
+
+const FEED_MS = 2600;
 
 interface Link {
   d: string;
@@ -29,16 +41,22 @@ interface Link {
   key: number;
 }
 
-const cardSeed = (seed: number, card: number) => (seed ^ Math.imul(card + 1, 2654435761)) >>> 0;
 
-export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, onExit, resultsActions, resultsNote }: Props) {
+export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, onExit, resultsActions, resultsNote, notices }: Props) {
   const tableRef = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
   const [pending, setPending] = useState<number | null>(null);
   const [bad, setBad] = useState<number | null>(null);
   const [shake, setShake] = useState(0);
   const [localLock, setLocalLock] = useState(0);
-  const [toast, setToast] = useState<{ text: string; color: string; key: number } | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const shownAt = useRef(performance.now());
+  const seenNotice = useRef(notices?.at(-1)?.seq ?? 0);
+  const push = (text: string, color: string, key: string | number) => {
+    const k = String(key);
+    setFeed((f) => [...f.filter((x) => x.key !== k).slice(-2), { text, color, key: k }]);
+    setTimeout(() => setFeed((f) => f.filter((x) => x.key !== k)), FEED_MS);
+  };
   const [flash, setFlash] = useState<string | null>(null);
   const [link, setLink] = useState<Link | null>(null);
   const [rivalHit, setRivalHit] = useState<{ symbol: number; color: string } | null>(null);
@@ -50,6 +68,8 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
   const me = view.players.find((p) => p.id === you)!;
   const t = now();
   const solo = view.players.length === 1;
+  /** with a crowd, chips shrink to initials and score so they fit a phone */
+  const compact = view.players.length > 4;
 
   // During the reveal the winner still sees the card they matched with.
   const myCardIdx = view.phase === 'reveal' && view.lastWin?.playerId === you ? view.lastWin.heldCard : me.card;
@@ -72,8 +92,9 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
     lastCount.current = count;
   }, [count]);
 
-  // Each new round clears the round's marks.
+  // Each new round clears the round's marks, and starts this device's stopwatch.
   useEffect(() => {
+    if (view.phase === 'playing') shownAt.current = performance.now();
     setPending(null);
     setBad(null);
     setLink(null);
@@ -92,27 +113,46 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
         if (ev.earnedFreeze || ev.bonusMs) sfx.streak();
         else sfx.win();
         setLink({ d: '', a: { x: 0, y: 0, r: 0 }, b: { x: 0, y: 0, r: 0 }, key: event.seq });
-        if (ev.earnedFreeze) setToast({ text: 'Freeze ready', color: 'var(--frost)', key: event.seq });
-        else if (ev.bonusMs) setToast({ text: `+${ev.bonusMs / 1000}s`, color: 'var(--glint)', key: event.seq });
-        else if (!solo) setToast({ text: `${(ev.reactionMs / 1000).toFixed(2)}s`, color: 'var(--glint)', key: event.seq });
+        if (ev.earnedFreeze) push('Freeze ready: tap ❄ to use it', 'var(--frost)', event.seq);
+        else if (ev.bonusMs) push(`Streak! +${ev.bonusMs / 1000}s on the clock`, 'var(--glint)', event.seq);
+        else if (!solo) push(`You got it in ${(ev.reactionMs / 1000).toFixed(2)}s`, playerColor(colors[you] ?? 0), event.seq);
       } else {
         sfx.lose();
         setPending(null);
         setRivalHit({ symbol: ev.symbol, color: colorOf(ev.playerId) });
-        setToast({ text: `${nameOf(ev.playerId)} · ${SYMBOL_LABELS[ev.symbol]}`, color: colorOf(ev.playerId), key: event.seq });
+        const winner = view.players.find((p) => p.id === ev.playerId);
+        const streak = winner?.streak ?? 0;
+        push(
+          streak >= 3
+            ? `${nameOf(ev.playerId)} is on a ${streak}-streak`
+            : `${nameOf(ev.playerId)} got the ${SYMBOL_LABELS[ev.symbol].toLowerCase()}`,
+          colorOf(ev.playerId),
+          event.seq,
+        );
       }
     } else if (ev.t === 'wrong' && ev.playerId === you) {
       setBad(ev.symbol);
       setShake((s) => s + 1);
     } else if (ev.t === 'freeze') {
-      if (ev.by === you) setToast({ text: 'Frozen them', color: 'var(--frost)', key: event.seq });
+      if (ev.by === you) push('Everyone else is frozen', 'var(--frost)', event.seq);
       else {
         sfx.freeze();
-        setToast({ text: `${nameOf(ev.by)} froze you`, color: 'var(--frost)', key: event.seq });
+        push(`${nameOf(ev.by)} froze everyone`, 'var(--frost)', event.seq);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event?.seq]);
+
+  // Room pop-ups: who joined, left, or took over as host.
+  useEffect(() => {
+    for (const n of notices ?? []) {
+      if (n.seq <= seenNotice.current) continue;
+      seenNotice.current = n.seq;
+      const text = n.kind === 'joined' ? `${n.name} joined` : n.kind === 'left' ? `${n.name} left` : `${n.name} is the host now`;
+      push(text, playerColor(n.color), `n${n.seq}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notices?.at(-1)?.seq]);
 
   // Draw the glint between the two matching symbols once both are on screen.
   useLayoutEffect(() => {
@@ -151,7 +191,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
       setShake((s) => s + 1);
       setLocalLock(now() + 1000);
     }
-    onClaim(symbol, view.round);
+    onClaim(symbol, view.round, Math.round(performance.now() - shownAt.current));
   };
 
   const sprintLeft = view.config.mode === 'sprint' ? Math.max(0, view.endsAt - t) : 0;
@@ -180,7 +220,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
               style={{ ['--pc' as string]: playerColor(colors[p.id] ?? 0) }}
             >
               <span className="dot">{initials(p.name)}</span>
-              <span>{p.id === you ? 'You' : p.name}</span>
+              {(!compact || p.id === you) && <span>{p.id === you ? 'You' : p.name}</span>}
               <span className="sc">{p.score}</span>
               {p.freezes > 0 && <span className="ice" title={`${p.freezes} freeze ready`}>❄{p.freezes > 1 ? p.freezes : ''}</span>}
             </div>
@@ -210,6 +250,14 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           )}
         </button>
+      </div>
+
+      <div className="feed" aria-live="polite">
+        {feed.map((f) => (
+          <div key={f.key} className="feed-item" style={{ ['--tc' as string]: f.color }}>
+            {f.text}
+          </div>
+        ))}
       </div>
 
       <div className="table" ref={tableRef}>
@@ -263,13 +311,6 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             </g>
           ) : null}
         </svg>
-        <div className="toast-layer" aria-live="polite">
-          {toast ? (
-            <div key={toast.key} className="toast" style={{ ['--tc' as string]: toast.color }} onAnimationEnd={() => setToast(null)}>
-              {toast.text}
-            </div>
-          ) : null}
-        </div>
       </div>
 
       <div className="game-bottom">
@@ -283,7 +324,8 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             ❄ Freeze{me.freezes > 1 ? ` ×${me.freezes}` : ''}
           </button>
         )}
-        {solo && <span className="muted small">Three in a row adds 2 seconds</span>}
+        {solo && view.config.mode === 'sprint' && <span className="muted small">Three in a row adds 2 seconds</span>}
+        {view.config.mode === 'training' && <span className="muted small">No clock. Find each one cleanly.</span>}
       </div>
 
       {count !== null && (

@@ -3,7 +3,7 @@
  * room it was in, and keeps an estimate of the server clock so timers line up.
  */
 import { useSyncExternalStore } from 'react';
-import type { ClientMsg, GameView, RoomView, ServerMsg } from '../../shared/protocol.ts';
+import type { ClientMsg, GameView, Notice, RoomView, ServerMsg } from '../../shared/protocol.ts';
 import type { GameEvent } from '../../shared/runner.ts';
 import { wsUrl, getSession } from './api.ts';
 
@@ -14,10 +14,12 @@ export interface NetState {
   /** latest game event, with a counter so the same event type twice still re-renders */
   event: { ev: GameEvent; seq: number } | null;
   error: { code: string; message: string; seq: number } | null;
+  /** room pop-ups (joins, leaves, host changes), newest last */
+  notices: (Notice & { seq: number })[];
   rttMs: number;
 }
 
-let state: NetState = { status: 'idle', room: null, game: null, event: null, error: null, rttMs: 0 };
+let state: NetState = { status: 'idle', room: null, game: null, event: null, error: null, notices: [], rttMs: 0 };
 const listeners = new Set<() => void>();
 let ws: WebSocket | null = null;
 let wantRoom: string | null = null;
@@ -67,7 +69,12 @@ function connect() {
     ws = null;
     if (pingTimer) clearInterval(pingTimer);
     set({ status: 'closed' });
-    if (e.code === 4001) return; // bad token: don't loop
+    if (e.code === 4001) {
+      // signed out or removed from the circle: don't loop
+      set({ room: null, game: null, error: { code: 'auth', message: 'You’re signed out. Sign in again to play online.', seq: ++seq } });
+      wantRoom = null;
+      return;
+    }
     if (wantRoom) setTimeout(connect, Math.min(4000, 300 * 2 ** retry++));
   };
 }
@@ -99,6 +106,9 @@ function onMessage(msg: ServerMsg) {
     case 'error':
       set({ error: { code: msg.code, message: msg.message, seq: ++seq } });
       if (msg.code === 'no-room' || msg.code === 'cannot-join') wantRoom = null;
+      return;
+    case 'notice':
+      set({ notices: [...state.notices.slice(-5), { ...msg.notice, seq: ++seq }] });
       return;
     case 'welcome':
       return;

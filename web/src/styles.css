@@ -222,14 +222,15 @@ h3 { font-size: 17px; font-weight: 600; }
 }
 .freeze-btn:disabled { opacity: 0.3; cursor: default; border-color: var(--line); color: var(--mist-dim); background: transparent; }
 
-.toast-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
-.toast {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none;
-  padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 16px; white-space: nowrap;
-  background: var(--table-deep); border: 2px solid var(--tc, var(--glint)); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  animation: pop 0.75s ease forwards;
+.feed { position: relative; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 30px; padding: 0 12px; pointer-events: none; }
+.feed-item {
+  padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  background: var(--table-deep); border: 2px solid var(--tc, var(--glint)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  animation: feed-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-@keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.9); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: none; } }
+.lobby-feed { position: fixed !important; left: 0; right: 0; top: 70px !important; z-index: 15; }
+@media (orientation: portrait) { .feed { position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + 52px); } }
 
 .countdown { position: absolute; inset: 0; display: grid; place-items: center; z-index: 8; background: rgba(18, 24, 82, 0.55); backdrop-filter: blur(4px); }
 .countdown span { font-family: var(--display); font-weight: 800; font-size: clamp(90px, 22vw, 200px); color: var(--glint); animation: beat 1s ease infinite; }
@@ -298,3 +299,29 @@ h3 { font-size: 17px; font-weight: 600; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .card.spin .face { animation: none; }
 }
+
+/* ---------- profile tabs ---------- */
+.tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); width: fit-content; }
+.tab { border: 0; background: transparent; color: var(--mist); font-weight: 700; padding: 10px 18px; border-radius: 999px; cursor: pointer; }
+.tab[aria-selected='true'] { background: var(--glint); color: var(--ink); }
+
+/* ---------- coach ---------- */
+.coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .coach-grid { grid-template-columns: 1fr; } }
+.coach-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.coach-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(90px, 40%); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.coach-rows li:first-child { border-top: 0; }
+.coach-label { display: flex; flex-direction: column; min-width: 0; }
+.coach-label strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dvg { position: relative; height: 14px; }
+.dvg-axis { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--mist-dim); opacity: 0.6; }
+.dvg-bar { position: absolute; top: 2px; height: 10px; }
+.progress { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--glint); border-radius: 99px; }
+.trend svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.trend-grid { stroke: var(--line); stroke-width: 1; }
+.trend-zero { stroke: var(--mist-dim); stroke-width: 1; stroke-dasharray: 3 4; }
+.trend-tick { fill: var(--mist-dim); font-size: 12px; font-family: var(--text); }
+.trend-line { fill: none; stroke: var(--glint); stroke-width: 2; stroke-linejoin: round; }
+.trend-dot { fill: var(--glint); stroke: var(--table); stroke-width: 2; }
+.trend-cross { stroke: var(--mist); stroke-width: 1; }

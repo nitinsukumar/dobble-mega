@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Page } from '../App.tsx';
 import { Card, CHAOS } from '../components/Card.tsx';
-import { NameGate } from '../components/NameGate.tsx';
 import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
 import { api, useSession, type Stats } from '../api.ts';
 import { ms } from '../ui.ts';
@@ -42,7 +41,6 @@ export function Home() {
   const session = useSession();
   const [, navigate] = useLocation();
   const [code, setCode] = useState('');
-  const [gate, setGate] = useState<null | (() => void)>(null);
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
@@ -50,11 +48,10 @@ export function Home() {
     else setStats(null);
   }, [session]);
 
-  const needName = (then: () => void) => (session ? then() : setGate(() => then));
   const join = (e: React.FormEvent) => {
     e.preventDefault();
     const c = code.trim().toUpperCase();
-    if (c.length === 4) needName(() => navigate(`/r/${c}`));
+    if (c.length === 4) navigate(`/r/${c}`);
   };
 
   return (
@@ -69,7 +66,7 @@ export function Home() {
             <Link href="/solo" className="btn btn-primary">
               Play solo
             </Link>
-            <button className="btn btn-ghost" onClick={() => needName(() => navigate('/r/new'))}>
+            <button className="btn btn-ghost" onClick={() => navigate('/r/new')}>
               Create a room for friends
             </button>
             <form className="joinrow" onSubmit={join}>
@@ -122,17 +119,6 @@ export function Home() {
         </div>
       </section>
 
-      {gate && (
-        <NameGate
-          reason="Other players see this name. It also keeps your scores. No password needed."
-          onClose={() => setGate(null)}
-          onDone={() => {
-            const then = gate;
-            setGate(null);
-            then();
-          }}
-        />
-      )}
     </Page>
   );
 }
