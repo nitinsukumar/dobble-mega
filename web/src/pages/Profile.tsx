@@ -87,6 +87,8 @@ export function Profile() {
             <Stat v={ms(data.stats.fastestMs)} k="fastest match" />
             <Stat v={data.stats.bestStreak} k="longest streak" />
             <Stat v={data.stats.hattrickBest || '—'} k="best hat-trick game" />
+            <Stat v={data.stats.oddoneBest || '—'} k="best odd one out game" />
+            <Stat v={data.stats.shrinkBest || '—'} k="best shrink run" />
           </div>
 
           <section>
@@ -121,7 +123,7 @@ export function Profile() {
                     {data.stats.recent.map((g) => (
                       <tr key={g.id}>
                         <td>
-                          {{ sprint: 'Sprint', training: 'Training', daily: 'Daily Glint', hattrick: 'Hat-trick', rush: 'Rush' }[g.mode] ?? g.mode}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
+                          {{ sprint: 'Sprint', training: 'Training', daily: 'Daily Glint', hattrick: 'Hat-trick', oddone: 'Odd one out', shrink: 'Shrink', rush: 'Rush' }[g.mode] ?? g.mode}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
                           {g.modifiers.mono ? ', grey' : ''}
                           {g.modifiers.spin ? ', spin' : ''}
                           {g.modifiers.flash ? ', flash' : ''}

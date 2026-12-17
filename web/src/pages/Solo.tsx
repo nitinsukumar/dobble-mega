@@ -14,12 +14,17 @@ import type { DeckId } from '../../../shared/deck.ts';
 import type { GameView } from '../../../shared/protocol.ts';
 import { api, ApiError, useSession, type Coach, type Daily } from '../api.ts';
 import { HatTrickGame } from './HatTrick.tsx';
+import { OddOneGame } from './OddOne.tsx';
+import { ShrinkGame } from './Shrink.tsx';
+import type { SideMode } from '../components/SideGame.tsx';
 import { DEFAULT_MODIFIERS } from '../../../shared/game.ts';
 import { sfx } from '../sound.ts';
 import { ms } from '../ui.ts';
 
-type SoloMode = 'sprint' | 'gauntlet' | 'training' | 'hattrick' | 'daily';
-const SOLO_MODES: SoloMode[] = ['sprint', 'gauntlet', 'training', 'hattrick', 'daily'];
+type SoloMode = 'sprint' | 'gauntlet' | 'training' | SideMode | 'daily';
+const SIDE_MODES: SideMode[] = ['hattrick', 'oddone', 'shrink'];
+const SOLO_MODES: SoloMode[] = ['sprint', 'gauntlet', 'training', ...SIDE_MODES, 'daily'];
+const isSide = (m: SoloMode): m is SideMode => (SIDE_MODES as SoloMode[]).includes(m);
 
 interface SoloSettings {
   mode: SoloMode;
@@ -60,7 +65,7 @@ export function Solo() {
   const [event, setEvent] = useState<{ ev: GameEvent; seq: number } | null>(null);
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [focusLabels, setFocusLabels] = useState<string[]>([]);
-  const [hat, setHat] = useState(false);
+  const [side, setSide] = useState<SideMode | null>(null);
   const [daily, setDaily] = useState<Daily | null>(null);
   const [dailyError, setDailyError] = useState('');
   const runner = useRef<GameRunner | null>(null);
@@ -82,7 +87,7 @@ export function Solo() {
     sfx.unlock();
     runner.current?.stop();
     const mode = settings.mode;
-    if (mode === 'hattrick') return setHat(true);
+    if (isSide(mode)) return setSide(mode);
     let today: { day: string; seed: number; ms: number } | null = null;
     if (mode === 'daily') {
       setDailyError('');
@@ -153,7 +158,10 @@ export function Solo() {
     setView(null);
   };
 
-  if (hat) return <HatTrickGame deck={settings.deck} mono={settings.modifiers.mono} onExit={() => setHat(false)} />;
+  if (side) {
+    const Game = { hattrick: HatTrickGame, oddone: OddOneGame, shrink: ShrinkGame }[side];
+    return <Game deck={settings.deck} mono={settings.modifiers.mono} onExit={() => setSide(null)} />;
+  }
 
   if (view) {
     const isDaily = !!view.config.daily;
@@ -222,6 +230,8 @@ export function Solo() {
                 { value: 'gauntlet', title: 'Versus bots', desc: 'Race bots for every centre card' },
                 { value: 'training', title: 'Training', desc: `${TRAINING_ROUNDS} matches aimed at your weak symbols` },
                 { value: 'hattrick', title: 'Hat-trick', desc: 'Three cards at once: find all three matches' },
+                { value: 'oddone', title: 'Odd one out', desc: 'Three of four cards share a symbol. Spot the one that doesn’t.' },
+                { value: 'shrink', title: 'Shrink', desc: 'Every match makes the symbols smaller. Three lives.' },
                 { value: 'daily', title: 'Daily Glint', desc: 'Today’s deck, the same for everyone. One go.' },
               ]}
             />
@@ -300,7 +310,7 @@ export function Solo() {
               <ModifierToggles
                 value={settings.modifiers}
                 onChange={(modifiers) => update({ modifiers })}
-                only={settings.mode === 'hattrick' ? ['mono'] : undefined}
+                only={isSide(settings.mode) ? ['mono'] : undefined}
               />
             </>
           )}

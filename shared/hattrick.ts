@@ -107,6 +107,9 @@ export type TapResult = 'found' | 'cleared' | 'wrong' | 'ignored';
 
 /** A tap on a symbol, on any of the three cards. */
 export function tapHatTrick(s: HatTrickState, symbol: number, now: number): TapResult {
+  // A tap after a clear lands on the cards still showing, so it never counts
+  // against the next deal, even when that deal is already due.
+  if (s.clearedAt) return 'ignored';
   tickHatTrick(s, now);
   if (s.phase !== 'playing' || s.clearedAt || now < s.lockedUntil) return 'ignored';
   const pair = s.pairs.find((p) => p.symbol === symbol);

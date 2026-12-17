@@ -350,6 +350,25 @@ h3 { font-size: 17px; font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) { .card-back, .table.hat .card.cleared { animation: none; } }
 
+/* ---------- odd one out ---------- */
+.table.odd { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: clamp(10px, 2vw, 24px); }
+.odd-slot { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; border-radius: 50%; touch-action: manipulation; }
+.odd-slot:focus-visible { outline: 3px solid var(--glint); outline-offset: 4px; }
+.table.odd .card { width: min(40vw, 50dvh - 110px, 340px); }
+.table.odd .card.odd-pick { animation: cleared 0.5s ease; box-shadow: 0 0 0 6px var(--glint), 0 24px 50px rgba(5, 8, 40, 0.55); }
+@media (orientation: portrait) {
+  .table.odd .card { width: min(44vw, 34dvh, 300px); }
+}
+
+/* ---------- shrink ---------- */
+.pchip.lives { gap: 5px; }
+.pchip.lives i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); display: block; }
+.pchip.lives i.on { background: var(--flare); }
+.cardtimer { width: 120px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; flex: none; }
+.cardtimer i { display: block; height: 100%; background: var(--glint); transform-origin: left; transition: transform 0.1s linear; }
+.cardtimer i.low { background: var(--flare); }
+@media (prefers-reduced-motion: reduce) { .table.odd .card.odd-pick { animation: none; } }
+
 /* ---------- daily board ---------- */
 .board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .board li { display: grid; grid-template-columns: 24px 1fr auto 40px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }

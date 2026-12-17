@@ -277,5 +277,17 @@ test('room games between people move ratings; the Daily Glint is one go per day'
   assert.deepEqual(lb.hattrick, [{ name: 'Ada', score: 13 }]);
   assert.equal(lb.sprint.length, 0, 'daily and hat-trick are not sprints');
   assert.equal((await call('GET', '/me')).json().stats.hattrickBest, 13);
+
+  // Odd one out and Shrink: same treatment, each with its own board.
+  for (const [mode, score] of [['oddone', 21], ['shrink', 9]] as const) {
+    assert.equal((await call('POST', '/games', { ...hat, mode, standings: [{ ...game.standings[0], score }] })).statusCode, 200);
+  }
+  const lb2 = (await call('GET', '/leaderboard?deck=mega')).json();
+  assert.deepEqual(lb2.oddone, [{ name: 'Ada', score: 21 }]);
+  assert.deepEqual(lb2.shrink, [{ name: 'Ada', score: 9 }]);
+  assert.equal(lb2.sprint.length, 0);
+  const me = (await call('GET', '/me')).json().stats;
+  assert.equal(me.oddoneBest, 21);
+  assert.equal(me.shrinkBest, 9);
   await app.close();
 });

@@ -20,6 +20,8 @@ const SEED_NAME = process.env.SEED_USER ?? 'Nitin Sugu';
 const MAX_LOG = 400;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || null;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim() || null;
+/** Solo modes with their own rules (not the centre-card race): best score only. */
+const SIDE_MODES = ['hattrick', 'oddone', 'shrink'];
 const DAILY_DECK: DeckId = 'mega';
 const DAILY_MS = 60_000;
 
@@ -222,18 +224,19 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
         const user = req.user!;
         const b = req.body ?? {};
         const bad = () => reply.code(400).send({ error: 'Bad game record' });
-        if (!['sprint', 'rush', 'training', 'daily', 'hattrick'].includes(String(b.mode)) || !DECK_IDS.includes(b.deck as never) || !Array.isArray(b.standings)) return bad();
+        if (!['sprint', 'rush', 'training', 'daily', ...SIDE_MODES].includes(String(b.mode)) || !DECK_IDS.includes(b.deck as never) || !Array.isArray(b.standings)) return bad();
         const deck = b.deck as DeckId;
         const you = b.standings.filter((s) => s.id === 'you');
         if (you.length !== 1 || b.standings.length > 10) return bad();
-        const solo = ['sprint', 'training', 'daily', 'hattrick'].includes(b.mode!);
+        const solo = ['sprint', 'training', 'daily', ...SIDE_MODES].includes(b.mode!);
         if (solo && b.standings.length !== 1) return bad();
         // The Daily Glint: today's deck, one attempt, started on the server.
         const daily = b.mode === 'daily';
         if (daily && (deck !== DAILY_DECK || !b.day || !db.dailyOpen(user.id, b.day) || Number(b.seed) >>> 0 !== dailySeed(b.day))) {
           return reply.code(409).send({ error: 'That Daily Glint has already been recorded.' });
         }
-        const log = b.mode === 'hattrick' ? [] : cleanLog(deck, b.log);
+        // Side modes have their own rules, so there is no round log to check.
+        const log = SIDE_MODES.includes(b.mode!) ? [] : cleanLog(deck, b.log);
         if (!log) return bad();
         const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
         const st: Standing[] = b.standings.map((s) => ({

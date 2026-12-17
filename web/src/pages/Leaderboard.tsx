@@ -42,21 +42,31 @@ export function Leaderboard() {
               </li>
             ))}
           </ol>
-          <h2 style={{ margin: '28px 0 12px' }}>Best hat-trick game</h2>
-          {data?.hattrick.length === 0 && (
-            <p className="muted">
-              No hat-trick games on this deck yet. <Link href="/solo?mode=hattrick">Try one</Link>.
-            </p>
-          )}
-          <ol className="podium">
-            {data?.hattrick.map((r, i) => (
-              <li key={r.name} className={r.name.toLowerCase() === me ? 'me' : ''}>
-                <span className="rk">{i + 1}</span>
-                <span className="nm">{r.name}</span>
-                <span className="pts">{r.score}</span>
-              </li>
-            ))}
-          </ol>
+          {(
+            [
+              ['hattrick', 'Best hat-trick game', 'hat-trick'],
+              ['oddone', 'Best odd one out game', 'odd one out'],
+              ['shrink', 'Best shrink run', 'shrink'],
+            ] as const
+          ).map(([mode, title, noun]) => (
+            <div key={mode}>
+              <h2 style={{ margin: '28px 0 12px' }}>{title}</h2>
+              {data?.[mode].length === 0 && (
+                <p className="muted">
+                  No {noun} games on this deck yet. <Link href={`/solo?mode=${mode}`}>Try one</Link>.
+                </p>
+              )}
+              <ol className="podium">
+                {data?.[mode].map((r, i) => (
+                  <li key={r.name} className={r.name.toLowerCase() === me ? 'me' : ''}>
+                    <span className="rk">{i + 1}</span>
+                    <span className="nm">{r.name}</span>
+                    <span className="pts">{r.score}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
         </section>
         <aside className="stack" style={{ gap: 16 }}>
         <div className="panel">

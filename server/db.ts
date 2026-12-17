@@ -602,7 +602,7 @@ export class Db {
            MIN(NULLIF(gp.fastest_ms, 0)) AS fastestMs,
            CAST(SUM(gp.avg_reaction_ms * gp.score) AS REAL) / NULLIF(SUM(CASE WHEN gp.avg_reaction_ms > 0 THEN gp.score END), 0) AS avgReactionMs
          FROM game_players gp JOIN games g ON g.id = gp.game_id
-         WHERE gp.user_id = ? AND g.mode NOT IN ('training', 'hattrick')`,
+         WHERE gp.user_id = ? AND g.mode NOT IN ('training', 'hattrick', 'oddone', 'shrink')`,
       )
       .get(userId) as Record<string, number | null>;
     const training = (this.sql
@@ -625,13 +625,20 @@ export class Db {
       )
       .all(userId) as Record<string, unknown>[];
     const rating = this.sql.prepare('SELECT rating, rated_games AS ratedGames FROM users WHERE id = ?').get(userId) as { rating: number; ratedGames: number };
-    const hattrick = this.sql
-      .prepare(`SELECT MAX(gp.score) AS best FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.user_id = ? AND g.mode = 'hattrick'`)
-      .get(userId) as { best: number | null };
+    const sideBest = Object.fromEntries(
+      (this.sql
+        .prepare(
+          `SELECT g.mode AS mode, MAX(gp.score) AS best FROM game_players gp JOIN games g ON g.id = gp.game_id
+           WHERE gp.user_id = ? AND g.mode IN ('hattrick', 'oddone', 'shrink') GROUP BY g.mode`,
+        )
+        .all(userId) as { mode: string; best: number }[]).map((r) => [r.mode, r.best]),
+    );
     return {
       rating: Math.round(rating.rating),
       ratedGames: rating.ratedGames,
-      hattrickBest: hattrick.best ?? 0,
+      hattrickBest: sideBest.hattrick ?? 0,
+      oddoneBest: sideBest.oddone ?? 0,
+      shrinkBest: sideBest.shrink ?? 0,
       games: Number(totals.games ?? 0),
       rushGames: Number(totals.rushGames ?? 0),
       wins: Number(totals.wins ?? 0),
@@ -664,14 +671,15 @@ export class Db {
     const ratings = this.sql
       .prepare('SELECT name, ROUND(rating) AS rating, rated_games AS games FROM users WHERE rated_games > 0 AND disabled_at IS NULL ORDER BY rating DESC LIMIT 10')
       .all();
-    const hattrick = this.sql
-      .prepare(
-        `SELECT u.name, MAX(gp.score) AS score
-         FROM game_players gp JOIN games g ON g.id = gp.game_id JOIN users u ON u.id = gp.user_id
-         WHERE g.mode = 'hattrick' AND g.deck = ? AND u.disabled_at IS NULL GROUP BY u.id ORDER BY score DESC LIMIT 10`,
-      )
-      .all(deck);
-    return { sprint, wins, ratings, hattrick };
+    const best = (mode: string) =>
+      this.sql
+        .prepare(
+          `SELECT u.name, MAX(gp.score) AS score
+           FROM game_players gp JOIN games g ON g.id = gp.game_id JOIN users u ON u.id = gp.user_id
+           WHERE g.mode = ? AND g.deck = ? AND u.disabled_at IS NULL GROUP BY u.id ORDER BY score DESC LIMIT 10`,
+        )
+        .all(mode, deck);
+    return { sprint, wins, ratings, hattrick: best('hattrick'), oddone: best('oddone'), shrink: best('shrink') };
   }
 
   /** Consistent copy of the database, safe while it's in use. */

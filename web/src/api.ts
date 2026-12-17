@@ -114,6 +114,8 @@ export interface Stats {
   rating: number;
   ratedGames: number;
   hattrickBest: number;
+  oddoneBest: number;
+  shrinkBest: number;
   games: number;
   rushGames: number;
   wins: number;
@@ -125,7 +127,7 @@ export interface Stats {
   sprintBest: Record<string, number>;
   recent: {
     id: number;
-    mode: 'rush' | 'sprint' | 'training' | 'daily' | 'hattrick';
+    mode: 'rush' | 'sprint' | 'training' | 'daily' | 'hattrick' | 'oddone' | 'shrink';
     deck: string;
     modifiers: { mono: boolean; spin: boolean; flash?: boolean };
     players: number;
@@ -145,6 +147,8 @@ export interface Leaderboard {
   wins: { name: string; wins: number; games: number }[];
   ratings: { name: string; rating: number; games: number }[];
   hattrick: { name: string; score: number }[];
+  oddone: { name: string; score: number }[];
+  shrink: { name: string; score: number }[];
 }
 
 export function wsUrl(): string {

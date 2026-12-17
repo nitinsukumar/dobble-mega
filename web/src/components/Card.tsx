@@ -16,6 +16,8 @@ export interface CardProps {
   chaos: number;
   slot?: string;
   mono?: boolean;
+  /** shrinks every symbol in place (Shrink mode); 1 is full size */
+  scale?: number;
   spin?: boolean;
   reverse?: boolean;
   frozen?: boolean;
@@ -44,7 +46,8 @@ export const Card = memo(function Card(props: CardProps) {
         <circle className="ring" r="96" />
         <g className="face">
           {placed.map((p) => {
-            const r = p.r * INNER;
+            const full = p.r * INNER;
+            const r = full * (props.scale ?? 1);
             const side = r * 2 * GLYPH;
             const x = p.x * INNER;
             const y = p.y * INNER;
@@ -85,7 +88,8 @@ export const Card = memo(function Card(props: CardProps) {
                 <g transform={`rotate(${p.rot})`}>
                   <use href={`#g${p.symbol}`} x={-side / 2} y={-side / 2} width={side} height={side} />
                 </g>
-                <circle className="sym-hit" r={r} />
+                {/* never smaller than half the full size, so a tiny symbol is still easy to tap */}
+                <circle className="sym-hit" r={Math.max(r, full * 0.5)} />
               </g>
             );
           })}
