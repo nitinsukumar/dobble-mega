@@ -1,0 +1,13 @@
+{$SITE_DOMAIN:nitinsugu.io}, www.{$SITE_DOMAIN:nitinsugu.io} {
+	encode zstd gzip
+
+	# Glint (WebSockets pass straight through)
+	handle /glint* {
+		reverse_proxy glint:8787
+	}
+
+	# No hub page yet: send the root to the first game.
+	handle {
+		redir /glint/ 302
+	}
+}

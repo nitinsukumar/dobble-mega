@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Copies the code to the VPS and rebuilds the containers there.
+#   VPS=root@<vps-ip> ./deploy/deploy.sh
+set -euo pipefail
+VPS="${VPS:?set VPS, e.g. root@<vps-ip>}"
+DIR="${REMOTE_DIR:-/opt/games}"
+cd "$(dirname "$0")/.."
+rsync -az --delete \
+  --exclude node_modules --exclude dist --exclude data --exclude .git --exclude '*.db*' --exclude .env \
+  ./ "$VPS:$DIR/"
+ssh "$VPS" "cd $DIR/deploy && docker compose up -d --build && docker compose ps"

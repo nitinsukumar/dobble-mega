@@ -1,0 +1,25 @@
+# The games site on the VPS: Caddy in front (HTTPS, routing by path), one
+# container per game behind it. Add a game: add a service and a handle block.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [glint]
+
+  glint:
+    build: ..
+    restart: unless-stopped
+    environment:
+      SEED_RECOVERY_CODE: ${GLINT_SEED_RECOVERY_CODE:-}
+    volumes:
+      - glint_data:/data
+
+volumes:
+  caddy_data:
+  caddy_config:
+  glint_data:

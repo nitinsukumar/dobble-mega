@@ -1,0 +1,299 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Card, CHAOS } from './Card.tsx';
+import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
+import { STREAK_FOR_REWARD } from '../../../shared/game.ts';
+import { SYMBOL_LABELS } from '../../../shared/symbols.ts';
+import type { GameView } from '../../../shared/protocol.ts';
+import type { GameEvent } from '../../../shared/runner.ts';
+import { sfx, isMuted, setMuted } from '../sound.ts';
+import { playerColor, initials } from '../ui.ts';
+import { Results } from './Results.tsx';
+
+interface Props {
+  view: GameView;
+  you: string;
+  now: () => number;
+  event: { ev: GameEvent; seq: number } | null;
+  colors: Record<string, number>;
+  onClaim(symbol: number, round: number): void;
+  onFreeze(): void;
+  onExit(): void;
+  resultsActions: ReactNode;
+  resultsNote?: ReactNode;
+}
+
+interface Link {
+  d: string;
+  a: { x: number; y: number; r: number };
+  b: { x: number; y: number; r: number };
+  key: number;
+}
+
+const cardSeed = (seed: number, card: number) => (seed ^ Math.imul(card + 1, 2654435761)) >>> 0;
+
+export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, onExit, resultsActions, resultsNote }: Props) {
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [, setTick] = useState(0);
+  const [pending, setPending] = useState<number | null>(null);
+  const [bad, setBad] = useState<number | null>(null);
+  const [shake, setShake] = useState(0);
+  const [localLock, setLocalLock] = useState(0);
+  const [toast, setToast] = useState<{ text: string; color: string; key: number } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [link, setLink] = useState<Link | null>(null);
+  const [rivalHit, setRivalHit] = useState<{ symbol: number; color: string } | null>(null);
+  const [muted, setMutedState] = useState(isMuted());
+  const lastCount = useRef<number | null>(null);
+
+  const cards = deckCards(view.config.deck);
+  const chaos = CHAOS[view.config.deck];
+  const me = view.players.find((p) => p.id === you)!;
+  const t = now();
+  const solo = view.players.length === 1;
+
+  // During the reveal the winner still sees the card they matched with.
+  const myCardIdx = view.phase === 'reveal' && view.lastWin?.playerId === you ? view.lastWin.heldCard : me.card;
+  const centerIdx = view.phase === 'reveal' && view.lastWin ? view.lastWin.centerCard : view.center;
+  const locked = Math.max(me.lockedUntil, localLock) > t;
+  const frozen = me.frozenUntil > t;
+
+  // Keep the clock-driven bits fresh.
+  useEffect(() => {
+    if (view.phase === 'over') return;
+    const id = setInterval(() => setTick((x) => x + 1), 100);
+    return () => clearInterval(id);
+  }, [view.phase]);
+
+  // Countdown beeps.
+  const count = view.phase === 'countdown' ? Math.max(1, Math.ceil((view.phaseEndsAt - t) / 1000)) : null;
+  useEffect(() => {
+    if (count !== null && count !== lastCount.current) sfx.count(false);
+    if (count === null && lastCount.current !== null) sfx.count(true);
+    lastCount.current = count;
+  }, [count]);
+
+  // Each new round clears the round's marks.
+  useEffect(() => {
+    setPending(null);
+    setBad(null);
+    setLink(null);
+    setRivalHit(null);
+  }, [view.round, view.phase === 'playing']);
+
+  useEffect(() => {
+    if (!event) return;
+    const ev = event.ev;
+    const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? '';
+    const colorOf = (id: string) => playerColor(colors[id] ?? 0);
+    if (ev.t === 'win') {
+      setFlash(ev.playerId);
+      setTimeout(() => setFlash(null), 700);
+      if (ev.playerId === you) {
+        if (ev.earnedFreeze || ev.bonusMs) sfx.streak();
+        else sfx.win();
+        setLink({ d: '', a: { x: 0, y: 0, r: 0 }, b: { x: 0, y: 0, r: 0 }, key: event.seq });
+        if (ev.earnedFreeze) setToast({ text: 'Freeze ready', color: 'var(--frost)', key: event.seq });
+        else if (ev.bonusMs) setToast({ text: `+${ev.bonusMs / 1000}s`, color: 'var(--glint)', key: event.seq });
+        else if (!solo) setToast({ text: `${(ev.reactionMs / 1000).toFixed(2)}s`, color: 'var(--glint)', key: event.seq });
+      } else {
+        sfx.lose();
+        setPending(null);
+        setRivalHit({ symbol: ev.symbol, color: colorOf(ev.playerId) });
+        setToast({ text: `${nameOf(ev.playerId)} · ${SYMBOL_LABELS[ev.symbol]}`, color: colorOf(ev.playerId), key: event.seq });
+      }
+    } else if (ev.t === 'wrong' && ev.playerId === you) {
+      setBad(ev.symbol);
+      setShake((s) => s + 1);
+    } else if (ev.t === 'freeze') {
+      if (ev.by === you) setToast({ text: 'Frozen them', color: 'var(--frost)', key: event.seq });
+      else {
+        sfx.freeze();
+        setToast({ text: `${nameOf(ev.by)} froze you`, color: 'var(--frost)', key: event.seq });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.seq]);
+
+  // Draw the glint between the two matching symbols once both are on screen.
+  useLayoutEffect(() => {
+    if (!link || link.d || !view.lastWin || view.lastWin.playerId !== you) return;
+    const root = tableRef.current;
+    if (!root) return;
+    const s = view.lastWin.symbol;
+    const a = root.querySelector(`[data-slot="mine"] [data-sym="${s}"] .sym-hit`);
+    const b = root.querySelector(`[data-slot="center"] [data-sym="${s}"] .sym-hit`);
+    if (!a || !b) return;
+    const base = root.getBoundingClientRect();
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2 - base.left, y: r.top + r.height / 2 - base.top, r: r.width / 2 + 6 };
+    };
+    const A = box(a);
+    const B = box(b);
+    const mx = (A.x + B.x) / 2;
+    const my = (A.y + B.y) / 2;
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    const bend = 0.25;
+    const d = `M${A.x},${A.y} Q${mx - dy * bend},${my + dx * bend} ${B.x},${B.y}`;
+    setLink({ ...link, d, a: A, b: B });
+  }, [link, view.lastWin, you]);
+
+  const pick = (symbol: number) => {
+    sfx.unlock();
+    if (view.phase !== 'playing' || locked || frozen || pending !== null) return;
+    const target = sharedSymbol(cards[me.card], cards[view.center]);
+    if (symbol === target) {
+      setPending(symbol);
+    } else {
+      sfx.wrong();
+      setBad(symbol);
+      setShake((s) => s + 1);
+      setLocalLock(now() + 1000);
+    }
+    onClaim(symbol, view.round);
+  };
+
+  const sprintLeft = view.config.mode === 'sprint' ? Math.max(0, view.endsAt - t) : 0;
+  const mono = view.config.modifiers.mono;
+  const spin = view.config.modifiers.spin;
+  const myHit = view.phase === 'reveal' && view.lastWin?.playerId === you ? view.lastWin.symbol : pending;
+  const streakPips = me.streak % STREAK_FOR_REWARD === 0 && me.streak > 0 ? STREAK_FOR_REWARD : me.streak % STREAK_FOR_REWARD;
+
+  const overlay = frozen ? (
+    <div className="overlay frost">Frozen</div>
+  ) : locked ? (
+    <div className="overlay lock">Wrong one</div>
+  ) : null;
+
+  return (
+    <div className="game">
+      <div className="game-top">
+        <button className="iconbtn" onClick={onExit} aria-label="Leave game" title="Leave game">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <div className="players" aria-label="Scores">
+          {view.players.map((p) => (
+            <div
+              key={p.id}
+              className={`pchip ${p.id === you ? 'me' : ''} ${flash === p.id ? 'flash' : ''} ${p.connected ? '' : 'off'}`}
+              style={{ ['--pc' as string]: playerColor(colors[p.id] ?? 0) }}
+            >
+              <span className="dot">{initials(p.name)}</span>
+              <span>{p.id === you ? 'You' : p.name}</span>
+              <span className="sc">{p.score}</span>
+              {p.freezes > 0 && <span className="ice" title={`${p.freezes} freeze ready`}>❄{p.freezes > 1 ? p.freezes : ''}</span>}
+            </div>
+          ))}
+        </div>
+        {view.config.mode === 'sprint' ? (
+          <div className={`roundinfo clock ${sprintLeft < 10000 && view.phase !== 'countdown' ? 'low' : ''}`} aria-label="Time left">
+            {Math.ceil(sprintLeft / 1000)}s
+          </div>
+        ) : (
+          <div className="roundinfo">
+            {Math.min(view.round, view.totalRounds)}/{view.totalRounds}
+          </div>
+        )}
+        <button
+          className="iconbtn"
+          onClick={() => {
+            setMuted(!muted);
+            setMutedState(!muted);
+          }}
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+          title={muted ? 'Sound off' : 'Sound on'}
+        >
+          {muted ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4z" /><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          )}
+        </button>
+      </div>
+
+      <div className="table" ref={tableRef}>
+        <div className="slot">
+          <Card
+            key={`c${centerIdx}`}
+            className="card-enter"
+            slot="center"
+            label="Centre card"
+            symbols={cards[centerIdx]}
+            seed={cardSeed(view.config.seed, centerIdx)}
+            chaos={chaos}
+            mono={mono}
+            spin={spin}
+            frozen={frozen}
+            hit={rivalHit?.symbol ?? myHit}
+            hitColor={rivalHit?.color}
+            onPick={pick}
+          />
+          <div className="slot-label">{solo ? 'Next card' : 'Up for grabs'}</div>
+        </div>
+        <div className="slot mine">
+          <Card
+            key={`m${myCardIdx}-${shake}`}
+            className={shake ? '' : 'card-enter'}
+            slot="mine"
+            label="Your card"
+            symbols={cards[myCardIdx]}
+            seed={cardSeed(view.config.seed, myCardIdx)}
+            chaos={chaos}
+            mono={mono}
+            spin={spin}
+            reverse
+            frozen={frozen}
+            shake={shake > 0 && bad !== null}
+            hit={myHit}
+            bad={bad}
+            overlay={overlay}
+            onPick={pick}
+          />
+          <div className="slot-label">
+            <strong>Your card</strong>
+          </div>
+        </div>
+        <svg className="links" aria-hidden="true">
+          {link?.d ? (
+            <g key={link.key}>
+              <path className="draw" d={link.d} pathLength={1} />
+              <circle cx={link.a.x} cy={link.a.y} r={link.a.r} />
+              <circle cx={link.b.x} cy={link.b.y} r={link.b.r} />
+            </g>
+          ) : null}
+        </svg>
+        <div className="toast-layer" aria-live="polite">
+          {toast ? (
+            <div key={toast.key} className="toast" style={{ ['--tc' as string]: toast.color }} onAnimationEnd={() => setToast(null)}>
+              {toast.text}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="game-bottom">
+        <div className="streak" aria-label={`Streak ${me.streak}`} title="Three in a row earns a reward">
+          {Array.from({ length: STREAK_FOR_REWARD }, (_, i) => (
+            <i key={i} className={i < streakPips ? 'on' : ''} />
+          ))}
+        </div>
+        {!solo && (
+          <button className="freeze-btn" disabled={me.freezes === 0 || view.phase === 'over'} onClick={onFreeze}>
+            ❄ Freeze{me.freezes > 1 ? ` ×${me.freezes}` : ''}
+          </button>
+        )}
+        {solo && <span className="muted small">Three in a row adds 2 seconds</span>}
+      </div>
+
+      {count !== null && (
+        <div className="countdown" aria-live="assertive">
+          <span key={count}>{count}</span>
+        </div>
+      )}
+      {view.phase === 'over' && view.standings && (
+        <Results view={view} you={you} colors={colors} actions={resultsActions} note={resultsNote} />
+      )}
+    </div>
+  );
+}
