@@ -11,7 +11,7 @@
  * encoded as a + 3b. i² + 1 has no root in GF(3), so the quotient is a field.
  */
 
-export type DeckId = 'classic' | 'mega' | 'insane';
+export type DeckId = 'easy' | 'classic' | 'mega' | 'insane';
 
 export interface DeckSpec {
   id: DeckId;
@@ -22,12 +22,13 @@ export interface DeckSpec {
 }
 
 export const DECKS: Record<DeckId, DeckSpec> = {
+  easy: { id: 'easy', name: 'Easy', order: 5, cards: 31, symbolsPerCard: 6 },
   classic: { id: 'classic', name: 'Classic', order: 7, cards: 57, symbolsPerCard: 8 },
   mega: { id: 'mega', name: 'Mega', order: 9, cards: 91, symbolsPerCard: 10 },
   insane: { id: 'insane', name: 'Insane', order: 11, cards: 133, symbolsPerCard: 12 },
 };
 
-export const DECK_IDS: DeckId[] = ['classic', 'mega', 'insane'];
+export const DECK_IDS: DeckId[] = ['easy', 'classic', 'mega', 'insane'];
 
 interface Field {
   q: number;

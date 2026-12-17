@@ -127,6 +127,8 @@ h3 { font-size: 17px; font-weight: 600; }
 .seg.tiles { gap: 10px; }
 .seg.tiles button { flex: 1 1 180px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-start; }
 .seg.tiles .d { margin-top: 4px; line-height: 1.35; }
+/* four choices (the decks) fit on one row on wider screens */
+.seg.tiles:has(> :nth-child(4):last-child) button { flex-basis: 120px; }
 @media (max-width: 560px) {
   .seg.tiles { display: grid; grid-template-columns: 1fr 1fr; }
   .seg.tiles button:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -159,7 +161,7 @@ h3 { font-size: 17px; font-weight: 600; }
 .card .sym-hit { fill: transparent; }
 .card .sym use { transition: transform 0.12s ease; transform-box: fill-box; transform-origin: center; }
 @media (hover: hover) { .card .sym:hover use { transform: scale(1.06); } }
-.card.mono use { filter: grayscale(1) contrast(1.15); }
+.card.mono use { filter: url(#glint-mono); }
 .card.spin .face { animation: spin 48s linear infinite; transform-origin: 0 0; }
 .card.spin.rev .face { animation-direction: reverse; animation-duration: 56s; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -40,6 +40,7 @@ export function TopBar({ bare }: { bare?: boolean }) {
       </Link>
       {!bare && (
         <nav>
+          <NavLink href="/">Home</NavLink>
           <span className="hide-sm">
             <NavLink href="/solo">Solo</NavLink>
           </span>

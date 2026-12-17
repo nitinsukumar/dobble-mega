@@ -122,7 +122,7 @@ export function Home() {
       <section className="feature-row">
         <div className="feature">
           <h3>Three deck sizes</h3>
-          <p>Classic has 57 cards with 8 symbols each. Mega has 91 with 10. Insane has 133 with 12. Every pair still shares exactly one.</p>
+          <p>Easy has 31 cards with 6 symbols each. Classic has 57 with 8. Mega has 91 with 10. Insane has 133 with 12. Every pair still shares exactly one.</p>
         </div>
         <div className="feature">
           <h3>Streaks pay off</h3>

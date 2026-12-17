@@ -33,6 +33,7 @@ export function Seg<T extends string | number>({
 export function DeckPicker({ value, onChange, disabled }: { value: DeckId; onChange?(d: DeckId): void; disabled?: boolean }) {
   return (
     <Seg
+      tiles
       value={value}
       onChange={onChange}
       disabled={disabled}
