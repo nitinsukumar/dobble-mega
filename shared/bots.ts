@@ -54,6 +54,11 @@ export function planBotMove(state: GameState, botId: string, from: number, rando
     spread = prof.spread;
     mistake = prof.mistake;
   }
+  // Flash: bots play from memory too, so they're slower and slip more.
+  if (state.config.modifiers.flash) {
+    median *= 1.25;
+    mistake += 0.05;
+  }
   // log-normal around the median
   const gauss = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
   const delay = Math.max(450, median * Math.exp(spread * gauss));

@@ -21,6 +21,8 @@ export interface CardProps {
   frozen?: boolean;
   shake?: boolean;
   hit?: number | null;
+  /** several lit symbols at once (Hat-trick) */
+  hits?: readonly number[];
   bad?: number | null;
   /** colour for an opponent's winning symbol */
   hitColor?: string;
@@ -46,7 +48,7 @@ export const Card = memo(function Card(props: CardProps) {
             const side = r * 2 * GLYPH;
             const x = p.x * INNER;
             const y = p.y * INNER;
-            const state = props.hit === p.symbol ? 'hit' : props.bad === p.symbol ? 'bad' : '';
+            const state = props.hit === p.symbol || props.hits?.includes(p.symbol) ? 'hit' : props.bad === p.symbol ? 'bad' : '';
             return (
               <g
                 key={p.symbol}

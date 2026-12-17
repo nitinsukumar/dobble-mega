@@ -16,7 +16,7 @@ export interface User {
 export interface GameRecord {
   mode: string;
   deck: DeckId;
-  modifiers: { mono: boolean; spin: boolean };
+  modifiers: { mono: boolean; spin: boolean; flash?: boolean };
   rounds: number;
   roomCode: string | null;
   startedAt: number;
@@ -27,6 +27,52 @@ export interface GameRecord {
   /** round log entries for registered players, keyed by player id */
   log?: RoundEntry[];
 }
+
+/** How a game moved one player's rating. */
+export interface RatingChange {
+  before: number;
+  delta: number;
+}
+
+export const START_RATING = 1200;
+const RATING_K = 32;
+
+/**
+ * Chess-style rating for room games with two or more people: every pair of
+ * humans is a mini match (higher rank wins, same rank draws), scaled so a big
+ * table moves ratings about as much as a head-to-head.
+ */
+export function rateGame(players: { userId: number; rank: number; rating: number }[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const n = players.length;
+  if (n < 2) return out;
+  for (const a of players) {
+    let sum = 0;
+    for (const b of players) {
+      if (a === b) continue;
+      const expected = 1 / (1 + 10 ** ((b.rating - a.rating) / 400));
+      const actual = a.rank < b.rank ? 1 : a.rank === b.rank ? 0.5 : 0;
+      sum += actual - expected;
+    }
+    out.set(a.userId, (RATING_K / (n - 1)) * sum);
+  }
+  return out;
+}
+
+/** Lower-case, and for Gmail drop dots and +tags, so "Nitin.S+x@gmail.com" matches "nitins@gmail.com". */
+export function normEmail(email: string): string {
+  const e = email.trim().toLowerCase();
+  const at = e.lastIndexOf('@');
+  if (at < 1) return e;
+  let local = e.slice(0, at);
+  let domain = e.slice(at + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') local = local.split('+')[0].replace(/\./g, '');
+  return `${local}@${domain}`;
+}
+
+/** The day for the Daily Glint, in India time, as YYYY-MM-DD. */
+export const dayKey = (now = Date.now()) => new Date(now + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export const newToken = () => randomBytes(24).toString('base64url');
@@ -137,6 +183,34 @@ export class Db {
          edge REAL NOT NULL
        );
        CREATE INDEX rounds_user ON rounds(user_id, id);`,
+      // 3: Google sign-in, ratings, the Daily Glint
+      `ALTER TABLE users ADD COLUMN google_sub TEXT;
+       ALTER TABLE users ADD COLUMN email TEXT;
+       ALTER TABLE users ADD COLUMN rating REAL NOT NULL DEFAULT ${START_RATING};
+       ALTER TABLE users ADD COLUMN rated_games INTEGER NOT NULL DEFAULT 0;
+       CREATE UNIQUE INDEX users_google ON users(google_sub) WHERE google_sub IS NOT NULL;
+       CREATE TABLE allowed_emails (
+         email TEXT PRIMARY KEY,
+         added_by INTEGER NOT NULL REFERENCES users(id),
+         note TEXT,
+         created_at INTEGER NOT NULL
+       );
+       CREATE TABLE join_requests (
+         email TEXT PRIMARY KEY,
+         name TEXT NOT NULL,
+         created_at INTEGER NOT NULL
+       );
+       ALTER TABLE game_players ADD COLUMN rating_before REAL;
+       ALTER TABLE game_players ADD COLUMN rating_delta REAL;
+       CREATE TABLE daily (
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         day TEXT NOT NULL,
+         started_at INTEGER NOT NULL,
+         game_id INTEGER REFERENCES games(id),
+         score INTEGER,
+         avg_ms INTEGER,
+         PRIMARY KEY (user_id, day)
+       );`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -235,6 +309,101 @@ export class Db {
     this.sql.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash(token));
   }
 
+  // ---------- Google sign-in ----------
+
+  /** The person this Google account belongs to. disabled: removed from the circle. */
+  userByGoogle(sub: string): (User & { disabled: boolean }) | null {
+    const r = this.sql.prepare('SELECT id, name, created_at, is_admin, disabled_at FROM users WHERE google_sub = ?').get(sub) as
+      | (UserRow & { disabled_at: number | null })
+      | undefined;
+    return r ? { ...toUser(r), disabled: r.disabled_at !== null } : null;
+  }
+
+  /** Ties a Google account to an existing player, e.g. the host's, and signs them in. */
+  linkGoogle(userId: number, sub: string, email: string): { user: User; token: string } {
+    this.sql.prepare('UPDATE users SET google_sub = ?, email = ? WHERE id = ?').run(sub, normEmail(email), userId);
+    const r = this.sql.prepare('SELECT id, name, created_at, is_admin FROM users WHERE id = ?').get(userId) as UserRow;
+    return { user: toUser(r), token: this.newSession(userId) };
+  }
+
+  /** The host: the first admin. */
+  hostId(): number | null {
+    const r = this.sql.prepare('SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1').get() as { id: number } | undefined;
+    return r?.id ?? null;
+  }
+
+  sessionFor(userId: number): string {
+    return this.newSession(userId);
+  }
+
+  /** Who let this email in, if anyone. */
+  allowedBy(email: string): number | null {
+    const r = this.sql.prepare('SELECT added_by FROM allowed_emails WHERE email = ?').get(normEmail(email)) as { added_by: number } | undefined;
+    return r?.added_by ?? null;
+  }
+
+  allowEmail(adminId: number, email: string, note = '') {
+    const e = normEmail(email);
+    this.sql
+      .prepare('INSERT INTO allowed_emails (email, added_by, note, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET note = excluded.note')
+      .run(e, adminId, note.slice(0, 40), Date.now());
+    this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(e);
+  }
+
+  disallowEmail(email: string) {
+    this.sql.prepare('DELETE FROM allowed_emails WHERE email = ?').run(normEmail(email));
+  }
+
+  /** Emails let in that nobody has signed in with yet. */
+  allowedPending() {
+    return this.sql
+      .prepare(
+        `SELECT a.email, a.note, a.created_at AS createdAt FROM allowed_emails a
+         WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = a.email) ORDER BY a.created_at DESC`,
+      )
+      .all();
+  }
+
+  requestJoin(email: string, name: string) {
+    this.sql
+      .prepare('INSERT INTO join_requests (email, name, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name, created_at = excluded.created_at')
+      .run(normEmail(email), name.slice(0, 60), Date.now());
+  }
+
+  joinRequests() {
+    return this.sql.prepare('SELECT email, name, created_at AS createdAt FROM join_requests ORDER BY created_at DESC LIMIT 50').all();
+  }
+
+  dismissRequest(email: string) {
+    this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(normEmail(email));
+  }
+
+  /**
+   * A new player signing in with Google. Needs either an allowed email or an
+   * invite code. Errors: 'taken' name, 'invite' (no way in).
+   */
+  createGoogleUser(name: string, sub: string, email: string, inviteCode?: string): { user: User; token: string } | { error: 'invite' | 'taken' } {
+    return this.tx(() => {
+      let invitedBy = this.allowedBy(email);
+      if (invitedBy === null && inviteCode) {
+        const inv = this.inviteRow(inviteCode);
+        if (inv) {
+          invitedBy = inv.created_by;
+          this.sql.prepare('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?').run(inv.code);
+        }
+      }
+      if (invitedBy === null) return { error: 'invite' as const };
+      if (this.nameTaken(name)) return { error: 'taken' as const };
+      const now = Date.now();
+      const r = this.sql
+        .prepare('INSERT INTO users (name, recovery_hash, created_at, last_seen, invited_by, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(name, hash(newToken()), now, now, invitedBy, sub, normEmail(email));
+      const id = Number(r.lastInsertRowid);
+      this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(normEmail(email));
+      return { user: { id, name, createdAt: now, isAdmin: false }, token: this.newSession(id) };
+    });
+  }
+
   userByName(name: string): User | null {
     const row = this.sql.prepare('SELECT id, name, created_at, is_admin FROM users WHERE name = ? AND disabled_at IS NULL').get(name) as
       | UserRow
@@ -249,7 +418,7 @@ export class Db {
   members() {
     return this.sql
       .prepare(
-        `SELECT u.id, u.name, u.created_at AS createdAt, u.last_seen AS lastSeen, u.is_admin AS isAdmin,
+        `SELECT u.id, u.name, u.email, u.created_at AS createdAt, u.last_seen AS lastSeen, u.is_admin AS isAdmin,
                 u.disabled_at AS disabledAt, i.name AS invitedBy,
                 (SELECT COUNT(*) FROM game_players gp WHERE gp.user_id = u.id) AS games
          FROM users u LEFT JOIN users i ON i.id = u.invited_by
@@ -308,8 +477,22 @@ export class Db {
 
   // ---------- games ----------
 
-  saveGame(g: GameRecord): number {
+  /** Saves a finished game. Room games between people also move their ratings. */
+  saveGame(g: GameRecord): { id: number; ratings: Map<number, RatingChange> } {
     return this.tx(() => {
+      const ratings = new Map<number, RatingChange>();
+      const humans = g.standings.filter((s) => s.userId);
+      if (g.roomCode && humans.length >= 2) {
+        const getR = this.sql.prepare('SELECT rating FROM users WHERE id = ?');
+        const ps = humans.map((s) => ({ userId: s.userId!, rank: s.rank, rating: (getR.get(s.userId!) as { rating: number }).rating }));
+        const deltas = rateGame(ps);
+        const upd = this.sql.prepare('UPDATE users SET rating = rating + ?, rated_games = rated_games + 1 WHERE id = ?');
+        for (const p of ps) {
+          const delta = deltas.get(p.userId) ?? 0;
+          upd.run(delta, p.userId);
+          ratings.set(p.userId, { before: p.rating, delta });
+        }
+      }
       const r = this.sql
         .prepare(
           'INSERT INTO games (mode, deck, modifiers, rounds, room_code, player_count, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -317,12 +500,14 @@ export class Db {
         .run(g.mode, g.deck, JSON.stringify(g.modifiers), g.rounds, g.roomCode, g.standings.length, g.startedAt, g.endedAt);
       const gameId = Number(r.lastInsertRowid);
       const ins = this.sql.prepare(
-        'INSERT INTO game_players (game_id, user_id, name, bot, rank, score, best_streak, avg_reaction_ms, fastest_ms, wrong) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO game_players (game_id, user_id, name, bot, rank, score, best_streak, avg_reaction_ms, fastest_ms, wrong, rating_before, rating_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       for (const s of g.standings) {
-        ins.run(gameId, s.userId ?? null, s.name, s.bot ?? null, s.rank, s.score, s.bestStreak, s.avgReactionMs, s.fastestMs, s.wrong);
+        const rc = s.userId ? ratings.get(s.userId) : undefined;
+        ins.run(gameId, s.userId ?? null, s.name, s.bot ?? null, s.rank, s.score, s.bestStreak, s.avgReactionMs, s.fastestMs, s.wrong, rc?.before ?? null, rc?.delta ?? null);
       }
-      if (g.log?.length) {
+      // Flash rounds are played from memory: keep them out of the coach's speed picture.
+      if (g.log?.length && !g.modifiers.flash) {
         const users = new Map(g.standings.filter((s) => s.userId).map((s) => [s.id, s.userId!]));
         const insR = this.sql.prepare(
           'INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -334,8 +519,52 @@ export class Db {
           insR.run(gameId, userId, g.mode, g.deck, e.round, e.target, e.held, e.center, e.won ? 1 : 0, e.ms, JSON.stringify(e.wrong), f.sizeRel, f.edge);
         }
       }
-      return gameId;
+      return { id: gameId, ratings };
     });
+  }
+
+  // ---------- the Daily Glint ----------
+
+  /** Records that someone started today's deck. False if they already have. */
+  dailyStart(userId: number, day: string): boolean {
+    const r = this.sql.prepare('INSERT OR IGNORE INTO daily (user_id, day, started_at) VALUES (?, ?, ?)').run(userId, day, Date.now());
+    return Number(r.changes) === 1;
+  }
+
+  /** Attaches the finished game to the day's attempt. False if there's no open attempt. */
+  dailyFinish(userId: number, day: string, gameId: number, score: number, avgMs: number): boolean {
+    const r = this.sql
+      .prepare('UPDATE daily SET game_id = ?, score = ?, avg_ms = ? WHERE user_id = ? AND day = ? AND game_id IS NULL')
+      .run(gameId, score, avgMs, userId, day);
+    return Number(r.changes) === 1;
+  }
+
+  dailyOpen(userId: number, day: string): boolean {
+    return !!this.sql.prepare('SELECT 1 FROM daily WHERE user_id = ? AND day = ? AND game_id IS NULL').get(userId, day);
+  }
+
+  daily(userId: number, day: string) {
+    const mine = this.sql.prepare('SELECT score, avg_ms AS avgMs FROM daily WHERE user_id = ? AND day = ?').get(userId, day) as
+      | { score: number | null; avgMs: number | null }
+      | undefined;
+    const board = this.sql
+      .prepare(
+        `SELECT u.name, d.score, d.avg_ms AS avgMs FROM daily d JOIN users u ON u.id = d.user_id
+         WHERE d.day = ? AND u.disabled_at IS NULL
+         ORDER BY d.score IS NULL, d.score DESC, d.avg_ms ASC`,
+      )
+      .all(day) as { name: string; score: number | null; avgMs: number | null }[];
+    // Days in a row with a finished attempt, counting back from today (or yesterday, if today's not played yet).
+    const days = (this.sql.prepare('SELECT day FROM daily WHERE user_id = ? ORDER BY day DESC LIMIT 400').all(userId) as { day: string }[]).map((r) => r.day);
+    let streak = 0;
+    let cursor = new Date(`${day}T00:00:00Z`).getTime();
+    if (days[0] !== day) cursor -= DAY;
+    for (const d of days) {
+      if (d !== new Date(cursor).toISOString().slice(0, 10)) break;
+      streak++;
+      cursor -= DAY;
+    }
+    return { day, played: !!mine, score: mine?.score ?? null, avgMs: mine?.avgMs ?? null, board, streak };
   }
 
   /** Most recent rounds, oldest first, for coaching. */
@@ -373,7 +602,7 @@ export class Db {
            MIN(NULLIF(gp.fastest_ms, 0)) AS fastestMs,
            CAST(SUM(gp.avg_reaction_ms * gp.score) AS REAL) / NULLIF(SUM(CASE WHEN gp.avg_reaction_ms > 0 THEN gp.score END), 0) AS avgReactionMs
          FROM game_players gp JOIN games g ON g.id = gp.game_id
-         WHERE gp.user_id = ? AND g.mode != 'training'`,
+         WHERE gp.user_id = ? AND g.mode NOT IN ('training', 'hattrick')`,
       )
       .get(userId) as Record<string, number | null>;
     const training = (this.sql
@@ -389,13 +618,20 @@ export class Db {
     const recent = this.sql
       .prepare(
         `SELECT g.id, g.mode, g.deck, g.modifiers, g.player_count AS players, g.ended_at AS endedAt,
-                gp.rank, gp.score, gp.best_streak AS bestStreak, gp.avg_reaction_ms AS avgReactionMs,
+                gp.rank, gp.score, gp.best_streak AS bestStreak, gp.avg_reaction_ms AS avgReactionMs, gp.rating_delta AS ratingDelta,
                 (SELECT GROUP_CONCAT(o.name, ', ') FROM game_players o WHERE o.game_id = g.id AND o.rowid != gp.rowid) AS opponents
          FROM game_players gp JOIN games g ON g.id = gp.game_id
          WHERE gp.user_id = ? ORDER BY g.ended_at DESC LIMIT 20`,
       )
       .all(userId) as Record<string, unknown>[];
+    const rating = this.sql.prepare('SELECT rating, rated_games AS ratedGames FROM users WHERE id = ?').get(userId) as { rating: number; ratedGames: number };
+    const hattrick = this.sql
+      .prepare(`SELECT MAX(gp.score) AS best FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.user_id = ? AND g.mode = 'hattrick'`)
+      .get(userId) as { best: number | null };
     return {
+      rating: Math.round(rating.rating),
+      ratedGames: rating.ratedGames,
+      hattrickBest: hattrick.best ?? 0,
       games: Number(totals.games ?? 0),
       rushGames: Number(totals.rushGames ?? 0),
       wins: Number(totals.wins ?? 0),
@@ -414,7 +650,8 @@ export class Db {
       .prepare(
         `SELECT u.name, MAX(gp.score) AS score
          FROM game_players gp JOIN games g ON g.id = gp.game_id JOIN users u ON u.id = gp.user_id
-         WHERE g.mode = 'sprint' AND g.deck = ? AND u.disabled_at IS NULL GROUP BY u.id ORDER BY score DESC LIMIT 10`,
+         WHERE g.mode = 'sprint' AND g.deck = ? AND g.modifiers NOT LIKE '%"flash":true%' AND u.disabled_at IS NULL
+         GROUP BY u.id ORDER BY score DESC LIMIT 10`,
       )
       .all(deck);
     const wins = this.sql
@@ -424,7 +661,17 @@ export class Db {
          WHERE g.mode = 'rush' AND g.room_code IS NOT NULL AND u.disabled_at IS NULL GROUP BY u.id HAVING wins > 0 ORDER BY wins DESC LIMIT 10`,
       )
       .all();
-    return { sprint, wins };
+    const ratings = this.sql
+      .prepare('SELECT name, ROUND(rating) AS rating, rated_games AS games FROM users WHERE rated_games > 0 AND disabled_at IS NULL ORDER BY rating DESC LIMIT 10')
+      .all();
+    const hattrick = this.sql
+      .prepare(
+        `SELECT u.name, MAX(gp.score) AS score
+         FROM game_players gp JOIN games g ON g.id = gp.game_id JOIN users u ON u.id = gp.user_id
+         WHERE g.mode = 'hattrick' AND g.deck = ? AND u.disabled_at IS NULL GROUP BY u.id ORDER BY score DESC LIMIT 10`,
+      )
+      .all(deck);
+    return { sprint, wins, ratings, hattrick };
   }
 
   /** Consistent copy of the database, safe while it's in use. */

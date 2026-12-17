@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Card } from './Card.tsx';
 import { CHAOS, cardSeed } from '../../../shared/layout.ts';
 import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
-import { STREAK_FOR_REWARD } from '../../../shared/game.ts';
+import { FLASH_CYCLE_MS, FLASH_SHOW_MS, STREAK_FOR_REWARD } from '../../../shared/game.ts';
 import { SYMBOL_LABELS } from '../../../shared/symbols.ts';
 import type { GameView, Notice } from '../../../shared/protocol.ts';
 import type { GameEvent } from '../../../shared/runner.ts';
@@ -61,6 +61,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
   const [link, setLink] = useState<Link | null>(null);
   const [rivalHit, setRivalHit] = useState<{ symbol: number; color: string } | null>(null);
   const [muted, setMutedState] = useState(isMuted());
+
   const lastCount = useRef<number | null>(null);
 
   const cards = deckCards(view.config.deck);
@@ -76,6 +77,8 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
   const centerIdx = view.phase === 'reveal' && view.lastWin ? view.lastWin.centerCard : view.center;
   const locked = Math.max(me.lockedUntil, localLock) > t;
   const frozen = me.frozenUntil > t;
+  /** Flash: the centre card is face down, except for a second every few seconds */
+  const hidden = !!view.config.modifiers.flash && view.phase === 'playing' && (performance.now() - shownAt.current) % FLASH_CYCLE_MS >= FLASH_SHOW_MS;
 
   // Keep the clock-driven bits fresh.
   useEffect(() => {
@@ -262,6 +265,14 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
 
       <div className="table" ref={tableRef}>
         <div className="slot">
+          {hidden && view.phase === 'playing' ? (
+            <div className="card card-back" aria-label="Centre card, face down">
+              <svg viewBox="-100 -100 200 200" aria-hidden="true">
+                <circle className="ring" r="96" />
+                <path d="M-6 -4 0 -26 6 -4 28 0 6 4 0 26 -6 4 -28 0Z" fill="var(--glint)" />
+              </svg>
+            </div>
+          ) : (
           <Card
             key={`c${centerIdx}`}
             className="card-enter"
@@ -277,7 +288,8 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             hitColor={rivalHit?.color}
             onPick={pick}
           />
-          <div className="slot-label">{solo ? 'Next card' : 'Up for grabs'}</div>
+          )}
+          <div className="slot-label">{hidden && view.phase === 'playing' ? 'Find its match on your card' : solo ? 'Next card' : 'Up for grabs'}</div>
         </div>
         <div className="slot mine">
           <Card
@@ -324,7 +336,8 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             ❄ Freeze{me.freezes > 1 ? ` ×${me.freezes}` : ''}
           </button>
         )}
-        {solo && view.config.mode === 'sprint' && <span className="muted small">Three in a row adds 2 seconds</span>}
+        {solo && view.config.mode === 'sprint' && !view.config.modifiers.flash && <span className="muted small">Three in a row adds 2 seconds</span>}
+        {view.config.modifiers.flash && <span className="muted small">The top card shows for a second every 4 seconds. Match it on your card.</span>}
         {view.config.mode === 'training' && <span className="muted small">No clock. Find each one cleanly.</span>}
       </div>
 

@@ -3,7 +3,8 @@ import { Link, useLocation } from 'wouter';
 import { Page } from '../App.tsx';
 import { Card, CHAOS } from '../components/Card.tsx';
 import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
-import { api, useSession, type Stats } from '../api.ts';
+import { api, useSession, type Daily, type Stats } from '../api.ts';
+import { DailyPanel } from './Solo.tsx';
 import { ms } from '../ui.ts';
 
 /** Two cards that keep re-dealing, with their one shared symbol lit up. */
@@ -42,10 +43,13 @@ export function Home() {
   const [, navigate] = useLocation();
   const [code, setCode] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
+  const [daily, setDaily] = useState<Daily | null>(null);
 
   useEffect(() => {
-    if (session) api.me().then((r) => setStats(r.stats)).catch(() => {});
-    else setStats(null);
+    if (session) {
+      api.me().then((r) => setStats(r.stats)).catch(() => {});
+      api.daily().then(setDaily).catch(() => {});
+    } else setStats(null);
   }, [session]);
 
   const join = (e: React.FormEvent) => {
@@ -88,6 +92,17 @@ export function Home() {
         <HeroDemo />
       </section>
 
+      {daily && (
+        <section className="daily-home">
+          <DailyPanel daily={daily} compact />
+          {!daily.played && (
+            <Link href="/solo?mode=daily" className="btn btn-primary">
+              Play today’s Glint
+            </Link>
+          )}
+        </section>
+      )}
+
       {stats && stats.games > 0 && (
         <section className="panel" style={{ marginBottom: 24 }}>
           <div className="row" style={{ marginBottom: 14 }}>
@@ -97,7 +112,7 @@ export function Home() {
           </div>
           <div className="statgrid">
             <div className="stat"><div className="v">{stats.games}</div><div className="k">games played</div></div>
-            <div className="stat"><div className="v">{stats.wins}</div><div className="k">rush wins</div></div>
+            <div className="stat"><div className="v">{stats.ratedGames ? stats.rating : stats.wins}</div><div className="k">{stats.ratedGames ? 'rating' : 'rush wins'}</div></div>
             <div className="stat"><div className="v">{stats.sprintBest.mega ?? '—'}</div><div className="k">best sprint, Mega</div></div>
             <div className="stat"><div className="v">{ms(stats.avgReactionMs)}</div><div className="k">average match time</div></div>
           </div>
@@ -115,7 +130,7 @@ export function Home() {
         </div>
         <div className="feature">
           <h3>Twists when you want them</h3>
-          <p>Greyscale takes away colour, so you match by shape alone. Spin keeps the cards slowly turning.</p>
+          <p>Greyscale takes away colour. Spin keeps the cards turning. Flash shows the top card for one second, then you match from memory.</p>
         </div>
       </section>
 

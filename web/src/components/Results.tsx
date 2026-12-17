@@ -34,9 +34,10 @@ export function Results({ view, you, colors, actions, note }: Props) {
     <div className="results" role="dialog" aria-label="Results">
       <div className="results-inner">
         <p className="muted" style={{ margin: 0 }}>
-          {training ? 'Training' : sprint ? 'Sprint' : st.length === 1 ? 'Solo' : 'Rush'}, {deck.name} deck
+          {view.config.daily ? 'Daily Glint' : training ? 'Training' : sprint ? 'Sprint' : st.length === 1 ? 'Solo' : 'Rush'}, {deck.name} deck
           {view.config.modifiers.mono ? ', greyscale' : ''}
           {view.config.modifiers.spin ? ', spinning' : ''}
+          {view.config.modifiers.flash ? ', flash' : ''}
         </p>
         <h1 style={{ marginTop: 6 }}>{headline}</h1>
         {training ? (
@@ -70,6 +71,12 @@ export function Results({ view, you, colors, actions, note }: Props) {
                     </span>
                     {s.id === you ? 'You' : s.name}
                     {s.bot && <span className="muted small">bot, {s.bot}</span>}
+                    {s.ratingDelta !== undefined && (
+                      <span className={`delta ${s.ratingDelta >= 0 ? 'up' : 'down'}`} title={`Rating now ${s.rating}`}>
+                        {s.ratingDelta >= 0 ? '+' : '−'}
+                        {Math.abs(s.ratingDelta)}
+                      </span>
+                    )}
                   </div>
                   <div className="meta">
                     avg {ms(s.avgReactionMs)} · best streak {s.bestStreak}
@@ -84,6 +91,7 @@ export function Results({ view, you, colors, actions, note }: Props) {
         {!sprint && st.length > 1 && (
           <p className="muted" style={{ marginTop: -6 }}>
             You came {ordinal(mine.rank)} with {mine.score} {mine.score === 1 ? 'card' : 'cards'}.
+            {mine.rating !== undefined ? ` Your rating is now ${mine.rating}.` : ''}
           </p>
         )}
         {note}

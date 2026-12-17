@@ -79,12 +79,14 @@ export function Profile() {
           {mine && tab === 'circle' && session?.user.isAdmin && <CircleAdmin />}
           {(!mine || tab === 'stats') && (<>
           <div className="statgrid">
+            <Stat v={data.stats.ratedGames ? data.stats.rating : '—'} k={data.stats.ratedGames ? `rating, ${data.stats.ratedGames} room games` : 'rating, after a room game'} />
             <Stat v={data.stats.games} k="games played" />
             <Stat v={`${data.stats.wins}/${data.stats.rushGames}`} k="rush games won" />
             <Stat v={data.stats.matches} k="matches found" />
             <Stat v={ms(data.stats.avgReactionMs)} k="average match time" />
             <Stat v={ms(data.stats.fastestMs)} k="fastest match" />
             <Stat v={data.stats.bestStreak} k="longest streak" />
+            <Stat v={data.stats.hattrickBest || '—'} k="best hat-trick game" />
           </div>
 
           <section>
@@ -119,15 +121,19 @@ export function Profile() {
                     {data.stats.recent.map((g) => (
                       <tr key={g.id}>
                         <td>
-                          {g.mode === 'sprint' ? 'Sprint' : g.mode === 'training' ? 'Training' : 'Rush'}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
+                          {{ sprint: 'Sprint', training: 'Training', daily: 'Daily Glint', hattrick: 'Hat-trick', rush: 'Rush' }[g.mode] ?? g.mode}, {DECKS[g.deck as DeckId]?.name ?? g.deck}
                           {g.modifiers.mono ? ', grey' : ''}
                           {g.modifiers.spin ? ', spin' : ''}
+                          {g.modifiers.flash ? ', flash' : ''}
                         </td>
                         <td>
                           {g.mode !== 'rush' || g.players === 1 ? (
                             '—'
                           ) : (
-                            <span className={`badge ${g.rank === 1 ? 'win' : ''}`}>{g.rank === 1 ? 'Won' : ordinal(g.rank)}</span>
+                            <span className={`badge ${g.rank === 1 ? 'win' : ''}`}>
+                              {g.rank === 1 ? 'Won' : ordinal(g.rank)}
+                              {g.ratingDelta !== null ? ` ${g.ratingDelta >= 0 ? '+' : '−'}${Math.abs(Math.round(g.ratingDelta))}` : ''}
+                            </span>
                           )}
                         </td>
                         <td className="n">{g.score}</td>

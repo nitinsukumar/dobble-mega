@@ -178,3 +178,104 @@ test('upgrading a first-release database keeps users, history and their sign-in'
   assert.ok(me && me.isAdmin, 'still signed in, now the host');
   assert.equal(db.profile(me.id).sprintBest.mega, 21);
 });
+
+test('Google sign-in: host email links the host, allowed emails pick a name, strangers wait', async () => {
+  const { db, admin } = circle();
+  // Fake Google: the credential is the JSON of who signed in.
+  const verify = async (c: string) => {
+    try {
+      return JSON.parse(c);
+    } catch {
+      return null;
+    }
+  };
+  const app = buildServer(db, { google: { clientId: 'test', verify }, adminEmail: 'Host.Person@gmail.com' });
+  const g = (who: object, extra: object = {}) =>
+    app.inject({ method: 'POST', url: '/glint/api/auth/google', payload: { credential: JSON.stringify(who), ...extra } });
+  const id = (sub: string, email: string, givenName = 'Asha') => ({ sub, email, name: `${givenName} K`, givenName });
+
+  assert.equal((await app.inject({ method: 'GET', url: '/glint/api/config' })).json().googleClientId, 'test');
+  assert.equal((await app.inject({ method: 'POST', url: '/glint/api/auth/google', payload: { credential: 'garbage' } })).statusCode, 401);
+
+  // The host's Gmail, written differently, signs into the existing host account.
+  const host = await g(id('h1', 'hostperson+glint@googlemail.com', 'Host'));
+  assert.equal(host.statusCode, 200);
+  assert.equal(host.json().user.id, admin.user.id);
+  assert.equal((await g(id('h1', 'hostperson@gmail.com'))).json().user.id, admin.user.id, 'and again by Google id');
+
+  // A stranger is turned away and shows up as a request.
+  const s = await g(id('s1', 'stranger@gmail.com'));
+  assert.equal(s.statusCode, 403);
+  assert.equal(s.json().pending, true);
+  const auth = { authorization: `Bearer ${admin.token}` };
+  let view = (await app.inject({ method: 'GET', url: '/glint/api/admin/circle', headers: auth })).json();
+  assert.deepEqual(view.requests.map((r: { email: string }) => r.email), ['stranger@gmail.com']);
+
+  // The host lets them in; they pick a name and are in.
+  await app.inject({ method: 'POST', url: '/glint/api/admin/allowed', headers: auth, payload: { email: 'Stranger@gmail.com' } });
+  const ask = await g(id('s1', 'stranger@gmail.com'));
+  assert.equal(ask.json().needName, true);
+  assert.equal(ask.json().suggested, 'Asha');
+  assert.equal((await g(id('s1', 'stranger@gmail.com'), { name: 'Host' })).statusCode, 409, 'name taken');
+  const made = await g(id('s1', 'stranger@gmail.com'), { name: 'Asha' });
+  assert.equal(made.statusCode, 200);
+  assert.equal((await g(id('s1', 'stranger@gmail.com'))).json().user.name, 'Asha', 'next time straight in');
+  view = (await app.inject({ method: 'GET', url: '/glint/api/admin/circle', headers: auth })).json();
+  assert.equal(view.requests.length, 0);
+  assert.equal(view.allowed.length, 0, 'used emails leave the pending list');
+
+  // An invite link also lets a new Google account in.
+  const inv = db.createInvite(admin.user.id, 'for Ravi');
+  assert.equal((await g(id('r1', 'ravi@example.com', 'Ravi'), { invite: inv.code, name: 'Ravi' })).statusCode, 200);
+
+  // Removed people can't get back in with Google.
+  await app.inject({ method: 'POST', url: `/glint/api/admin/members/${made.json().user.id}`, headers: auth, payload: { disabled: true } });
+  assert.equal((await g(id('s1', 'stranger@gmail.com'))).statusCode, 403);
+  await app.close();
+});
+
+test('room games between people move ratings; the Daily Glint is one go per day', async () => {
+  const { db, join } = circle();
+  const a = join('Ada');
+  const b = join('Bo');
+  const st = (id: string, userId: number, rank: number) => ({ id, name: id, userId, rank, score: 3 - rank, bestStreak: 1, avgReactionMs: 900, fastestMs: 500, wrong: 0 });
+  const { ratings } = db.saveGame({
+    mode: 'rush', deck: 'classic', modifiers: { mono: false, spin: false }, rounds: 15, roomCode: 'ABCD', startedAt: 1, endedAt: 2, seed: 1,
+    standings: [st('u1', a.user.id, 1), st('u2', b.user.id, 2), { ...st('b1', 0, 3), userId: undefined, bot: 'easy' }],
+  });
+  assert.equal(Math.round(ratings.get(a.user.id)!.delta), 16);
+  assert.equal(Math.round(ratings.get(b.user.id)!.delta), -16);
+  assert.equal(db.profile(a.user.id).rating, 1216);
+  // Solo games and games with one person don't count.
+  const solo = db.saveGame({ mode: 'rush', deck: 'classic', modifiers: { mono: false, spin: false }, rounds: 15, roomCode: 'ABCD', startedAt: 1, endedAt: 2, seed: 1, standings: [st('u1', a.user.id, 1)] });
+  assert.equal(solo.ratings.size, 0);
+
+  const app = buildServer(db);
+  const call = (method: 'GET' | 'POST', url: string, payload?: object) =>
+    app.inject({ method, url: `/glint/api${url}`, headers: { authorization: `Bearer ${a.token}` }, payload });
+  const start = await call('POST', '/daily/start');
+  assert.equal(start.statusCode, 200);
+  assert.equal((await call('POST', '/daily/start')).statusCode, 409, 'one go a day');
+  const { day, seed } = start.json();
+  const game = {
+    mode: 'daily', deck: 'mega', modifiers: { mono: true }, rounds: 0, startedAt: Date.now(), seed, day,
+    standings: [{ id: 'you', name: 'x', rank: 1, score: 17, bestStreak: 4, avgReactionMs: 1400, fastestMs: 700, wrong: 1 }],
+  };
+  assert.equal((await call('POST', '/games', { ...game, seed: seed + 1 })).statusCode, 409, 'must be the day’s deck');
+  assert.equal((await call('POST', '/games', game)).statusCode, 200);
+  assert.equal((await call('POST', '/games', game)).statusCode, 409, 'recorded once');
+  const d = (await call('GET', '/daily')).json();
+  assert.equal(d.played, true);
+  assert.equal(d.score, 17);
+  assert.equal(d.streak, 1);
+  assert.deepEqual(d.board.map((r: { name: string }) => r.name), ['Ada']);
+
+  // Hat-trick games save and show on the leaderboard; they don't feed sprint records.
+  const hat = { mode: 'hattrick', deck: 'mega', modifiers: {}, rounds: 4, startedAt: Date.now(), seed: 5, standings: [{ ...game.standings[0], score: 13 }] };
+  assert.equal((await call('POST', '/games', hat)).statusCode, 200);
+  const lb = (await call('GET', '/leaderboard?deck=mega')).json();
+  assert.deepEqual(lb.hattrick, [{ name: 'Ada', score: 13 }]);
+  assert.equal(lb.sprint.length, 0, 'daily and hat-trick are not sprints');
+  assert.equal((await call('GET', '/me')).json().stats.hattrickBest, 13);
+  await app.close();
+});

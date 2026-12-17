@@ -172,6 +172,10 @@ h3 { font-size: 17px; font-weight: 600; }
 .card-enter { animation: deal 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @keyframes deal { from { transform: scale(0.82) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
+.card-back { background: radial-gradient(circle at 35% 28%, #3b47b0 0%, var(--table-deep) 70%); animation: flip 0.25s ease; }
+.card-back .ring { stroke: rgba(255, 200, 58, 0.5); stroke-width: 2; }
+@keyframes flip { from { transform: rotateY(90deg); } to { transform: none; } }
+
 /* ---------- game table ---------- */
 .game { position: relative; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .game-top { display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 14px 6px; }
@@ -325,3 +329,28 @@ h3 { font-size: 17px; font-weight: 600; }
 .trend-line { fill: none; stroke: var(--glint); stroke-width: 2; stroke-linejoin: round; }
 .trend-dot { fill: var(--glint); stroke: var(--table); stroke-width: 2; }
 .trend-cross { stroke: var(--mist); stroke-width: 1; }
+
+/* ---------- hat-trick ---------- */
+.table.hat .card { width: min(30vw, 62vh - 120px, 440px); }
+.table.hat .card.cleared { animation: cleared 0.45s ease; }
+@keyframes cleared { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--glint), 0 24px 50px rgba(5, 8, 40, 0.55); } }
+@media (orientation: portrait) {
+  .table.hat { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: center; gap: 8px; }
+  .table.hat .slot:nth-child(3) { grid-column: 1 / -1; }
+  .table.hat .card { width: min(46vw, 31dvh, 300px); }
+}
+@media (prefers-reduced-motion: reduce) { .card-back, .table.hat .card.cleared { animation: none; } }
+
+/* ---------- daily board ---------- */
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.board li { display: grid; grid-template-columns: 24px 1fr auto 40px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.board li:first-child { border-top: 0; }
+.board .rk { color: var(--mist-dim); font-family: var(--display); font-weight: 700; }
+.board .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .pts { font-family: var(--display); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+
+.daily-home { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 24px; }
+@media (max-width: 640px) { .daily-home { grid-template-columns: 1fr; } }
+.delta { font-family: var(--display); font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.delta.up { background: rgba(74, 159, 240, 0.2); color: #9cc9f7; }
+.delta.down { background: rgba(224, 122, 46, 0.2); color: #f0b07e; }

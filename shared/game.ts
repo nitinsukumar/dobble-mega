@@ -23,7 +23,14 @@ export interface Modifiers {
   mono: boolean;
   /** cards slowly turn while you play */
   spin: boolean;
+  /** the centre card shows for a moment, then turns face down: match from memory */
+  flash?: boolean;
 }
+
+/** How long Flash shows the centre card before turning it over. */
+export const FLASH_SHOW_MS = 1000;
+/** ...and shows it again this often, so a missed glance can't stall the round */
+export const FLASH_CYCLE_MS = 4000;
 
 export interface GameConfig {
   mode: Mode;
@@ -38,6 +45,8 @@ export interface GameConfig {
   focus?: number[];
   /** Adaptive bots: starting median time to find a match on this deck, in ms */
   adaptiveBaseMs?: number;
+  /** The Daily Glint this game is, as YYYY-MM-DD */
+  daily?: string;
 }
 
 export const BOT_LEVELS = ['easy', 'normal', 'hard', 'insane', 'adaptive'] as const;
@@ -135,7 +144,7 @@ const ADAPTIVE_STEP = 0.18;
 export const ADAPTIVE_MIN_MULT = 0.45;
 export const ADAPTIVE_MAX_MULT = 2.2;
 
-export const DEFAULT_MODIFIERS: Modifiers = { mono: false, spin: false };
+export const DEFAULT_MODIFIERS: Modifiers = { mono: false, spin: false, flash: false };
 
 export function createGame(config: GameConfig, players: PlayerInit[], now: number): GameState {
   if (players.length === 0) throw new Error('Need at least one player');
@@ -427,6 +436,9 @@ export interface Standing {
   avgReactionMs: number;
   fastestMs: number;
   wrong: number;
+  /** room games between people: rating after this game, and the change */
+  rating?: number;
+  ratingDelta?: number;
 }
 
 export function standings(state: GameState): Standing[] {

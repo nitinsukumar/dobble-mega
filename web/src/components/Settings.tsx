@@ -54,12 +54,14 @@ export function RoundsPicker({ value, onChange, disabled }: { value: number; onC
   );
 }
 
-export function ModifierToggles({ value, onChange, disabled }: { value: Modifiers; onChange?(m: Modifiers): void; disabled?: boolean }) {
-  const toggle = (key: keyof Modifiers, title: string, desc: string) => (
+export function ModifierToggles({
+  value, onChange, disabled, only,
+}: { value: Modifiers; onChange?(m: Modifiers): void; disabled?: boolean; only?: (keyof Modifiers)[] }) {
+  const toggle = (key: keyof Modifiers, title: string, desc: string) => (only && !only.includes(key) ? null : (
     <button
       type="button"
       className="toggle"
-      aria-pressed={value[key]}
+      aria-pressed={!!value[key]}
       disabled={disabled}
       onClick={() => onChange?.({ ...value, [key]: !value[key] })}
     >
@@ -69,11 +71,12 @@ export function ModifierToggles({ value, onChange, disabled }: { value: Modifier
         <span className="muted small">{desc}</span>
       </span>
     </button>
-  );
+  ));
   return (
     <div className="stack" style={{ gap: 8 }}>
       {toggle('mono', 'Greyscale', 'No colour to go on: match by shape alone.')}
       {toggle('spin', 'Spin', 'Both cards keep slowly turning.')}
+      {toggle('flash', 'Flash', 'The top card shows for one second, then turns over. Find the match from memory.')}
     </div>
   );
 }

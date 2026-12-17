@@ -7,7 +7,7 @@ import {
   MAX_PLAYERS, ROUND_OPTIONS,
   type ClientMsg, type Notice, type RoomPlayer, type RoomSettings, type RoomView, type ServerMsg,
 } from '../shared/protocol.ts';
-import type { Db } from './db.ts';
+import type { Db, RatingChange } from './db.ts';
 import { toGameView } from '../shared/view.ts';
 
 export interface Conn {
@@ -29,12 +29,12 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LOBBY_GRACE_MS = 30_000;
 const EMPTY_ROOM_MS = 5 * 60_000;
 
-export const DEFAULT_SETTINGS: RoomSettings = { deck: 'mega', modifiers: { mono: false, spin: false }, rounds: 30 };
+export const DEFAULT_SETTINGS: RoomSettings = { deck: 'mega', modifiers: { mono: false, spin: false, flash: false }, rounds: 30 };
 
 export function cleanSettings(s: Partial<RoomSettings> | undefined): RoomSettings {
   const deck = DECK_IDS.includes(s?.deck as never) ? s!.deck! : DEFAULT_SETTINGS.deck;
   const rounds = ROUND_OPTIONS.includes(s?.rounds as never) ? s!.rounds! : DEFAULT_SETTINGS.rounds;
-  return { deck, rounds, modifiers: { mono: !!s?.modifiers?.mono, spin: !!s?.modifiers?.spin } };
+  return { deck, rounds, modifiers: { mono: !!s?.modifiers?.mono, spin: !!s?.modifiers?.spin, flash: !!s?.modifiers?.flash } };
 }
 
 export class Room {
@@ -45,6 +45,8 @@ export class Room {
   runner: GameRunner | null = null;
   emptySince: number | null = null;
   private saved = false;
+  /** how the last game moved people's ratings, by user id */
+  private ratings = new Map<number, RatingChange>();
   private readonly db: Db;
 
   constructor(code: string, hostId: string, db: Db) {
@@ -202,6 +204,7 @@ export class Room {
       Date.now(),
     );
     this.saved = false;
+    this.ratings = new Map();
     this.runner = new GameRunner(state, { onEvent: (ev, s) => this.onGameEvent(ev, s) });
     this.broadcastRoom();
     this.broadcastGame();
@@ -209,17 +212,22 @@ export class Room {
   }
 
   private onGameEvent(ev: GameEvent, s: GameState) {
-    this.broadcastGame(ev);
+    // Save before announcing the end, so the results can show rating changes.
     if (s.phase === 'over' && !this.saved) {
       this.saved = true;
       const st = standings(s);
       if (st.some((x) => x.userId)) {
-        this.db.saveGame({
-          mode: 'rush', deck: s.config.deck, modifiers: s.config.modifiers, rounds: s.totalRounds,
-          roomCode: this.code, startedAt: s.startedAt, endedAt: Date.now(), standings: st, seed: s.config.seed, log: s.log,
-        });
+        try {
+          this.ratings = this.db.saveGame({
+            mode: 'rush', deck: s.config.deck, modifiers: s.config.modifiers, rounds: s.totalRounds,
+            roomCode: this.code, startedAt: s.startedAt, endedAt: Date.now(), standings: st, seed: s.config.seed, log: s.log,
+          }).ratings;
+        } catch (e) {
+          console.error('Could not save room game', e);
+        }
       }
     }
+    this.broadcastGame(ev);
   }
 
   /** Pop-up for everyone in the room (except `skip`, usually the person it's about). */
@@ -272,7 +280,14 @@ export class Room {
   }
 
   private gameMsg(ev?: GameEvent): ServerMsg {
-    return { t: 'game', game: toGameView(this.runner!.state), ev, now: Date.now() };
+    const game = toGameView(this.runner!.state);
+    if (game.standings && this.ratings.size) {
+      game.standings = game.standings.map((x) => {
+        const r = x.userId ? this.ratings.get(x.userId) : undefined;
+        return r ? { ...x, rating: Math.round(r.before + r.delta), ratingDelta: Math.round(r.delta) } : x;
+      });
+    }
+    return { t: 'game', game, ev, now: Date.now() };
   }
 
   private broadcastGame(ev?: GameEvent) {

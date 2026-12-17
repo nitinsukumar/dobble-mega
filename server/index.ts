@@ -3,7 +3,8 @@ import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Db, NAME_RE, newRecoveryCode, type User } from './db.ts';
+import { Db, NAME_RE, dayKey, newRecoveryCode, normEmail, type User } from './db.ts';
+import { googleVerifier, type GoogleVerifier } from './google.ts';
 import { Rooms, type Conn } from './rooms.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
@@ -17,6 +18,29 @@ const DB_FILE = process.env.DB_FILE ?? resolve('data/glint.db');
 const DIST = resolve('dist');
 const SEED_NAME = process.env.SEED_USER ?? 'Nitin Sugu';
 const MAX_LOG = 400;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || null;
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim() || null;
+const DAILY_DECK: DeckId = 'mega';
+const DAILY_MS = 60_000;
+
+/** Everyone gets the same deck order on the same day. */
+export function dailySeed(day: string): number {
+  let h = 0x811c9dc5;
+  for (const ch of `glint-daily-${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  return h >>> 0;
+}
+
+export interface ServerOptions {
+  /** Google sign-in; tests pass a fake */
+  google?: { clientId: string; verify: GoogleVerifier } | null;
+  adminEmail?: string | null;
+}
+
+/** Turn a Google first name into something that passes the name rules, if possible. */
+function suggestName(given: string): string {
+  const s = given.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 20);
+  return NAME_RE.test(s) ? s : '';
+}
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -67,11 +91,14 @@ function cleanLog(deck: DeckId, raw: unknown): RoundEntry[] | null {
   return out;
 }
 
-export function buildServer(db: Db) {
+export function buildServer(db: Db, opts: ServerOptions = {}) {
+  const google =
+    opts.google !== undefined ? opts.google : GOOGLE_CLIENT_ID ? { clientId: GOOGLE_CLIENT_ID, verify: googleVerifier(GOOGLE_CLIENT_ID) } : null;
+  const adminEmail = opts.adminEmail !== undefined ? opts.adminEmail : ADMIN_EMAIL;
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, trustProxy: true });
   const rooms = new Rooms(db);
   app.addHook('onClose', async () => rooms.stop());
-  const allow = limiter(20, 10 * 60_000);
+  const allow = limiter(30, 10 * 60_000);
 
   const bearer = (h: string | undefined) => (h?.startsWith('Bearer ') ? h.slice(7) : undefined);
 
@@ -92,6 +119,52 @@ export function buildServer(db: Db) {
       const admin = (req: FastifyRequest) => req.user?.isAdmin === true;
 
       api.get('/health', { config: { open: true } }, async () => ({ ok: true, rooms: rooms.size, playing: rooms.playing }));
+
+      api.get('/config', { config: { open: true } }, async () => ({ googleClientId: google?.clientId ?? null }));
+
+      /**
+       * Sign in with Google. Known accounts go straight in; the host's email is
+       * tied to the host account; new people need their email let in by the host
+       * (or an invite link), then pick a name. Anyone else is asked to wait and
+       * shows up in the host's circle as wanting to join.
+       */
+      api.post<{ Body: { credential?: string; name?: string; invite?: string } }>(
+        '/auth/google',
+        { config: { open: true, limited: true } },
+        async (req, reply) => {
+          if (!google) return reply.code(404).send({ error: 'Google sign-in isn’t set up yet.' });
+          const id = await google.verify(String(req.body?.credential ?? ''));
+          if (!id) return reply.code(401).send({ error: 'Google sign-in didn’t go through. Try again.' });
+          const known = db.userByGoogle(id.sub);
+          if (known) {
+            if (known.disabled) return reply.code(403).send({ error: 'This account has been removed from the circle.' });
+            const { disabled: _, ...user } = known;
+            return { user, token: db.sessionFor(user.id) };
+          }
+          if (adminEmail && normEmail(id.email) === normEmail(adminEmail)) {
+            const host = db.hostId();
+            if (host !== null) return db.linkGoogle(host, id.sub, id.email);
+          }
+          const invite = String(req.body?.invite ?? '');
+          const allowed = db.allowedBy(id.email) !== null || (invite !== '' && db.inviteInfo(invite) !== null);
+          if (!allowed) {
+            db.requestJoin(id.email, id.name);
+            return reply.code(403).send({ error: 'waiting', pending: true, firstName: id.givenName });
+          }
+          const name = String(req.body?.name ?? '').trim().replace(/\s+/g, ' ');
+          if (!name) return { needName: true, suggested: suggestName(id.givenName), email: id.email };
+          if (!NAME_RE.test(name)) {
+            return reply.code(400).send({ error: 'Use 2–20 letters or numbers. Spaces, dots, dashes and underscores are fine in the middle.' });
+          }
+          const res = db.createGoogleUser(name, id.sub, id.email, invite || undefined);
+          if ('error' in res) {
+            return res.error === 'taken'
+              ? reply.code(409).send({ error: `${name} is taken. Pick another name.` })
+              : reply.code(403).send({ error: 'This invite link has been used or has expired. Ask for a new one.' });
+          }
+          return res;
+        },
+      );
 
       api.get<{ Params: { code: string } }>('/invites/:code', { config: { open: true, limited: true } }, async (req, reply) => {
         const info = db.inviteInfo(req.params.code);
@@ -141,18 +214,26 @@ export function buildServer(db: Db) {
 
       api.post<{
         Body: {
-          mode?: string; deck?: string; modifiers?: { mono?: boolean; spin?: boolean }; rounds?: number;
-          startedAt?: number; standings?: Standing[]; seed?: number; log?: unknown;
+          mode?: string; deck?: string; rounds?: number;
+          startedAt?: number; standings?: Standing[]; seed?: number; log?: unknown; day?: string;
+          modifiers?: { mono?: boolean; spin?: boolean; flash?: boolean };
         };
       }>('/games', async (req, reply) => {
         const user = req.user!;
         const b = req.body ?? {};
         const bad = () => reply.code(400).send({ error: 'Bad game record' });
-        if (!['sprint', 'rush', 'training'].includes(String(b.mode)) || !DECK_IDS.includes(b.deck as never) || !Array.isArray(b.standings)) return bad();
+        if (!['sprint', 'rush', 'training', 'daily', 'hattrick'].includes(String(b.mode)) || !DECK_IDS.includes(b.deck as never) || !Array.isArray(b.standings)) return bad();
         const deck = b.deck as DeckId;
         const you = b.standings.filter((s) => s.id === 'you');
         if (you.length !== 1 || b.standings.length > 10) return bad();
-        const log = cleanLog(deck, b.log);
+        const solo = ['sprint', 'training', 'daily', 'hattrick'].includes(b.mode!);
+        if (solo && b.standings.length !== 1) return bad();
+        // The Daily Glint: today's deck, one attempt, started on the server.
+        const daily = b.mode === 'daily';
+        if (daily && (deck !== DAILY_DECK || !b.day || !db.dailyOpen(user.id, b.day) || Number(b.seed) >>> 0 !== dailySeed(b.day))) {
+          return reply.code(409).send({ error: 'That Daily Glint has already been recorded.' });
+        }
+        const log = b.mode === 'hattrick' ? [] : cleanLog(deck, b.log);
         if (!log) return bad();
         const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
         const st: Standing[] = b.standings.map((s) => ({
@@ -167,10 +248,10 @@ export function buildServer(db: Db) {
           fastestMs: num(s.fastestMs),
           wrong: num(s.wrong),
         }));
-        const id = db.saveGame({
+        const { id } = db.saveGame({
           mode: b.mode!,
           deck,
-          modifiers: { mono: !!b.modifiers?.mono, spin: !!b.modifiers?.spin },
+          modifiers: daily ? { mono: false, spin: false, flash: false } : { mono: !!b.modifiers?.mono, spin: !!b.modifiers?.spin, flash: !!b.modifiers?.flash },
           rounds: num(b.rounds),
           roomCode: null,
           startedAt: num(b.startedAt) || Date.now(),
@@ -179,14 +260,46 @@ export function buildServer(db: Db) {
           seed: num(b.seed) >>> 0,
           log,
         });
+        if (daily) db.dailyFinish(user.id, b.day!, id, st[0].score, st[0].avgReactionMs);
         return { id };
+      });
+
+      // ---------- the Daily Glint ----------
+
+      api.get('/daily', async (req) => ({ ...db.daily(req.user!.id, dayKey()), deck: DAILY_DECK, ms: DAILY_MS }));
+
+      /** One go per day: the attempt counts from the moment it starts. */
+      api.post('/daily/start', async (req, reply) => {
+        const day = dayKey();
+        if (!db.dailyStart(req.user!.id, day)) return reply.code(409).send({ error: 'You’ve played today’s Glint. A new one opens at midnight.' });
+        return { day, seed: dailySeed(day), deck: DAILY_DECK, ms: DAILY_MS };
       });
 
       // ---------- the circle (admin) ----------
 
       api.get('/admin/circle', async (req, reply) => {
         if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
-        return { members: db.members(), invites: db.pendingInvites() };
+        return { members: db.members(), invites: db.pendingInvites(), allowed: db.allowedPending(), requests: db.joinRequests(), google: !!google };
+      });
+
+      api.post<{ Body: { email?: string; note?: string } }>('/admin/allowed', async (req, reply) => {
+        if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
+        const email = String(req.body?.email ?? '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return reply.code(400).send({ error: 'That doesn’t look like an email address.' });
+        db.allowEmail(req.user!.id, email, String(req.body?.note ?? '').trim());
+        return { ok: true };
+      });
+
+      api.delete<{ Params: { email: string } }>('/admin/allowed/:email', async (req, reply) => {
+        if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
+        db.disallowEmail(req.params.email);
+        return { ok: true };
+      });
+
+      api.delete<{ Params: { email: string } }>('/admin/requests/:email', async (req, reply) => {
+        if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
+        db.dismissRequest(req.params.email);
+        return { ok: true };
       });
 
       api.post<{ Body: { note?: string } }>('/admin/invites', async (req, reply) => {

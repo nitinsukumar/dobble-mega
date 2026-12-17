@@ -86,7 +86,7 @@ const shrink = (sum: number, n: number) => sum / (n + PRIOR);
 const asFraction = (logDiff: number) => Math.exp(logDiff) - 1;
 
 export function buildCoach(rows: RoundRow[]): Coach {
-  const speed = rows.filter((r) => r.won && r.ms >= 150 && r.ms <= 30_000 && (r.mode === 'sprint' || r.mode === 'training'));
+  const speed = rows.filter((r) => r.won && r.ms >= 150 && r.ms <= 30_000 && (r.mode === 'sprint' || r.mode === 'training' || r.mode === 'daily'));
 
   // Per-deck baselines.
   const byDeck = new Map<DeckId, number[]>();

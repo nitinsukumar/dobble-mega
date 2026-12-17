@@ -42,8 +42,42 @@ export function Leaderboard() {
               </li>
             ))}
           </ol>
+          <h2 style={{ margin: '28px 0 12px' }}>Best hat-trick game</h2>
+          {data?.hattrick.length === 0 && (
+            <p className="muted">
+              No hat-trick games on this deck yet. <Link href="/solo?mode=hattrick">Try one</Link>.
+            </p>
+          )}
+          <ol className="podium">
+            {data?.hattrick.map((r, i) => (
+              <li key={r.name} className={r.name.toLowerCase() === me ? 'me' : ''}>
+                <span className="rk">{i + 1}</span>
+                <span className="nm">{r.name}</span>
+                <span className="pts">{r.score}</span>
+              </li>
+            ))}
+          </ol>
         </section>
-        <aside className="panel">
+        <aside className="stack" style={{ gap: 16 }}>
+        <div className="panel">
+          <h3 style={{ marginBottom: 4 }}>Ratings</h3>
+          <p className="muted small" style={{ marginTop: 0 }}>Room games with friends. Everyone starts at 1200.</p>
+          {data?.ratings.length === 0 && <p className="muted small">Play a room game with someone to get a rating.</p>}
+          <ul className="plist">
+            {data?.ratings.map((r) => (
+              <li key={r.name}>
+                <div style={{ flex: 1 }}>
+                  <Link href={`/u/${encodeURIComponent(r.name)}`} style={{ color: '#fff', fontWeight: 700, textDecoration: 'none' }}>
+                    {r.name}
+                  </Link>
+                  <div className="tag">{r.games} {r.games === 1 ? 'game' : 'games'}</div>
+                </div>
+                <span className="num" style={{ fontWeight: 800, fontSize: 20 }}>{r.rating}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="panel">
           <h3 style={{ marginBottom: 12 }}>Most wins against friends</h3>
           {data?.wins.length === 0 && <p className="muted small">No multiplayer wins yet.</p>}
           <ul className="plist">
@@ -63,6 +97,7 @@ export function Leaderboard() {
               </li>
             ))}
           </ul>
+        </div>
         </aside>
       </div>
     </Page>

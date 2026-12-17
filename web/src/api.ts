@@ -44,9 +44,12 @@ export function useSession() {
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** the whole error body, for responses that carry more than a message */
+  readonly body: Record<string, unknown>;
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -57,13 +60,37 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Signed out elsewhere or removed from the circle: forget this device's sign-in.
-    if (res.status === 401 && session && path !== '/session' && path !== '/users') setSession(null);
-    throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`);
+    if (res.status === 401 && session && path !== '/session' && path !== '/users' && path !== '/auth/google') setSession(null);
+    throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body);
   }
   return body as T;
 }
 
+/** What signing in with Google can come back with. */
+export type GoogleResult =
+  | { user: SessionUser; token: string }
+  | { needName: true; suggested: string; email: string };
+
+export interface Daily {
+  day: string;
+  played: boolean;
+  score: number | null;
+  avgMs: number | null;
+  board: { name: string; score: number | null; avgMs: number | null }[];
+  streak: number;
+  deck: string;
+  ms: number;
+}
+
 export const api = {
+  config: () => call<{ googleClientId: string | null }>('/config'),
+  google: (credential: string, extra: { name?: string; invite?: string } = {}) =>
+    call<GoogleResult>('/auth/google', { method: 'POST', body: JSON.stringify({ credential, ...extra }) }),
+  daily: () => call<Daily>('/daily'),
+  dailyStart: () => call<{ day: string; seed: number; deck: string; ms: number }>('/daily/start', { method: 'POST', body: '{}' }),
+  allowEmail: (email: string, note = '') => call<{ ok: true }>('/admin/allowed', { method: 'POST', body: JSON.stringify({ email, note }) }),
+  disallowEmail: (email: string) => call<{ ok: true }>(`/admin/allowed/${encodeURIComponent(email)}`, { method: 'DELETE' }),
+  dismissRequest: (email: string) => call<{ ok: true }>(`/admin/requests/${encodeURIComponent(email)}`, { method: 'DELETE' }),
   createUser: (name: string, invite: string) =>
     call<{ user: SessionUser; token: string; recoveryCode: string }>('/users', { method: 'POST', body: JSON.stringify({ name, invite }) }),
   invite: (code: string) => call<{ invitedBy: string }>(`/invites/${encodeURIComponent(code)}`),
@@ -79,11 +106,14 @@ export const api = {
   me: () => call<{ user: SessionUser; stats: Stats }>('/me'),
   profile: (name: string) => call<{ user: SessionUser & { createdAt: number }; stats: Stats }>(`/users/${encodeURIComponent(name)}`),
   leaderboard: (deck: string) => call<Leaderboard>(`/leaderboard?deck=${deck}`),
-  saveGame: (g: { mode: string; deck: string; modifiers: object; rounds: number; startedAt: number; standings: Standing[]; seed: number; log: RoundEntry[] }) =>
+  saveGame: (g: { mode: string; deck: string; modifiers: object; rounds: number; startedAt: number; standings: Standing[]; seed: number; log: RoundEntry[]; day?: string }) =>
     call<{ id: number }>('/games', { method: 'POST', body: JSON.stringify(g) }),
 };
 
 export interface Stats {
+  rating: number;
+  ratedGames: number;
+  hattrickBest: number;
   games: number;
   rushGames: number;
   wins: number;
@@ -95,10 +125,11 @@ export interface Stats {
   sprintBest: Record<string, number>;
   recent: {
     id: number;
-    mode: 'rush' | 'sprint' | 'training';
+    mode: 'rush' | 'sprint' | 'training' | 'daily' | 'hattrick';
     deck: string;
-    modifiers: { mono: boolean; spin: boolean };
+    modifiers: { mono: boolean; spin: boolean; flash?: boolean };
     players: number;
+    ratingDelta: number | null;
     endedAt: number;
     rank: number;
     score: number;
@@ -112,6 +143,8 @@ export interface Leaderboard {
   deck: string;
   sprint: { name: string; score: number }[];
   wins: { name: string; wins: number; games: number }[];
+  ratings: { name: string; rating: number; games: number }[];
+  hattrick: { name: string; score: number }[];
 }
 
 export function wsUrl(): string {
@@ -123,6 +156,7 @@ export interface Circle {
   members: {
     id: number;
     name: string;
+    email: string | null;
     createdAt: number;
     lastSeen: number | null;
     isAdmin: boolean;
@@ -131,6 +165,9 @@ export interface Circle {
     games: number;
   }[];
   invites: { code: string; note: string | null; createdAt: number; expiresAt: number; usesLeft: number }[];
+  allowed: { email: string; note: string | null; createdAt: number }[];
+  requests: { email: string; name: string; createdAt: number }[];
+  google: boolean;
 }
 
 export const inviteLink = (code: string) => `${location.origin}${BASE}/join/${code}`;

@@ -12,11 +12,14 @@ import { toGameView } from '../../../shared/view.ts';
 import { randomSeed } from '../../../shared/rng.ts';
 import type { DeckId } from '../../../shared/deck.ts';
 import type { GameView } from '../../../shared/protocol.ts';
-import { api, useSession, type Coach } from '../api.ts';
+import { api, ApiError, useSession, type Coach, type Daily } from '../api.ts';
+import { HatTrickGame } from './HatTrick.tsx';
+import { DEFAULT_MODIFIERS } from '../../../shared/game.ts';
 import { sfx } from '../sound.ts';
 import { ms } from '../ui.ts';
 
-type SoloMode = 'sprint' | 'gauntlet' | 'training';
+type SoloMode = 'sprint' | 'gauntlet' | 'training' | 'hattrick' | 'daily';
+const SOLO_MODES: SoloMode[] = ['sprint', 'gauntlet', 'training', 'hattrick', 'daily'];
 
 interface SoloSettings {
   mode: SoloMode;
@@ -41,7 +44,7 @@ function loadSettings(): SoloSettings {
 /** Open straight into a mode, e.g. /solo?mode=training from the coach. */
 function modeFromUrl(): SoloMode | null {
   const m = new URLSearchParams(location.search).get('mode');
-  return m === 'sprint' || m === 'gauntlet' || m === 'training' ? m : null;
+  return SOLO_MODES.includes(m as SoloMode) ? (m as SoloMode) : null;
 }
 
 export function Solo() {
@@ -57,10 +60,16 @@ export function Solo() {
   const [event, setEvent] = useState<{ ev: GameEvent; seq: number } | null>(null);
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [focusLabels, setFocusLabels] = useState<string[]>([]);
+  const [hat, setHat] = useState(false);
+  const [daily, setDaily] = useState<Daily | null>(null);
+  const [dailyError, setDailyError] = useState('');
   const runner = useRef<GameRunner | null>(null);
   const seq = useRef(0);
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(settings)), [settings]);
+  useEffect(() => {
+    if (settings.mode === 'daily' && !view) api.daily().then(setDaily).catch(() => {});
+  }, [settings.mode, view]);
   useEffect(() => () => runner.current?.stop(), []);
   useEffect(() => {
     api.coach().then(setCoach).catch(() => {});
@@ -69,10 +78,21 @@ export function Solo() {
   const update = (patch: Partial<SoloSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const pace = coach?.pace[settings.deck];
 
-  const start = () => {
+  const start = async () => {
     sfx.unlock();
     runner.current?.stop();
     const mode = settings.mode;
+    if (mode === 'hattrick') return setHat(true);
+    let today: { day: string; seed: number; ms: number } | null = null;
+    if (mode === 'daily') {
+      setDailyError('');
+      try {
+        today = await api.dailyStart();
+      } catch (e) {
+        setDailyError(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Check your connection.');
+        return;
+      }
+    }
     const withBots = mode === 'gauntlet';
     const players = [
       { id: 'you', name: session?.user.name ?? 'You' },
@@ -82,12 +102,13 @@ export function Solo() {
     setFocusLabels((focus ?? []).slice(0, 4).map((s) => SYMBOL_LABELS[s]));
     const state = createGame(
       {
-        mode: mode === 'gauntlet' ? 'rush' : mode,
-        deck: settings.deck,
-        modifiers: settings.modifiers,
+        mode: mode === 'gauntlet' ? 'rush' : mode === 'daily' ? 'sprint' : mode,
+        deck: today ? 'mega' : settings.deck,
+        modifiers: today ? DEFAULT_MODIFIERS : settings.modifiers,
         rounds: mode === 'training' ? TRAINING_ROUNDS : settings.rounds,
-        sprintMs: 60_000,
-        seed: randomSeed(),
+        sprintMs: today?.ms ?? 60_000,
+        seed: today?.seed ?? randomSeed(),
+        daily: today?.day,
         focus,
         // "Matches you" starts a touch slower than your usual pace and adapts from there.
         adaptiveBaseMs: withBots && settings.level === 'adaptive' ? Math.round((pace ?? defaultPaceMs(settings.deck)) * 1.05) : undefined,
@@ -112,7 +133,8 @@ export function Solo() {
   const save = (s: GameState) => {
     api
       .saveGame({
-        mode: s.config.mode,
+        mode: s.config.daily ? 'daily' : s.config.mode,
+        day: s.config.daily,
         deck: s.config.deck,
         modifiers: s.config.modifiers,
         rounds: s.totalRounds,
@@ -131,7 +153,10 @@ export function Solo() {
     setView(null);
   };
 
+  if (hat) return <HatTrickGame deck={settings.deck} mono={settings.modifiers.mono} onExit={() => setHat(false)} />;
+
   if (view) {
+    const isDaily = !!view.config.daily;
     const colors: Record<string, number> = Object.fromEntries(view.players.map((p, i) => [p.id, i]));
     const training = view.config.mode === 'training';
     return (
@@ -152,6 +177,16 @@ export function Solo() {
           ) : null
         }
         resultsActions={
+          isDaily ? (
+            <>
+              <button className="btn btn-primary" onClick={() => navigate('/')} autoFocus>
+                See today’s scores
+              </button>
+              <button className="btn btn-ghost" onClick={exit}>
+                Play something else
+              </button>
+            </>
+          ) : (
           <>
             <button className="btn btn-primary" onClick={start} autoFocus>
               {training ? 'Drill again' : 'Play again'}
@@ -163,6 +198,7 @@ export function Solo() {
               Change settings
             </button>
           </>
+          )
         }
       />
     );
@@ -184,13 +220,19 @@ export function Solo() {
                 { value: 'sprint', title: 'Sprint', desc: 'As many matches as you can in 60 seconds' },
                 { value: 'gauntlet', title: 'Versus bots', desc: 'Race bots for every centre card' },
                 { value: 'training', title: 'Training', desc: `${TRAINING_ROUNDS} matches aimed at your weak symbols` },
+                { value: 'hattrick', title: 'Hat-trick', desc: 'Three cards at once: find all three matches' },
+                { value: 'daily', title: 'Daily Glint', desc: 'Today’s deck, the same for everyone. One go.' },
               ]}
             />
           </section>
+          {settings.mode === 'daily' ? (
+            <DailyPanel daily={daily} />
+          ) : (
           <section>
             <h3>Deck</h3>
             <DeckPicker value={settings.deck} onChange={(deck) => update({ deck })} />
           </section>
+          )}
           {settings.mode === 'training' && (
             <section className="panel stack" style={{ gap: 8 }}>
               {coach && coach.focus.length > 0 ? (
@@ -248,13 +290,64 @@ export function Solo() {
           )}
         </div>
         <aside className="panel stack" style={{ position: 'sticky', top: 16 }}>
-          <h3>Twists</h3>
-          <ModifierToggles value={settings.modifiers} onChange={(modifiers) => update({ modifiers })} />
-          <button className="btn btn-primary" onClick={start} style={{ marginTop: 8 }}>
-            {settings.mode === 'training' ? 'Start drill' : 'Start'}
+          {settings.mode === 'daily' ? (
+            <p className="muted" style={{ margin: 0 }}>60 seconds on the Mega deck, no twists. Your first go is the one that counts.</p>
+          ) : (
+            <>
+              <h3>Twists</h3>
+              <ModifierToggles
+                value={settings.modifiers}
+                onChange={(modifiers) => update({ modifiers })}
+                only={settings.mode === 'hattrick' ? ['mono'] : undefined}
+              />
+            </>
+          )}
+          {dailyError && <p className="error-text">{dailyError}</p>}
+          <button className="btn btn-primary" onClick={start} style={{ marginTop: 8 }} disabled={settings.mode === 'daily' && !!daily?.played}>
+            {settings.mode === 'training' ? 'Start drill' : settings.mode === 'daily' ? (daily?.played ? 'Played today' : 'Play today’s Glint') : 'Start'}
           </button>
         </aside>
       </div>
     </Page>
+  );
+}
+
+/** Today's deck: how you did, and the circle's scores. */
+export function DailyPanel({ daily, compact }: { daily: Daily | null; compact?: boolean }) {
+  if (!daily) return <p className="muted">Loading today’s Glint…</p>;
+  const date = new Date(`${daily.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const done = daily.board.filter((r) => r.score !== null);
+  return (
+    <section className="panel stack" style={{ gap: 10 }}>
+      <div className="row">
+        <h3 style={{ margin: 0 }}>{compact ? 'Daily Glint' : 'Today’s scores'}</h3>
+        <span className="spacer" />
+        <span className="muted small">{date}</span>
+      </div>
+      {daily.played ? (
+        <p style={{ margin: 0 }}>
+          {daily.score === null ? 'You started today’s Glint but didn’t finish it.' : `You found ${daily.score} today.`}
+          {daily.streak > 1 ? ` ${daily.streak} days in a row.` : ''} A new deck opens at midnight.
+        </p>
+      ) : (
+        <p className="muted" style={{ margin: 0 }}>
+          Everyone gets the same 60 seconds of cards today. One go each.{daily.streak > 0 ? ` You’re on a ${daily.streak}-day run: keep it going.` : ''}
+        </p>
+      )}
+      {done.length > 0 ? (
+        <ol className="board">
+          {done.map((r, i) => (
+            <li key={r.name}>
+              <span className="rk">{i + 1}</span>
+              <span className="nm">{r.name}</span>
+              <span className="muted small">{r.avgMs ? ms(r.avgMs) : ''}</span>
+              <span className="pts">{r.score}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>Nobody has played today’s yet.</p>
+      )}
+    </section>
   );
 }
