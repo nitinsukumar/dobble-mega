@@ -134,10 +134,27 @@ test('the first non-practice finish of a date is recorded once', () => {
   assert.deepEqual(s.completed['2026-01-07'], { firstFinishAt: 1000, swaps: 5, assisted: false });
   assert.equal(s.bestUnassisted['id-2026-01-07'], 5);
   assert.deepEqual(s.streak, { current: 1, best: 1, lastDate: '2026-01-07' });
-  const again = recordFinish(s, fin('2026-01-07', { swaps: 3, at: 9 }));
-  assert.equal(again, s); // replays never count
+  const again = recordFinish(s, fin('2026-01-07', { swaps: 5, at: 9 }));
+  assert.equal(again, s); // a replay that is no better changes nothing
+  assert.equal(recordFinish(s, fin('2026-01-07', { swaps: 3, at: 9 })).completed['2026-01-07'].swaps, 5); // a better one only lowers the best
   s = recordFinish(s, fin('2026-01-08', { practice: true }));
   assert.equal(s.completed['2026-01-08'], undefined);
+});
+
+test('an unassisted practice or replay finish can lower the best, but never counts as a completion or streak day', () => {
+  const s = recordFinish(emptyStats(), fin('2026-01-07', { swaps: 5 }));
+  const practice = recordFinish(s, fin('2026-01-07', { swaps: 4, practice: true, at: 9 }));
+  assert.equal(practice.bestUnassisted['id-2026-01-07'], 4);
+  assert.deepEqual(practice.completed, s.completed);
+  assert.deepEqual(practice.streak, s.streak);
+  const replay = recordFinish(practice, fin('2026-01-07', { swaps: 3, at: 10 })); // a finished date again
+  assert.equal(replay.bestUnassisted['id-2026-01-07'], 3);
+  assert.equal(replay.completed['2026-01-07'].swaps, 5, 'the first finish stays');
+  assert.equal(recordFinish(replay, fin('2026-01-07', { swaps: 3, practice: true })), replay, 'a tie changes nothing');
+  assert.equal(recordFinish(replay, fin('2026-01-07', { swaps: 2, practice: true, assisted: true })), replay, 'assisted never sets a best');
+  const fresh = recordFinish(emptyStats(), fin('2026-01-08', { swaps: 6, practice: true }));
+  assert.equal(fresh.bestUnassisted['id-2026-01-08'], 6);
+  assert.equal(fresh.completed['2026-01-08'], undefined);
 });
 
 test('the streak counts consecutive UTC dates, resets on a gap, and keeps its best', () => {

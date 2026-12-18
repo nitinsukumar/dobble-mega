@@ -781,6 +781,9 @@ test('viewFor never reveals the other seat, other copy, or later boards', { skip
       const later = r.boards.slice(r.round + 1);
       for (const v of both(r)) {
         scan(v);
+        if (v.board && v.phase !== 'proving' && v.phase !== 'roundEnd') {
+          assert.deepEqual(v.board.fit.hashes, [], `fit hashes leaked in ${v.phase}`);
+        }
         const text = JSON.stringify(v);
         for (const id of later) assert.equal(text.includes(id), false, 'a later board leaked');
         for (const seat of r.seats) assert.equal(text.includes(seat!.token), false, 'a token leaked');

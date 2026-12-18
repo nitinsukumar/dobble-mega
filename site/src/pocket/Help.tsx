@@ -34,7 +34,7 @@ export function HelpPage() {
       <p>Undo and hints cost you: a solve that used either is marked as assisted, and it does not count as a clean best.</p>
 
       <h2>Duels</h2>
-      <p>Challenge a friend to the same board. You each bid how few swaps you need, then have to prove it inside the limit. The lower honest bid wins the board.</p>
+      <p>Challenge a friend to three boards. On each, you both bid how many swaps you need. The lower bid must then prove it within 30 seconds and in at most that many swaps; equal bids race on their own copies of the board. Most points after three boards wins.</p>
 
       <h2>Sound</h2>
       <p>

@@ -118,10 +118,15 @@ export function Score({ view }: { view: PhaseProps['view'] }) {
   );
 }
 
+const FRESH_FINISH_MS = 2000;
+
 export function Finished({ view, api }: PhaseProps) {
   const out = outcomeOf(view) ?? 'draw';
   const [asked, setAsked] = useState(false);
+  // The cue belongs to the moment the duel ends, not to a reload or a late visit.
+  const fresh = view.finishedAt !== null && view.serverNow - view.finishedAt < FRESH_FINISH_MS;
   useEffect(() => {
+    if (!fresh) return;
     if (out === 'win') sfx.streak();
     else if (out === 'lose') sfx.lose();
     else sfx.fit();

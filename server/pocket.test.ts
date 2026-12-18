@@ -92,6 +92,13 @@ test('first boot stores the season start, and a restart keeps it', { skip }, asy
   }
 });
 
+test('a malformed PL_SEASON_START is ignored, not fatal', { skip }, async () => {
+  const s = await setup({ seasonStart: 'not-a-date' });
+  const season = (await s.get('/season')).body;
+  assert.equal(season.start, '2026-12-18', 'falls back to the first-boot date (today)');
+  assert.equal(season.day, 1);
+});
+
 test('future boards are never served, even with a valid date', { skip }, async () => {
   const s = await setup({ now: NOON + 2 * DAY }); // day 3
   assert.equal((await s.get('/daily/2026-12-20')).body.id, 'PL-003');

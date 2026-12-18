@@ -47,15 +47,22 @@ export interface Finish {
   at: number;
 }
 
-/** Records a finish. Once per date, for the first non-practice finish only. Returns the same object when nothing changes. */
+/**
+ * Records a finish. Completion, streak and first-finish count once per date, for the first non-practice finish only.
+ * Any unassisted finish (practice, replay or archive too) may lower the board's best. Returns the same object when nothing changes.
+ */
 export function recordFinish(stats: Stats, f: Finish): Stats {
-  if (f.practice || stats.completed[f.date]) return stats;
+  const prev = stats.bestUnassisted[f.id];
+  const betters = !f.assisted && (prev === undefined || f.swaps < prev);
+  const counts = !f.practice && !stats.completed[f.date];
+  if (!counts && !betters) return stats;
   const next: Stats = {
-    completed: { ...stats.completed, [f.date]: { firstFinishAt: f.at, swaps: f.swaps, assisted: f.assisted } },
-    bestUnassisted: { ...stats.bestUnassisted },
-    streak: { ...stats.streak },
+    completed: stats.completed,
+    bestUnassisted: betters ? { ...stats.bestUnassisted, [f.id]: f.swaps } : stats.bestUnassisted,
+    streak: stats.streak,
   };
-  if (!f.assisted && (next.bestUnassisted[f.id] === undefined || f.swaps < next.bestUnassisted[f.id])) next.bestUnassisted[f.id] = f.swaps;
+  if (!counts) return next;
+  next.completed = { ...stats.completed, [f.date]: { firstFinishAt: f.at, swaps: f.swaps, assisted: f.assisted } };
   const last = stats.streak.lastDate;
   if (f.daily && (last === null || dayOrdinal(f.date) > dayOrdinal(last))) {
     const current = last !== null && dayOrdinal(f.date) - dayOrdinal(last) === 1 ? stats.streak.current + 1 : 1;

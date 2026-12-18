@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Redirect } from 'wouter';
 import { isoOfOrdinal, dayOrdinal } from '../../../shared/pocket.ts';
-import { pl, type BoardView, type Season } from './api.ts';
+import { loadLexicon, pl, type BoardView, type Season } from './api.ts';
 import { Attempt } from './Attempt.tsx';
 import { tutorialSeen } from './prefs.ts';
 import { appStorage, readSave, type Opened } from './save.ts';
@@ -19,6 +19,7 @@ async function load(skipResume: boolean): Promise<View> {
   const season: Season = await pl.season();
   if (season.status === 'before') return { kind: 'before', start: season.start };
   if (season.status === 'complete') return { kind: 'complete' };
+  loadLexicon(season.version).catch(() => {}); // the dictionary downloads while the board is fetched; openBoard reuses it
   const daily = await pl.daily();
   if ('status' in daily) return daily.status === 'before' ? { kind: 'before', start: daily.start } : { kind: 'complete' };
   // A game started before midnight UTC finishes as that day's attempt.

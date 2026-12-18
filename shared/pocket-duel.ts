@@ -53,6 +53,8 @@ export interface DuelView {
   /** how long the current phase runs in all (what the ring starts from); null when there is no deadline */
   phaseMs: number | null;
   serverNow: number;
+  /** when the duel finished (ms, server clock), null until then: lets a reload tell a fresh finish from an old one */
+  finishedAt: number | null;
   /** the current round's board, from bidding on */
   board: BoardView | null;
   yourBid: number | null;

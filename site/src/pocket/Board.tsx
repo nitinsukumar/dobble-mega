@@ -22,6 +22,8 @@ export interface BoardProps {
   label?: string;
   /** no sound or haptics: a board you watch (the opponent's, a replay) */
   quiet?: boolean;
+  /** a board you watch live (the opponent's): soft cues, no haptics */
+  soft?: boolean;
 }
 
 const ROWS = [0, 1, 2];
@@ -45,7 +47,7 @@ interface Fly { id: number; dx: number; dy: number; letter: string }
  * Sound, haptics and every animation follow the `lastMove` and `shake` props, so a duel can render it
  * from server state and get the same feel.
  */
-export const Board = memo(function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label, quiet }: BoardProps) {
+export const Board = memo(function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label, quiet, soft }: BoardProps) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const pocketEl = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState({ row: 0, col: 0 });
@@ -66,6 +68,9 @@ export const Board = memo(function Board({ state, fit, onTap, disabled, highligh
       }
       if (quiet) {
         /* watched, not played: no sound or haptics */
+      } else if (soft) {
+        if (fit[lastMove.row]) sfx.softChime();
+        else sfx.softTick();
       } else if (won) sfx.streak();
       else if (fit[lastMove.row]) sfx.fit();
       else sfx.swap();

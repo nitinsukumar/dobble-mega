@@ -55,10 +55,17 @@ export function registerPocket(app: FastifyInstance, db: Db, opts: PocketOptions
   const store = opts.packs ?? loadPacks();
 
   db.sql.exec('CREATE TABLE IF NOT EXISTS pl_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-  const configured = opts.seasonStart ?? process.env.PL_SEASON_START ?? null;
+  let configured = opts.seasonStart ?? process.env.PL_SEASON_START ?? null;
+  if (configured) {
+    try {
+      dayOrdinal(configured);
+    } catch {
+      app.log.warn('pocket: ignoring malformed PL_SEASON_START');
+      configured = null;
+    }
+  }
   let start: string;
   if (configured) {
-    dayOrdinal(configured); // throws on a malformed date
     start = configured;
   } else {
     const row = db.sql.prepare("SELECT value FROM pl_meta WHERE key = 'season_start'").get() as { value: string } | undefined;

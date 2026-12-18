@@ -100,6 +100,15 @@ export const sfx = {
     tone(1568, 0.04, 0.34, 'sine', 0.08);
     buzz(24);
   },
+  /** Pocket Letter duels: a soft tick for a swap on a board you are watching (no haptics). */
+  softTick() {
+    tone(520, 0, 0.06, 'triangle', 0.045);
+  },
+  /** Pocket Letter duels: a soft chime for a row fitting, or the other player finishing, on a board you are watching. */
+  softChime() {
+    tone(784, 0, 0.09, 'triangle', 0.05);
+    tone(1175, 0.07, 0.16, 'triangle', 0.05);
+  },
   /** Browsers only allow audio after a user gesture: call from a click. */
   unlock() {
     audio();

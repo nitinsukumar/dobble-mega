@@ -47,7 +47,8 @@ export interface DuelOptions {
 
 export interface DuelApi {
   state: DuelState;
-  bid(n: number): void;
+  /** false when nothing was locked (a bid is already in) */
+  bid(n: number): boolean;
   tap(row: number, col: number): void;
   concede(): void;
   rematch(): void;
@@ -181,12 +182,13 @@ export function useDuel({ code, token, onRematch, onAuthFail }: DuelOptions): Du
 
   const bid = useCallback((n: number) => {
     const v = viewRef.current;
-    if (!v || v.yourBid !== null || bidRef.current) return; // a second tap on Lock bid sends nothing
+    if (!v || v.yourBid !== null || bidRef.current) return false; // a second tap on Lock bid sends nothing
     const rec: BidRec = { n, round: v.round, id: null };
     bidRef.current = rec;
     patchRef.current({ bidPending: { n } });
     rec.id = sock.current?.send({ t: 'bid', roundId: v.round, bid: n }) ?? null;
     if (rec.id === null) offline(); // stays locked here; it goes out when the socket opens
+    return true;
   }, []);
 
   const tap = useCallback((row: number, col: number) => {

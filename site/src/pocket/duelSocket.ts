@@ -46,6 +46,7 @@ export const nextActionId = () => `${clientId}-${++counter}`;
 const EXPOSE_FOR_TESTS = ((): boolean => {
   try {
     if (import.meta.env?.DEV) return true;
+    if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return false;
     if (new URLSearchParams(location.search).has('e2e')) sessionStorage.setItem('pl.e2e', '1');
     return sessionStorage.getItem('pl.e2e') === '1';
   } catch {

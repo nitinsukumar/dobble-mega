@@ -75,6 +75,13 @@ type BoardOf = (room: Room, round: number) => BoardView | null;
 const other = (s: Seat): Seat => (s === 0 ? 1 : 0);
 const playView = (p: Play): PlayView => ({ state: p.state, moves: p.moves, swaps: p.moves.length, status: p.status });
 
+/** The theme answers (fit hashes) reach a client only once the round is being proved or is over: before that they would let it solve the board. */
+function boardFor(room: Room, boardOf: BoardOf) {
+  const b = boardOf(room, room.round);
+  if (!b || room.phase === 'proving' || room.phase === 'roundEnd') return b;
+  return { ...b, fit: { salt: '', hashes: [] } };
+}
+
 /**
  * What one seat may see. Pure: the only way anything reaches a client.
  * No par, solution, token, unrevealed bid, other copy's moves before roundEnd, or future board.
@@ -110,8 +117,8 @@ export function viewFor(room: Room, seat: Seat, now: number, boardOf: BoardOf): 
   return {
     code: room.code, you: seat, phase: room.phase, round: room.round, rounds: ROUNDS,
     names: [room.seats[0]?.name ?? null, room.seats[1]?.name ?? null],
-    scores: [...room.scores], deadline: room.deadline, phaseMs: room.deadline === null ? null : (room.phaseMs ?? null), serverNow: now,
-    board: live ? boardOf(room, room.round) : null,
+    scores: [...room.scores], deadline: room.deadline, phaseMs: room.deadline === null ? null : (room.phaseMs ?? null), serverNow: now, finishedAt: room.finishedAt,
+    board: live ? boardFor(room, boardOf) : null,
     yourBid: rd?.bids[seat] ?? null, opponentBid, reveal, prove, results, winner,
     rematch: room.rematch?.code ?? null, rematchBy: room.rematch ? room.seats[room.rematch.by]?.name ?? null : null,
   };

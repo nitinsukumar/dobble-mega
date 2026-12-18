@@ -39,6 +39,7 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
   const [showResult, setShowResult] = useState(false);
   const [reveal, setReveal] = useState<RevealState>({ status: 'loading' });
   const [stats, setStats] = useState(() => loadStats(store));
+  const [newBest, setNewBest] = useState(false);
   const finishedAt = useRef(opened.finishedAt ?? 0);
   const timer = useRef(0);
   const tapsKey = JSON.stringify(g.taps);
@@ -63,12 +64,12 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
     if (!finishedAt.current) {
       finishedAt.current = Date.now();
       persist();
-      if (!practice) {
-        const next = recordFinish(stats, { id: board.id, date: board.date ?? '', swaps: g.moves.length, assisted, practice, daily: kind === 'daily', at: finishedAt.current });
-        if (next !== stats) {
-          saveStats(store, next);
-          setStats(next);
-        }
+      const next = recordFinish(stats, { id: board.id, date: board.date ?? '', swaps: g.moves.length, assisted, practice, daily: kind === 'daily', at: finishedAt.current });
+      if (next !== stats) {
+        saveStats(store, next);
+        setStats(next);
+        const before = stats.bestUnassisted[board.id];
+        setNewBest(next.bestUnassisted[board.id] !== before);
       }
     }
     fetchReveal();
@@ -195,7 +196,7 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
       above={() => (
         <>
           {opened.notice && g.moves.length === 0 && <p className="pl-prompt quiet">{opened.notice}</p>}
-          {!opened.notice && hintText && (
+          {hintText && (
             <p key={hintText} className="pl-prompt quiet" role="status">
               {hintText}
             </p>
@@ -213,6 +214,8 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
             pockets={[board.pocket, ...g.moves.map((m) => m.out)]}
             reveal={reveal}
             streak={streak}
+            best={stats.bestUnassisted[board.id] ?? null}
+            newBest={newBest}
             onRetry={() => fetchReveal()}
             onAgain={onAgain}
             onToday={onToday}

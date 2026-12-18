@@ -18,6 +18,10 @@ export interface ResultProps {
   reveal: RevealState;
   /** consecutive daily finishes; null until the first daily finish */
   streak: number | null;
+  /** your lowest unassisted swap count on this board, if any */
+  best: number | null;
+  /** this finish just set it */
+  newBest: boolean;
   onRetry(): void;
   onAgain(): void;
   /** when finishing an earlier day's board: the way on to today's */
@@ -39,7 +43,7 @@ function useToast(): [string, (msg: string) => void] {
   ];
 }
 
-export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, streak, onRetry, onAgain, onToday }: ResultProps) {
+export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, streak, best, newBest, onRetry, onAgain, onToday }: ResultProps) {
   const [toast, say] = useToast();
   const [pasteText, setPasteText] = useState('');
   const [showPockets, setShowPockets] = useState(0);
@@ -100,10 +104,16 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
         {assisted && <span className="pl-badge">Used help</span>}
         {practice && <span className="pl-badge">Practice</span>}
       </p>
-      {practice && <p className="pl-note">Practice runs don't count toward your streak or best.</p>}
+      {practice && <p className="pl-note">Practice runs don't count toward your streak.</p>}
       {par && par.legalOpenings !== undefined && par.optimalOpenings !== undefined && (
         <p className="pl-note">
           {par.optimalOpenings} of {par.legalOpenings} opening moves keep par in reach.
+        </p>
+      )}
+      {best !== null && (
+        <p className={`pl-best${newBest ? ' new' : ''}`} role="status">
+          Your best: <b>{best}</b>
+          {newBest && <span className="pl-badge perfect pl-best-new"> New best!</span>}
         </p>
       )}
       {streak !== null && streak > 0 && (

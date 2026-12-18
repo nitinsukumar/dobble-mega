@@ -79,8 +79,7 @@ export function Bidding({ view, board, receivedAt, api }: PhaseProps) {
   const theyLocked = view.opponentBid === 'submitted';
   const lock = () => {
     sfx.unlock();
-    sfx.lock();
-    api.bid(pick);
+    if (api.bid(pick)) sfx.lock();
   };
   return (
     <section className="pl-play pl-compact" aria-label={`Round ${view.round + 1}: bidding`}>
@@ -232,6 +231,13 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
   // The GoFlash and its sound belong to the start of proving only.
   const [flash] = useState(() => used === 0 && view.phaseMs !== null && view.deadline !== null && view.serverNow - (view.deadline - view.phaseMs) < JUST_STARTED_MS);
   const opp = oppName(view);
+  // In an equal-bid race, a soft chime when the other player finishes (not when you arrive and they already had).
+  const oppDone = pv.role === 'solo' && pv.opponentDone === true;
+  const oppWas = useRef(oppDone);
+  useEffect(() => {
+    if (oppDone && !oppWas.current) sfx.softChime();
+    oppWas.current = oppDone;
+  }, [oppDone]);
   let status: string;
   if (pv.role === 'solo' && !playing) status = pv.play.status === 'solved' ? 'You solved it!' : pv.play.status === 'conceded' ? 'You conceded' : 'Out of swaps';
   else status = watcher ? `${opp} has ${left} ${left === 1 ? 'swap' : 'swaps'} left` : `${left} ${left === 1 ? 'swap' : 'swaps'} left`;
@@ -255,7 +261,7 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
           fit={fit}
           onTap={api.tap}
           disabled={watcher || !playing}
-          quiet={watcher}
+          soft={watcher}
           lastMove={lastMove}
           shake={watcher ? null : shake}
           label={watcher ? `${opp}'s board` : `${board.theme.name} board`}
