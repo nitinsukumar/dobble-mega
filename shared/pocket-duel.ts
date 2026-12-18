@@ -8,7 +8,7 @@ import type { BoardView } from './pocket-api.ts';
  */
 
 export type Seat = 0 | 1;
-export type DuelPhase = 'lobby' | 'bidding' | 'proving' | 'roundEnd' | 'finished';
+export type DuelPhase = 'lobby' | 'bidding' | 'reveal' | 'proving' | 'roundEnd' | 'finished';
 export type PlayStatus = 'playing' | 'solved' | 'exhausted' | 'conceded' | 'timeout';
 
 export const ROUNDS = 3;
@@ -56,7 +56,9 @@ export interface DuelView {
   yourBid: number | null;
   /** 'hidden' until they bid, 'submitted' once they have, the number once both bids are in or the deadline passed (null: they never bid) */
   opponentBid: 'hidden' | 'submitted' | number | null;
-  /** while proving */
+  /** both bids are in: the flip-card reveal and "3-2-1" run until startsAt; taps are refused until then */
+  reveal: { mode: 'single' | 'equal'; prover: Seat | null; limit: number; startsAt: number } | null;
+  /** while proving (the deadline is startsAt + proveMs) */
   prove: {
     mode: 'single' | 'equal';
     limit: number;
@@ -85,7 +87,7 @@ export type ServerMsg =
   | { t: 'view'; view: DuelView }
   | { t: 'ack'; actionId: string; duplicate?: true }
   | { t: 'reject'; actionId: string; reason: 'outside' | 'unchanged' | 'not-a-word'; candidate?: string }
-  | { t: 'error'; code: 'stale' | 'not-your-turn' | 'invalid'; actionId?: string }
+  | { t: 'error'; code: 'stale' | 'not-your-turn' | 'invalid' | 'not-yet'; actionId?: string }
   /** another tab took this seat */
   | { t: 'taken' }
   | { t: 'expired' }

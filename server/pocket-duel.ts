@@ -23,6 +23,8 @@ export interface PocketDuelOptions {
   bidMs?: number;
   proveMs?: number;
   breakMs?: number;
+  /** the flip-card reveal and 3-2-1 before the prove clock starts */
+  revealMs?: number;
   /** schedules fn after ms and returns a cancel function; tests drive it by hand */
   setTimer?: (fn: () => void, ms: number) => () => void;
 }
@@ -41,6 +43,8 @@ interface Round {
   mode: 'none' | 'single' | 'equal' | null;
   prover: Seat | null;
   limit: number;
+  /** when proving opens (set at reveal) */
+  startsAt: number | null;
   plays: [Play | null, Play | null];
   scored: [number, number] | null;
   reason: RoundResultView['reason'] | null;
@@ -51,6 +55,8 @@ export interface Room {
   /** the three duel boards, drawn at creation; only the current one is ever sent */
   boards: string[];
   seats: [SeatRec | null, SeatRec | null];
+  /** each seat has had a live socket at least once; bidding starts when both have */
+  seen: [boolean, boolean];
   phase: DuelPhase;
   round: number;
   deadline: number | null;
@@ -74,7 +80,7 @@ const playView = (p: Play): PlayView => ({ state: p.state, moves: p.moves, swaps
 export function viewFor(room: Room, seat: Seat, now: number, boardOf: BoardOf): DuelView {
   const them = other(seat);
   const rd: Round | undefined = room.rounds[room.round];
-  const live = room.phase === 'bidding' || room.phase === 'proving' || room.phase === 'roundEnd';
+  const live = room.phase === 'bidding' || room.phase === 'reveal' || room.phase === 'proving' || room.phase === 'roundEnd';
   let opponentBid: DuelView['opponentBid'] = 'hidden';
   if (rd) {
     if (room.phase === 'bidding') opponentBid = rd.bids[them] === null ? 'hidden' : 'submitted';
@@ -88,6 +94,8 @@ export function viewFor(room: Room, seat: Seat, now: number, boardOf: BoardOf): 
       prove = { mode: 'equal', limit: rd.limit, role: 'solo', play: playView(rd.plays[seat]!), opponentDone: rd.plays[them]!.status !== 'playing' };
     }
   }
+  const reveal: DuelView['reveal'] = room.phase === 'reveal' && rd && (rd.mode === 'single' || rd.mode === 'equal')
+    ? { mode: rd.mode, prover: rd.prover, limit: rd.limit, startsAt: rd.startsAt! } : null;
   const results: RoundResultView[] = [];
   room.rounds.forEach((r, i) => {
     if (!r.scored) return;
@@ -102,16 +110,16 @@ export function viewFor(room: Room, seat: Seat, now: number, boardOf: BoardOf): 
     names: [room.seats[0]?.name ?? null, room.seats[1]?.name ?? null],
     scores: [...room.scores], deadline: room.deadline, serverNow: now,
     board: live ? boardOf(room, room.round) : null,
-    yourBid: rd?.bids[seat] ?? null, opponentBid, prove, results, winner,
+    yourBid: rd?.bids[seat] ?? null, opponentBid, reveal, prove, results, winner,
     rematch: room.rematch?.code ?? null, rematchBy: room.rematch ? room.seats[room.rematch.by]?.name ?? null : null,
   };
 }
 
 // ---- Round flow (pure edits of a Room; the caller persists) ----
 
-interface Timing { bidMs: number; proveMs: number; breakMs: number }
+interface Timing { bidMs: number; proveMs: number; breakMs: number; revealMs: number }
 
-const newRound = (): Round => ({ bids: [null, null], mode: null, prover: null, limit: 0, plays: [null, null], scored: null, reason: null });
+const newRound = (): Round => ({ bids: [null, null], mode: null, prover: null, limit: 0, startsAt: null, plays: [null, null], scored: null, reason: null });
 
 function startBidding(room: Room, now: number, t: Timing) {
   room.phase = 'bidding';
@@ -128,7 +136,7 @@ function endRound(room: Room, rd: Round, scored: [number, number], reason: Round
   room.deadline = now + t.breakMs;
 }
 
-function startProving(room: Room, rd: Round, start: State, now: number, t: Timing) {
+function startReveal(room: Room, rd: Round, start: State, now: number, t: Timing) {
   const [a, b] = rd.bids as [number, number];
   rd.limit = Math.min(a, b);
   const fresh = (): Play => ({ state: start, moves: [], status: 'playing' });
@@ -140,8 +148,9 @@ function startProving(room: Room, rd: Round, start: State, now: number, t: Timin
     rd.prover = a < b ? 0 : 1;
     rd.plays[rd.prover] = fresh();
   }
-  room.phase = 'proving';
-  room.deadline = now + t.proveMs;
+  rd.startsAt = now + t.revealMs;
+  room.phase = 'reveal';
+  room.deadline = rd.startsAt;
 }
 
 /** Closes an equal-bid round once both copies are finished. */
@@ -158,6 +167,9 @@ function advance(room: Room, now: number, t: Timing): boolean {
     const [a, b] = rd.bids;
     const sole = a !== null ? 0 : b !== null ? 1 : null;
     endRound(room, rd, sole === 0 ? [1, 0] : sole === 1 ? [0, 1] : [0, 0], sole === null ? 'no-bids' : 'bid-timeout', now, t);
+  } else if (room.phase === 'reveal') {
+    room.phase = 'proving';
+    room.deadline = rd.startsAt! + t.proveMs;
   } else if (room.phase === 'proving') {
     for (const p of rd.plays) if (p && p.status === 'playing') p.status = 'timeout';
     if (rd.mode === 'single') endRound(room, rd, rd.prover === 0 ? [0, 1] : [1, 0], 'timeout', now, t);
@@ -216,7 +228,7 @@ interface Conn { send(m: ServerMsg): void; close(): void }
 
 export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStore, opts: PocketDuelOptions = {}) {
   const now = opts.now ?? Date.now;
-  const t: Timing = { bidMs: opts.bidMs ?? 45_000, proveMs: opts.proveMs ?? 30_000, breakMs: opts.breakMs ?? 5_000 };
+  const t: Timing = { bidMs: opts.bidMs ?? 45_000, proveMs: opts.proveMs ?? 30_000, breakMs: opts.breakMs ?? 5_000, revealMs: opts.revealMs ?? 3_500 };
   const setTimer = opts.setTimer ?? ((fn, ms) => {
     const h = setTimeout(fn, ms);
     return () => clearTimeout(h);
@@ -333,7 +345,7 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
   /** Applies one player action. Returns the reply for the actor and the rooms to broadcast. */
   function act(code: string, seat: Seat, msg: ClientMsg): { reply: ServerMsg; changed: Room | null } {
     const id = msg.actionId;
-    const refuse = (c: 'stale' | 'not-your-turn' | 'invalid'): { reply: ServerMsg; changed: null } => ({ reply: { t: 'error', code: c, actionId: id }, changed: null });
+    const refuse = (c: 'stale' | 'not-your-turn' | 'invalid' | 'not-yet'): { reply: ServerMsg; changed: null } => ({ reply: { t: 'error', code: c, actionId: id }, changed: null });
     let room = rooms.get(code)!;
     if (seenAction.get(code, seat, id)) return { reply: { t: 'ack', actionId: id, duplicate: true }, changed: null };
     if (room.deadline !== null && now() >= room.deadline) {
@@ -377,11 +389,12 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
       if (rd.bids[0] !== null && rd.bids[1] !== null) {
         const p = puzzleOf(next, next.round);
         if (!p) return refuse('invalid');
-        startProving(next, rd, startOf(p), t0, t);
+        startReveal(next, rd, startOf(p), t0, t);
       }
       return done();
     }
 
+    if (next.phase === 'reveal') return refuse('not-yet');
     if (next.phase !== 'proving') return refuse('stale');
     const play = rd.plays[seat];
     if (!play) return refuse('not-your-turn');
@@ -427,7 +440,7 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
     const t0 = now();
     const room: Room = {
       code, packVersion: pack.version, boards: shuffle(pool, rng(seedOf(code))).slice(0, ROUNDS).map((p) => p.id),
-      seats, phase: 'lobby', round: 0, deadline: null, scores: [0, 0], rounds: [], rematch: null,
+      seats, seen: [false, false], phase: 'lobby', round: 0, deadline: null, scores: [0, 0], rounds: [], rematch: null,
       createdAt: t0, expiresAt: t0 + ACTIVE_TTL, finishedAt: null,
     };
     return room;
@@ -493,7 +506,6 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
         const next = structuredClone(room);
         const seatToken = newToken();
         next.seats[free] = { name, token: seatToken };
-        if (next.seats[0] && next.seats[1]) startBidding(next, now(), t);
         touch(next);
         persist([next]);
         broadcast(next);
@@ -528,7 +540,14 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
           old.send({ t: 'taken' });
           old.close();
         }
-        send(viewMsg(room, me));
+        if (!room.seen[me]) {
+          // first live socket for this seat; bidding opens once both seats have had one
+          const next = structuredClone(room);
+          next.seen[me] = true;
+          if (next.phase === 'lobby' && next.seats[0] && next.seats[1] && next.seen[0] && next.seen[1]) startBidding(next, now(), t);
+          persist([next]);
+          broadcast(next);
+        } else send(viewMsg(room, me));
 
         socket.on('message', (raw: Buffer) => {
           let msg: ClientMsg;

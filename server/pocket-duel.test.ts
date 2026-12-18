@@ -19,6 +19,7 @@ const skip = pack ? false : `no pack in ${PACK_DIR}`;
 const BID_MS = 10_000;
 const PROVE_MS = 20_000;
 const BREAK_MS = 3_000;
+const REVEAL_MS = 2_000;
 const T0 = Date.parse('2026-12-18T12:00:00Z');
 
 // ---- a clock and timers the tests drive by hand ----
@@ -136,7 +137,7 @@ async function boot(clock: Clock, db = new Db(':memory:')) {
   const app = buildServer(db, {
     google: null, episodes: [], handoff: { pack: null },
     pocket: { now: clock.now, seasonStart: '2026-12-18', packs: store },
-    pocketDuel: { now: clock.now, setTimer: clock.setTimer, bidMs: BID_MS, proveMs: PROVE_MS, breakMs: BREAK_MS },
+    pocketDuel: { now: clock.now, setTimer: clock.setTimer, bidMs: BID_MS, proveMs: PROVE_MS, breakMs: BREAK_MS, revealMs: REVEAL_MS },
   });
   await app.listen({ port: 0, host: '127.0.0.1' });
   const port = (app.server.address() as { port: number }).port;
@@ -159,10 +160,10 @@ async function boot(clock: Clock, db = new Db(':memory:')) {
 }
 type Server = Awaited<ReturnType<typeof boot>>;
 
-interface Table { code: string; a: Client; b: Client; ta: string; tb: string; puzzle: Puzzle; lex: ReadonlySet<string> }
+interface Table { clock: Clock; code: string; a: Client; b: Client; ta: string; tb: string; puzzle: Puzzle; lex: ReadonlySet<string> }
 
 /** Ada (seat 0) and Bo (seat 1) in a room, both connected, round 0 open for bids. */
-async function table(s: Server): Promise<Table> {
+async function table(s: Server, clock: Clock): Promise<Table> {
   const made = await s.create('Ada');
   const code = made.body.code;
   const joined = await s.join(code, 'Bo');
@@ -170,7 +171,7 @@ async function table(s: Server): Promise<Table> {
   const b = s.connect(code, joined.body.seatToken);
   await Promise.all([a.ready, b.ready]);
   await Promise.all([a.until((v) => v.phase === 'bidding'), b.until((v) => v.phase === 'bidding')]);
-  return { code, a, b, ta: made.body.seatToken, tb: joined.body.seatToken, ...puzzleFor(a.last!) };
+  return { clock, code, a, b, ta: made.body.seatToken, tb: joined.body.seatToken, ...puzzleFor(a.last!) };
 }
 
 function puzzleFor(view: DuelView) {
@@ -201,6 +202,12 @@ const tap = async (c: Client, row: number, col: number, round = 0) => c.act({ t:
 async function play(c: Client, taps: { row: number; col: number }[], round = 0) {
   for (const x of taps) assert.equal((await tap(c, x.row, x.col, round)).t, 'ack');
 }
+/** both bids are in: wait out the reveal, then both players are proving */
+async function toProving(t: Table) {
+  await settle(t, (v) => v.phase === 'reveal');
+  t.clock.advance(REVEAL_MS);
+  return settle(t, (v) => v.phase === 'proving');
+}
 const settle = (t: Table, pred: (v: DuelView) => boolean) => Promise.all([t.a.until(pred), t.b.until(pred)]);
 const roundEnd = (t: Table, round = 0) => settle(t, (v) => v.phase === 'roundEnd' && v.round === round);
 
@@ -211,7 +218,7 @@ async function open() {
 }
 
 test('creating and joining a room', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
     const bad = await s.post('', { name: '  ' });
     assert.equal(bad.status, 400);
@@ -247,32 +254,39 @@ test('the lobby holds until both seats are in, then round 0 opens for bids', { s
     assert.equal(lobby.board, null, 'no board before bidding');
     assert.equal(lobby.deadline, null);
     assert.equal(clock.pending, 0, 'a lobby has no deadline timer');
-    await s.join(made.body.code, 'Bo');
+    const bo = await s.join(made.body.code, 'Bo');
+    const wait = await a.until((x) => x.names[1] === null || x.phase === 'lobby');
+    assert.equal(wait.phase, 'lobby');
+    clock.advance(BID_MS * 3);
+    assert.equal(a.last!.phase, 'lobby', 'joining by REST alone starts nothing');
+    assert.equal(clock.pending, 0);
+    const b = s.connect(made.body.code, bo.body.seatToken);
     const v = await a.until((x) => x.phase === 'bidding');
-    assert.equal(v.deadline, T0 + BID_MS);
-    assert.equal(v.serverNow, T0);
+    assert.equal(v.deadline, T0 + BID_MS * 3 + BID_MS);
+    assert.equal(v.serverNow, T0 + BID_MS * 3);
     assert.deepEqual(v.names, ['Ada', 'Bo']);
     assert.ok(v.board);
     a.close();
+    b.close();
   } finally {
     await s.app.close();
   }
 });
 
 test('unequal bids: the lower bidder proves, the watcher sees each move land, a success scores 1', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, PAR(t) + 1);
     const hidden = await t.b.until((v) => v.opponentBid === 'submitted');
     assert.equal(hidden.yourBid, null);
     assert.equal(t.a.last!.opponentBid, 'hidden');
     await bid(t.b, PAR(t) + 3);
-    const [va, vb] = await settle(t, (v) => v.phase === 'proving');
+    const [va, vb] = await toProving(t);
     assert.deepEqual([va.opponentBid, vb.opponentBid], [PAR(t) + 3, PAR(t) + 1], 'bids are revealed once both are in');
     assert.deepEqual([va.prove?.role, vb.prove?.role], ['prover', 'watcher']);
     assert.equal(va.prove?.limit, PAR(t) + 1);
-    assert.equal(va.deadline, T0 + PROVE_MS);
+    assert.equal(va.deadline, T0 + REVEAL_MS + PROVE_MS);
     const taps = solution(t);
     for (let i = 0; i < taps.length; i++) {
       assert.equal((await tap(t.a, taps[i].row, taps[i].col)).t, 'ack');
@@ -284,19 +298,19 @@ test('unequal bids: the lower bidder proves, the watcher sees each move land, a 
     assert.deepEqual(eb.scores, [1, 0]);
     assert.equal(ea.results[0].reason, 'solved');
     assert.equal(ea.results[0].plays[0]?.status, 'solved');
-    assert.equal(ea.deadline, T0 + BREAK_MS);
+    assert.equal(ea.deadline, clock.now() + BREAK_MS);
   } finally {
     await s.app.close();
   }
 });
 
 test('a solve on the last allowed swap counts', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, PAR(t));
     await bid(t.b, 12);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     await play(t.a, solution(t));
     const [v] = await roundEnd(t);
     assert.equal(v.results[0].plays[0]?.swaps, PAR(t));
@@ -308,12 +322,12 @@ test('a solve on the last allowed swap counts', { skip }, async () => {
 });
 
 test('running out of swaps hands the point to the opponent', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, 1);
     await bid(t.b, 4);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     const first = legalTap(t);
     assert.equal((await tap(t.a, first.row, first.col)).t, 'ack');
     const [v] = await roundEnd(t);
@@ -327,10 +341,10 @@ test('running out of swaps hands the point to the opponent', { skip }, async () 
 test('a prove timeout scores for the opponent, and the deadline is never reset by a tap', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, 3);
     await bid(t.b, 5);
-    const start = await t.a.until((v) => v.phase === 'proving');
+    const start = (await toProving(t))[0];
     clock.advance(4000);
     const first = legalTap(t);
     assert.equal((await tap(t.a, first.row, first.col)).t, 'ack');
@@ -347,12 +361,12 @@ test('a prove timeout scores for the opponent, and the deadline is never reset b
 });
 
 test('conceding scores for the opponent', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, 4);
     await bid(t.b, 2);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     assert.deepEqual([t.a.last!.prove?.role, t.b.last!.prove?.role], ['watcher', 'prover']);
     assert.equal((await t.a.act({ t: 'concede', roundId: 0 })).t, 'error', 'the watcher cannot concede');
     assert.equal((await t.b.act({ t: 'concede', roundId: 0 })).t, 'ack');
@@ -365,12 +379,12 @@ test('conceding scores for the opponent', { skip }, async () => {
 });
 
 test('equal bids: both solve, each on their own copy', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, PAR(t) + 1);
     await bid(t.b, PAR(t) + 1);
-    const [va, vb] = await settle(t, (v) => v.phase === 'proving');
+    const [va, vb] = await toProving(t);
     assert.deepEqual([va.prove?.mode, va.prove?.role, vb.prove?.role], ['equal', 'solo', 'solo']);
     assert.equal(va.prove?.opponentDone, false);
     const taps = solution(t);
@@ -394,12 +408,12 @@ test('equal bids: both solve, each on their own copy', { skip }, async () => {
 });
 
 test('equal bids: one solves, one concedes', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, PAR(t));
     await bid(t.b, PAR(t));
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     assert.equal((await t.b.act({ t: 'concede', roundId: 0 })).t, 'ack');
     await play(t.a, solution(t));
     const [v] = await roundEnd(t);
@@ -413,10 +427,10 @@ test('equal bids: one solves, one concedes', { skip }, async () => {
 test('equal bids: neither solves, the deadline ends the round and nobody scores', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, 2);
     await bid(t.b, 2);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     const first = legalTap(t);
     await play(t.a, [first]);
     clock.advance(PROVE_MS);
@@ -431,7 +445,7 @@ test('equal bids: neither solves, the deadline ends the round and nobody scores'
 test('bid timeouts: the sole bidder scores, no bids score nothing', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.b, 5);
     await t.a.until((v) => v.opponentBid === 'submitted');
     clock.advance(BID_MS);
@@ -452,15 +466,15 @@ test('bid timeouts: the sole bidder scores, no bids score nothing', { skip }, as
 });
 
 test('a repeated actionId is acknowledged once and changes nothing', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     t.a.send({ t: 'bid', roundId: 0, actionId: 'dup', bid: 4 });
     assert.deepEqual(await t.a.next((m) => m.t === 'ack'), { t: 'ack', actionId: 'dup' });
     t.a.send({ t: 'bid', roundId: 0, actionId: 'dup', bid: 9 });
     assert.deepEqual(await t.a.next((m) => m.t === 'ack'), { t: 'ack', actionId: 'dup', duplicate: true });
     await bid(t.b, 7);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     assert.equal(t.a.last!.yourBid, 4);
     // the same goes for a tap, even after the phase has moved on
     const first = legalTap(t);
@@ -478,9 +492,9 @@ test('a repeated actionId is acknowledged once and changes nothing', { skip }, a
 });
 
 test('stale rounds, out-of-turn taps and invalid taps', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     assert.deepEqual(await t.a.act({ t: 'bid', roundId: 7, bid: 3, actionId: 's1' }), { t: 'error', code: 'stale', actionId: 's1' });
     assert.deepEqual(await t.a.act({ t: 'tap', roundId: 0, row: 0, col: 0, actionId: 's2' }), { t: 'error', code: 'stale', actionId: 's2' }, 'no taps while bidding');
     assert.equal((await t.a.act({ t: 'bid', roundId: 0, bid: 0 })).t, 'error');
@@ -489,7 +503,7 @@ test('stale rounds, out-of-turn taps and invalid taps', { skip }, async () => {
     await bid(t.a, 3);
     assert.equal((await t.a.act({ t: 'bid', roundId: 0, bid: 4 })).t, 'error', 'a bid is final');
     await bid(t.b, 6);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     const first = legalTap(t);
     assert.deepEqual(await t.b.act({ t: 'tap', roundId: 0, ...first, actionId: 'w1' }), { t: 'error', code: 'not-your-turn', actionId: 'w1' });
     assert.equal(t.a.last!.prove!.play.swaps, 0);
@@ -512,10 +526,10 @@ test('stale rounds, out-of-turn taps and invalid taps', { skip }, async () => {
 test('reconnecting mid-prove returns the same deadline and the moves so far', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     await bid(t.a, 4);
     await bid(t.b, 5);
-    const start = await t.a.until((v) => v.phase === 'proving');
+    const start = (await toProving(t))[0];
     const first = legalTap(t);
     await play(t.a, [first]);
     clock.advance(7000);
@@ -525,7 +539,7 @@ test('reconnecting mid-prove returns the same deadline and the moves so far', { 
     const v = await back.until(() => true);
     assert.equal(v.phase, 'proving');
     assert.equal(v.deadline, start.deadline);
-    assert.equal(v.serverNow, T0 + 7000);
+    assert.equal(v.serverNow, T0 + REVEAL_MS + 7000);
     assert.equal(v.prove!.play.moves.length, 1);
     assert.equal(v.yourBid, 4);
     back.close();
@@ -535,9 +549,9 @@ test('reconnecting mid-prove returns the same deadline and the moves so far', { 
 });
 
 test('a second tab takes the seat; the first is told and closed', { skip }, async () => {
-  const { s } = await open();
+  const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     const tab2 = s.connect(t.code, t.ta);
     await tab2.until((v) => v.phase === 'bidding');
     await t.a.next((m) => m.t === 'taken');
@@ -563,12 +577,12 @@ test('a restart mid-round keeps the room, resolves an overdue deadline and carri
   let code = '';
   let ta = '';
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     code = t.code;
     ta = t.ta;
     await bid(t.a, 3);
     await bid(t.b, 5);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     const first = legalTap(t);
     await play(t.a, [first]);
   } finally {
@@ -611,11 +625,12 @@ test('a restart mid-round keeps the room, resolves an overdue deadline and carri
 test('three rounds score exactly once each, from distinct duel boards, then the room finishes', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     const seen: string[] = [t.a.last!.board!.id];
     // round 0: Ada proves and solves
     await bid(t.a, PAR(t));
     await bid(t.b, 12);
+    await toProving(t);
     await play(t.a, solution(t));
     await roundEnd(t, 0);
     clock.advance(BREAK_MS);
@@ -624,6 +639,7 @@ test('three rounds score exactly once each, from distinct duel boards, then the 
     seen.push(t.a.last!.board!.id);
     await bid(t.a, 2, 1);
     await bid(t.b, 3, 1);
+    await toProving(t);
     assert.equal((await t.a.act({ t: 'concede', roundId: 1 })).t, 'ack');
     await roundEnd(t, 1);
     assert.deepEqual(t.a.last!.scores, [1, 1]);
@@ -658,7 +674,7 @@ test('three rounds score exactly once each, from distinct duel boards, then the 
 test('a drawn game, then a rematch moves the asker to a fresh room', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     for (let r = 0; r < 3; r++) {
       clock.advance(BID_MS);
       await roundEnd(t, r);
@@ -684,9 +700,11 @@ test('a drawn game, then a rematch moves the asker to a fresh room', { skip }, a
     assert.deepEqual([lobby.phase, lobby.you, lobby.names], ['lobby', 0, ['Ada', null]]);
     const bo = await s.join(msg.code, 'Bo');
     assert.equal(bo.body.seat, 1);
+    const b2 = s.connect(msg.code, bo.body.seatToken);
     const fresh = await a2.until((v) => v.phase === 'bidding');
     assert.deepEqual([fresh.scores, fresh.round], [[0, 0], 0]);
     a2.close();
+    b2.close();
   } finally {
     await s.app.close();
   }
@@ -714,7 +732,7 @@ test('an expired room says so, over REST and the socket', { skip }, async () => 
 test('actions keep a room alive for two hours; a finished room for a day', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     const row = () => s.db.sql.prepare('SELECT expires_at, version FROM pl_rooms WHERE code = ?').get(t.code) as { expires_at: number; version: number };
     assert.equal(row().expires_at, T0 + 2 * 3_600_000);
     clock.advance(5000);
@@ -739,7 +757,7 @@ test('actions keep a room alive for two hours; a finished room for a day', { ski
 test('viewFor never reveals the other seat, other copy, or later boards', { skip }, async () => {
   const { s, clock } = await open();
   try {
-    const t = await table(s);
+    const t = await table(s, clock);
     const load = () => JSON.parse((s.db.sql.prepare('SELECT state FROM pl_rooms WHERE code = ?').get(t.code) as { state: string }).state) as Room;
     const boardOf = (r: Room, round: number) => store.view(pack!, r.boards[round]) ?? null;
     const both = (r: Room) => ([0, 1] as const).map((seat) => viewFor(r, seat, clock.now(), boardOf));
@@ -769,7 +787,7 @@ test('viewFor never reveals the other seat, other copy, or later boards', { skip
 
     // equal bids: Bo's view does not depend on Ada's copy
     await bid(t.b, 3);
-    await settle(t, (v) => v.phase === 'proving');
+    await toProving(t);
     await play(t.a, [legalTap(t)]);
     r = load();
     const mine = structuredClone(r);
@@ -786,6 +804,67 @@ test('viewFor never reveals the other seat, other copy, or later boards', { skip
     checkAll(r);
     const end = viewFor(r, 1, clock.now(), boardOf);
     assert.equal(end.results[0].plays[0]!.moves.length, 1, 'the copies are shown once the round is over');
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('after both bids there is a reveal; taps wait for startsAt and the prove clock runs from it', { skip }, async () => {
+  const { s, clock } = await open();
+  try {
+    const t = await table(s, clock);
+    await bid(t.a, 3);
+    await bid(t.b, 6);
+    const [va, vb] = await settle(t, (v) => v.phase === 'reveal');
+    assert.deepEqual([va.reveal?.mode, va.reveal?.prover, va.reveal?.limit], ['single', 0, 3]);
+    assert.equal(va.reveal?.startsAt, T0 + REVEAL_MS);
+    assert.equal(va.deadline, va.reveal?.startsAt);
+    assert.deepEqual([va.opponentBid, vb.opponentBid], [6, 3], 'both bids show during the reveal');
+    assert.equal(va.prove, null);
+    const first = legalTap(t);
+    assert.equal((await tap(t.a, first.row, first.col)).t, 'error');
+    const early = await t.a.act({ t: 'tap', roundId: 0, ...first, actionId: 'early' });
+    assert.deepEqual(early, { t: 'error', code: 'not-yet', actionId: 'early' });
+    assert.deepEqual(await t.a.act({ t: 'concede', roundId: 0, actionId: 'early2' }), { t: 'error', code: 'not-yet', actionId: 'early2' });
+    clock.advance(REVEAL_MS);
+    const [pa] = await settle(t, (v) => v.phase === 'proving');
+    assert.equal(pa.deadline, va.reveal!.startsAt + PROVE_MS);
+    assert.equal(pa.reveal, null);
+    assert.equal((await t.a.act({ t: 'tap', roundId: 0, ...first, actionId: 'early' })).t, 'ack', 'a refused action id can be used again');
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a restart during the reveal resumes it', { skip }, async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'pl-duel-'));
+  const file = resolve(dir, 'duel.db');
+  const clock = fakeClock();
+  let s = await boot(clock, new Db(file));
+  let code = '';
+  let ta = '';
+  try {
+    const t = await table(s, clock);
+    code = t.code;
+    ta = t.ta;
+    await bid(t.a, 4);
+    await bid(t.b, 4);
+    await settle(t, (v) => v.phase === 'reveal');
+  } finally {
+    await s.app.close();
+    s.db.sql.close();
+  }
+  clock.advance(500);
+  s = await boot(clock, new Db(file));
+  try {
+    assert.equal(clock.pending, 1, 'the reveal deadline is armed again');
+    const a = s.connect(code, ta);
+    const v = await a.until(() => true);
+    assert.deepEqual([v.phase, v.reveal?.mode, v.reveal?.startsAt], ['reveal', 'equal', T0 + REVEAL_MS]);
+    clock.advance(REVEAL_MS - 500);
+    const p = await a.until((x) => x.phase === 'proving');
+    assert.equal(p.deadline, T0 + REVEAL_MS + PROVE_MS);
+    a.close();
   } finally {
     await s.app.close();
   }

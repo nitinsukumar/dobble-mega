@@ -60,7 +60,7 @@ function duelTimersFromEnv(): PocketDuelOptions {
     const n = Number(process.env[name]);
     return Number.isFinite(n) && n > 0 ? n : undefined;
   };
-  return { bidMs: ms('PL_DUEL_BID_MS'), proveMs: ms('PL_DUEL_PROVE_MS'), breakMs: ms('PL_DUEL_BREAK_MS') };
+  return { bidMs: ms('PL_DUEL_BID_MS'), proveMs: ms('PL_DUEL_PROVE_MS'), breakMs: ms('PL_DUEL_BREAK_MS'), revealMs: ms('PL_DUEL_REVEAL_MS') };
 }
 
 /** Turn a Google first name into something that passes the name rules, if possible. */
