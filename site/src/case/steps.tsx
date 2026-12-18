@@ -68,6 +68,7 @@ function HintBar({ id, hints, ctx, onSkip, solved }: { id: string; hints: [strin
             onClick={() => {
               ctx.mark(`hint:${id}`, String(used + 1));
               ctx.penalize(1);
+              ctx.pop({ title: `Hint ${used + 1}`, text: hints[used] });
             }}
           >
             {used === 0 ? 'Hint' : 'Another hint'}
@@ -112,10 +113,8 @@ function TitleView({ step, ctx }: { step: TitleStep; ctx: Ctx }) {
 
 function ReportView({ step, ctx }: { step: ReportStep; ctx: Ctx }) {
   const tapped = ctx.seen(step.id);
-  const [last, setLast] = useState<string | null>(null);
   const [acted, setActed] = useState(false);
   const ready = (step.requireTaps ?? []).every((t) => tapped.includes(t));
-  const tap = step.taps[last ?? ''];
   return (
     <section className="cc-report-wrap">
       <article className="cc-doc cc-report">
@@ -129,31 +128,27 @@ function ReportView({ step, ctx }: { step: ReportStep; ctx: Ctx }) {
             block
             tapped={tapped}
             onTap={(id) => {
+              const t = step.taps[id];
+              const isNew = !tapped.includes(id);
               ctx.mark(step.id, id);
-              setLast(id);
-              const note = step.taps[id]?.note;
-              if (note) ctx.note(note);
+              if (t?.note) ctx.note(t.note);
+              if (t) ctx.pop({ text: t.reply, added: t.note && isNew ? [t.note] : undefined });
             }}
           />
         </div>
         {step.stamp && <div className="cc-stamp">{step.stamp}</div>}
       </article>
-      {tap && <Reply text={tap.reply} />}
-      {tap?.note && (
-        <p className="cc-note">
-          <span>Noted</span> <Text text={tap.note} />
-        </p>
-      )}
       {acted && step.action.reply ? (
-        <>
-          <Reply text={step.action.reply} />
-          <Next label={step.action.then ?? 'Continue'} onClick={() => ctx.done()} />
-        </>
+        <Next label={step.action.then ?? 'Continue'} onClick={() => ctx.done()} />
       ) : (
         ready && (
           <div className="cc-next">
             {step.badge && <span className="cc-badge">{step.badge}</span>}
-            <button className="btn btn-primary cc-action" onClick={() => (step.action.reply ? setActed(true) : ctx.done())}>
+            <button className="btn btn-primary cc-action" onClick={() => {
+                if (!step.action.reply) return ctx.done();
+                setActed(true);
+                ctx.pop({ text: step.action.reply });
+              }}>
               {step.action.label}
             </button>
           </div>
@@ -187,7 +182,6 @@ function StoryView({ step, ctx }: { step: StoryStep; ctx: Ctx }) {
 function SceneView({ step, ctx }: { step: SceneStep; ctx: Ctx }) {
   const links = ctx.seen(step.id); // link mode: "record:hotspot"; tap mode: "ok"
   const [pick, setPick] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' | 'neutral' } | null>(null);
   const linkedRecords = new Set(links.map((l) => l.split(':')[0]));
   const solved = step.mode === 'link' ? (step.records ?? []).every((r) => linkedRecords.has(r.id)) : links.includes('ok');
 
@@ -196,24 +190,25 @@ function SceneView({ step, ctx }: { step: SceneStep; ctx: Ctx }) {
     if (step.mode === 'tap') {
       if (step.answer?.includes(h)) {
         ctx.mark(step.id, 'ok');
-        setMsg({ text: step.success, tone: 'ok' });
-      } else setMsg({ text: step.wrong?.[h] ?? step.wrongDefault, tone: 'no' });
+        ctx.pop({ text: step.success, tone: 'ok' });
+      } else ctx.pop({ text: step.wrong?.[h] ?? step.wrongDefault, tone: 'no' });
       setPick(h);
       return;
     }
     setPick(h);
-    setMsg({ text: step.hotspots[h]!.text, tone: 'neutral' });
+    ctx.pop({ text: step.hotspots[h]!.text, after: step.records?.length ? 'Now tap the record it agrees with.' : undefined });
   };
 
   const tapRecord = (r: string) => {
-    if (!pick) return setMsg({ text: 'Tap a detail in the picture first, then the record it agrees with.', tone: 'neutral' });
+    if (!pick) return ctx.pop({ text: 'Tap a detail in the picture first, then the record it agrees with.' });
     const a = step.agrees?.[pick];
     if (a && a.record === r) {
       ctx.mark(step.id, `${r}:${pick}`);
-      setMsg({ text: a.reply, tone: 'ok' });
+      const last = (step.records ?? []).every((x) => x.id === r || linkedRecords.has(x.id));
+      ctx.pop({ text: last ? `${a.reply}\n\n${step.success}` : a.reply, tone: 'ok' });
     } else if (!a && step.wrong?.[pick]) {
-      setMsg({ text: step.wrong[pick]!, tone: 'neutral' });
-    } else setMsg({ text: step.wrongDefault, tone: 'no' });
+      ctx.pop({ text: step.wrong[pick]! });
+    } else ctx.pop({ text: step.wrongDefault, tone: 'no' });
     setPick(null);
   };
 
@@ -227,7 +222,7 @@ function SceneView({ step, ctx }: { step: SceneStep; ctx: Ctx }) {
         if (h) ctx.mark(step.id, `${rec.id}:${h}`);
       }
     }
-    setMsg({ text: step.success, tone: 'ok' });
+    ctx.pop({ text: step.success, tone: 'ok' });
   };
 
   const goodHots = step.mode === 'link' ? links.map((l) => l.split(':')[1]!) : solved ? (step.answer ?? []) : [];
@@ -251,8 +246,6 @@ function SceneView({ step, ctx }: { step: SceneStep; ctx: Ctx }) {
           ))}
         </div>
       )}
-      {msg && <Reply text={msg.text} tone={msg.tone} />}
-      {solved && step.mode === 'link' && <Reply text={step.success} tone="ok" />}
       <HintBar id={step.id} hints={step.hints} ctx={ctx} onSkip={skip} solved={solved} />
       {solved && <Next onClick={() => ctx.done()} />}
     </section>
@@ -261,7 +254,6 @@ function SceneView({ step, ctx }: { step: SceneStep; ctx: Ctx }) {
 
 function AskView({ step, ctx }: { step: AskStep; ctx: Ctx }) {
   const opened = ctx.seen(step.id);
-  const [open, setOpen] = useState<string | null>(null);
   const need = step.min ?? step.options.length;
   return (
     <section className="cc-ask">
@@ -273,16 +265,15 @@ function AskView({ step, ctx }: { step: AskStep; ctx: Ctx }) {
           <div key={o.card} className="cc-option">
             <button
               className={`cc-q ${opened.includes(o.card) ? 'asked' : ''}`}
-              aria-expanded={open === o.card}
               onClick={() => {
+                const isNew = !ctx.state.cards.includes(o.card);
                 ctx.mark(step.id, o.card);
                 ctx.give([o.card]);
-                setOpen(open === o.card ? null : o.card);
+                ctx.pop({ cards: [o.card], added: isNew ? [ctx.card(o.card).title] : undefined });
               }}
             >
               {o.label}
             </button>
-            {open === o.card && <CardView card={ctx.card(o.card)} />}
           </div>
         ))}
       </div>
@@ -294,8 +285,6 @@ function AskView({ step, ctx }: { step: AskStep; ctx: Ctx }) {
 function ConnectView({ step, ctx }: { step: ConnectStep; ctx: Ctx }) {
   const round = ctx.seen(step.id).length;
   const [sel, setSel] = useState<string[]>([]);
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' } | null>(null);
-  const [peek, setPeek] = useState<string | null>(null);
   const finished = round >= step.rounds.length;
   const cur = step.rounds[Math.min(round, step.rounds.length - 1)]!;
 
@@ -307,10 +296,10 @@ function ConnectView({ step, ctx }: { step: ConnectStep; ctx: Ctx }) {
       const k = pairKey(next[0]!, next[1]!);
       if (cur.answers.some(([a, b]) => pairKey(a, b) === k)) {
         ctx.mark(step.id, String(round));
-        setMsg({ text: cur.reply, tone: 'ok' });
+        ctx.pop({ text: cur.reply, tone: 'ok' });
       } else {
         const w = step.wrong?.find((x) => pairKey(x.pair[0], x.pair[1]) === k);
-        setMsg({ text: w?.reply ?? step.wrongDefault, tone: 'no' });
+        ctx.pop({ text: w?.reply ?? step.wrongDefault, tone: 'no' });
       }
       setSel([]);
     }
@@ -332,15 +321,13 @@ function ConnectView({ step, ctx }: { step: ConnectStep; ctx: Ctx }) {
                 <span className="cc-ev-kind">{c.kind}</span>
                 <span className="cc-ev-title">{c.title}</span>
               </button>
-              <button className="btn-link cc-ev-look" onClick={() => setPeek(peek === id ? null : id)}>
-                {peek === id ? 'Hide' : 'Look'}
+              <button className="btn-link cc-ev-look" onClick={() => ctx.pop({ cards: [id] })}>
+                Look
               </button>
             </div>
           );
         })}
       </div>
-      {peek && <CardView card={ctx.card(peek)} />}
-      {msg && <Reply text={msg.text} tone={msg.tone} />}
       {!finished && (
         <HintBar
           id={step.id}
@@ -349,7 +336,7 @@ function ConnectView({ step, ctx }: { step: ConnectStep; ctx: Ctx }) {
           solved={false}
           onSkip={() => {
             ctx.mark(step.id, String(round));
-            setMsg({ text: cur.reply, tone: 'ok' });
+            ctx.pop({ text: cur.reply, tone: 'ok' });
           }}
         />
       )}
@@ -360,7 +347,6 @@ function ConnectView({ step, ctx }: { step: ConnectStep; ctx: Ctx }) {
 
 function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
   const asked = ctx.seen(step.id);
-  const [open, setOpen] = useState<string | null>(null);
   const ready = step.questions.filter((q) => q.required).every((q) => asked.includes(q.id));
   const visible = step.questions.filter((q) => !q.after || asked.includes(q.after));
   const optionalAsked = step.questions.filter((q) => !q.required && asked.includes(q.id)).length;
@@ -393,23 +379,22 @@ function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
           <div key={q.id} className="cc-option">
             <button
               className={`cc-q ${asked.includes(q.id) ? 'asked' : ''}`}
-              aria-expanded={open === q.id}
               onClick={() => {
+                const fresh = (q.give ?? []).filter((id) => !ctx.state.cards.includes(id));
                 ctx.mark(step.id, q.id);
                 if (q.give) ctx.give(q.give);
-                setOpen(open === q.id ? null : q.id);
+                ctx.pop({
+                  title: q.q.startsWith('[') ? q.q.slice(1, -1) : `“${q.q}”`,
+                  text: q.a,
+                  cards: q.give,
+                  added: fresh.length ? fresh.map((id) => ctx.card(id).title) : undefined,
+                });
               }}
             >
               {q.who && <span className="cc-qwho">{q.who}</span>}
               {q.q.startsWith('[') ? q.q.slice(1, -1) : `“${q.q}”`}
               {q.required && !asked.includes(q.id) && <span className="cc-req" aria-label="needed"> •</span>}
             </button>
-            {open === q.id && (
-              <div className="cc-answer">
-                <Text text={q.a} block />
-                {q.give?.map((id) => <CardView key={id} card={ctx.card(id)} compact />)}
-              </div>
-            )}
           </div>
         ))}
       </div>
@@ -425,7 +410,6 @@ function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
 
 function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
   const solved = ctx.seen(step.id).includes('ok');
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' } | null>(solved ? { text: step.success, tone: 'ok' } : null);
   const split = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
   return (
     <section className="cc-highlight">
@@ -445,10 +429,10 @@ function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
                     if (solved) return;
                     if (sentence === step.answer) {
                       ctx.mark(step.id, 'ok');
-                      setMsg({ text: step.success, tone: 'ok' });
+                      ctx.pop({ text: step.success, tone: 'ok' });
                     } else {
                       const w = step.wrong?.find((x) => sentence.includes(x.match));
-                      setMsg({ text: (w?.reply ?? step.wrongDefault).replaceAll('{who}', s.who), tone: 'no' });
+                      ctx.pop({ text: (w?.reply ?? step.wrongDefault).replaceAll('{who}', s.who), tone: 'no' });
                     }
                   }}
                 >
@@ -459,7 +443,6 @@ function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
           </article>
         ))}
       </div>
-      {msg && <Reply text={msg.text} tone={msg.tone} />}
       <HintBar
         id={step.id}
         hints={step.hints}
@@ -467,7 +450,7 @@ function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
         solved={solved}
         onSkip={() => {
           ctx.mark(step.id, 'ok');
-          setMsg({ text: step.success, tone: 'ok' });
+          ctx.pop({ text: step.success, tone: 'ok' });
         }}
       />
       {solved && <Next onClick={() => ctx.done()} />}
@@ -486,8 +469,6 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
     solved ? fullSrc() : Object.fromEntries(step.people.filter((p) => p.fixed).map((p) => [p.name, p.ok ?? []])),
   );
   const [wrong, setWrong] = useState<string[]>([]);
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' } | null>(solved ? { text: step.success, tone: 'ok' } : null);
-  const [peek, setPeek] = useState<string | null>(null);
   // A row asks "seen by" once a place is picked, unless the place is "nobody saw them" (id 'unseen').
   const asksSource = (name: string) => !!step.sources && !!place[name] && place[name] !== 'unseen';
   const needsSource = (p: TimelineStep['people'][number]) => !!step.sources && !!p.ok?.length;
@@ -512,10 +493,10 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
     setWrong(bad);
     if (!bad.length) {
       ctx.mark(step.id, 'ok');
-      setMsg({ text: step.success, tone: 'ok' });
+      ctx.pop({ text: step.success, tone: 'ok' });
     } else {
       const head = bad.length === 1 ? `${bad[0]} isn’t right yet.` : `${bad.length} rows aren’t right yet. First, ${bad[0]}:`;
-      setMsg({ text: `${head} ${first}`, tone: 'no' });
+      ctx.pop({ text: `${head} ${first}`, tone: 'no' });
     }
   };
 
@@ -528,13 +509,12 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
       {step.cards && (
         <div className="cc-evlist">
           {step.cards.map((id) => (
-            <button key={id} className="cc-evchip" onClick={() => setPeek(peek === id ? null : id)} aria-expanded={peek === id}>
+            <button key={id} className="cc-evchip" onClick={() => ctx.pop({ cards: [id] })}>
               {ctx.card(id).title}
             </button>
           ))}
         </div>
       )}
-      {peek && <CardView card={ctx.card(peek)} />}
       <div className="cc-people">
         {step.people.map((p) => {
           const locked = solved || p.fixed;
@@ -599,7 +579,6 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
           </button>
         </div>
       )}
-      {msg && <Reply text={msg.text} tone={msg.tone} />}
       <HintBar
         id={step.id}
         hints={step.hints}
@@ -609,7 +588,7 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
           setPlace(full());
           setSrc(fullSrc());
           ctx.mark(step.id, 'ok');
-          setMsg({ text: step.success, tone: 'ok' });
+          ctx.pop({ text: step.success, tone: 'ok' });
         }}
       />
       {solved && <Next onClick={() => ctx.done()} />}
@@ -619,8 +598,6 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
 
 function ChooseView({ step, ctx }: { step: ChooseStep; ctx: Ctx }) {
   const solved = ctx.seen(step.id).includes('ok');
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' } | null>(null);
-  const [peek, setPeek] = useState<string | null>(null);
   return (
     <section className="cc-choose">
       <div className="cc-prose">
@@ -629,13 +606,12 @@ function ChooseView({ step, ctx }: { step: ChooseStep; ctx: Ctx }) {
       {step.cards && (
         <div className="cc-evlist">
           {step.cards.map((id) => (
-            <button key={id} className="cc-evchip" onClick={() => setPeek(peek === id ? null : id)} aria-expanded={peek === id}>
+            <button key={id} className="cc-evchip" onClick={() => ctx.pop({ cards: [id] })}>
               {ctx.card(id).title}
             </button>
           ))}
         </div>
       )}
-      {peek && <CardView card={ctx.card(peek)} />}
       <div className="cc-options">
         {step.options.map((o, i) => (
           <button
@@ -645,15 +621,14 @@ function ChooseView({ step, ctx }: { step: ChooseStep; ctx: Ctx }) {
             onClick={() => {
               if (o.correct) {
                 ctx.mark(step.id, 'ok');
-                setMsg({ text: `${o.reply}${step.success ? `\n\n${step.success}` : ''}`, tone: 'ok' });
-              } else setMsg({ text: o.reply, tone: 'no' });
+                ctx.pop({ text: `${o.reply}${step.success ? `\n\n${step.success}` : ''}`, tone: 'ok' });
+              } else ctx.pop({ text: o.reply, tone: 'no' });
             }}
           >
             {o.label}
           </button>
         ))}
       </div>
-      {msg && <Reply text={msg.text} tone={msg.tone} />}
       <HintBar
         id={step.id}
         hints={step.hints}
@@ -662,7 +637,7 @@ function ChooseView({ step, ctx }: { step: ChooseStep; ctx: Ctx }) {
         onSkip={() => {
           const o = step.options.find((x) => x.correct);
           ctx.mark(step.id, 'ok');
-          setMsg({ text: `${o?.reply ?? ''}\n\n${step.success}`, tone: 'ok' });
+          ctx.pop({ text: `${o?.reply ?? ''}\n\n${step.success}`, tone: 'ok' });
         }}
       />
       {solved && <Next onClick={() => ctx.done()} />}
@@ -761,7 +736,6 @@ function AccuseView({ step, ctx }: { step: AccuseStep; ctx: Ctx }) {
           </div>
         </fieldset>
       ))}
-      {res && !res.correct && <Reply text={res.feedback} tone="no" />}
       {err && <p className="cc-error">{err}</p>}
       <div className="cc-next">
         <button
@@ -771,7 +745,9 @@ function AccuseView({ step, ctx }: { step: AccuseStep; ctx: Ctx }) {
             setBusy(true);
             setErr('');
             try {
-              setRes(await caseApi.accuse(ctx.episode.id, { suspect, opportunity: opp, proof, motive: motive || undefined }));
+              const out = await caseApi.accuse(ctx.episode.id, { suspect, opportunity: opp, proof, motive: motive || undefined });
+              setRes(out);
+              if (!out.correct) ctx.pop({ text: out.feedback, tone: 'no' });
             } catch (e) {
               setErr((e as Error).message);
             } finally {

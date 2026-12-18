@@ -4,7 +4,8 @@ import { starsFor } from '../../../shared/case.ts';
 import { caseApi, type EpisodeSummary } from './api.ts';
 import { Text } from './Text.tsx';
 import { StepView } from './steps.tsx';
-import { CardView } from './CardView.tsx';
+import { Popup, type Pop } from './Popup.tsx';
+import { Guide, GUIDE_KEY } from './Guide.tsx';
 
 export interface Ctx {
   chapter: Chapter;
@@ -21,6 +22,8 @@ export interface Ctx {
   episode: EpisodeSummary;
   /** finish the chapter (from the end step) */
   finish(): void;
+  /** show a reply over the page */
+  pop(p: Pop): void;
 }
 
 const fresh = (): StepState => ({ findings: [], cards: [], penalty: 0, seen: {} });
@@ -37,6 +40,37 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
   const [idx, setIdx] = useState(resume?.step ?? 0);
   const [state, setState] = useState<StepState>(resume?.state ?? fresh());
   const [book, setBook] = useState(false);
+  const [pop, setPop] = useState<Pop | null>(null);
+  const [guide, setGuide] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const count = state.findings.length + state.cards.length;
+  const [pulse, setPulse] = useState(false);
+  const lastCount = useRef(count);
+  // Pulse once the reply is closed, when the header can be seen again.
+  useEffect(() => {
+    if (pop) return;
+    if (count > lastCount.current) {
+      setPulse(true);
+      const t = window.setTimeout(() => setPulse(false), 1200);
+      lastCount.current = count;
+      return () => window.clearTimeout(t);
+    }
+    lastCount.current = count;
+  }, [count, pop]);
+  // After a reply closes, bring the way forward into view, but only when that tap is what revealed it.
+  const hadNext = useRef(false);
+  const bookOpen = useRef(false);
+  bookOpen.current = book;
+  const closePop = useCallback(() => {
+    setPop(null);
+    if (hadNext.current || bookOpen.current) return;
+    requestAnimationFrame(() => document.querySelector('.cc-main .cc-next')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  }, []);
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,6 +119,10 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
         setIdx((i) => i + 1);
       },
       finish: () => onChapterDone(n, starsFor(state.penalty)),
+      pop: (p) => {
+        hadNext.current = !!document.querySelector('.cc-main .cc-next');
+        setPop(p);
+      },
     };
   }, [chapter, step, state, episode, n, onChapterDone]);
 
@@ -115,6 +153,13 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
             Chapter {n} · {chapter.title}
           </span>
         </div>
+        <button className="cc-help" onClick={() => setGuide(true)} aria-label="How to play">
+          ?
+        </button>
+        <button className={`cc-nb-btn ${pulse ? 'pulse' : ''}`} onClick={() => setBook(true)} disabled={!count} aria-label={`Notebook, ${count} ${count === 1 ? 'entry' : 'entries'}`}>
+          <span className="cc-nb-label">Notebook</span>
+          <span className="cc-nb-count">{count}</span>
+        </button>
         <div className="cc-progress" aria-label={`Step ${idx + 1} of ${chapter.steps.length}`}>
           <i style={{ width: `${Math.round(((idx + 1) / chapter.steps.length) * 100)}%` }} />
         </div>
@@ -131,22 +176,15 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
         <StepView step={step} ctx={ctx} />
       </main>
 
-      <footer className="cc-notebook">
-        <button className="cc-nb-btn" onClick={() => setBook(true)} disabled={!state.findings.length && !state.cards.length}>
-          <span className="cc-nb-label">Notebook</span>
-          <span className="cc-nb-last">
-            {state.findings.length ? <Text text={state.findings[state.findings.length - 1]!} /> : 'Your findings will collect here.'}
-          </span>
-        </button>
-      </footer>
 
       {book && <Notebook ctx={ctx} onClose={() => setBook(false)} />}
+      {pop && <Popup pop={pop} card={ctx.card} onClose={closePop} />}
+      {guide && <Guide onClose={() => setGuide(false)} />}
     </div>
   );
 }
 
 function Notebook({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal cc-book" role="dialog" aria-modal="true" aria-labelledby="nb-title">
@@ -171,12 +209,11 @@ function Notebook({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
             <h3 className="cc-sub">Evidence</h3>
             <div className="cc-evlist">
               {ctx.state.cards.map((id) => (
-                <button key={id} className="cc-evchip" onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id}>
+                <button key={id} className="cc-evchip" onClick={() => ctx.pop({ cards: [id] })}>
                   {ctx.card(id).title}
                 </button>
               ))}
             </div>
-            {open && <CardView card={ctx.card(open)} />}
           </>
         )}
       </div>
