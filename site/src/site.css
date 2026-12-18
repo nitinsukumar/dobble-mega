@@ -80,6 +80,17 @@ h2 { margin: 0; font-size: 22px; line-height: 1.25; }
   background: var(--accent); color: var(--accent-fg); font-weight: 800; font-size: 13px;
 }
 
+/* ---------- the account corner every page shares ---------- */
+.who { position: relative; display: flex; align-items: center; gap: 6px; }
+.who-btn { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; padding: 4px; font-weight: 600; }
+.who-menu { position: absolute; right: 0; top: calc(100% + 6px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; z-index: 5; }
+.who-admin {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+  font-weight: 700; font-size: 14px; text-decoration: none; color: var(--fg);
+}
+.who-admin:hover { background: rgba(127, 127, 127, 0.12); }
+@media (max-width: 520px) { .who-name { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }

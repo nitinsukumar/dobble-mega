@@ -406,6 +406,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     });
   }
   if (!site) app.get('/', (_req, reply) => reply.redirect(`${BASE}/`));
+  else app.get('/admin', (_req, reply) => reply.redirect('/admin/'));
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
 
   return app;

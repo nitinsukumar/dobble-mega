@@ -1,0 +1,31 @@
+.adm { min-height: 100dvh; display: flex; flex-direction: column; }
+.adm-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: max(16px, env(safe-area-inset-top)) clamp(18px, 5vw, 56px) 12px;
+}
+.adm-mark { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; }
+.adm-mark span { color: var(--muted); font-weight: 500; }
+
+.adm-main { flex: 1; width: min(1080px, 100%); margin: 0 auto; padding: clamp(12px, 4vw, 36px) clamp(18px, 5vw, 56px) 48px; }
+.adm-main h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.03em; font-size: clamp(32px, 6vw, 52px); margin: 0 0 20px; }
+.adm-note { max-width: 460px; }
+.adm-section > h2 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; }
+.adm-lede { margin: 4px 0 20px; }
+
+/* The circle controls (Circle.tsx) */
+.setup { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+.setup > * { min-width: 0; }
+@media (max-width: 860px) { .setup { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .plist li { flex-wrap: wrap; } .plist li > div { flex-basis: calc(100% - 44px); } }
+.setup h3 { margin: 0; font-size: 17px; }
+.joinrow { display: flex; gap: 8px; }
+.joinrow .input { flex: 1; min-width: 0; }
+.plist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.plist li {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.plist .tag { font-size: 13px; color: var(--muted); }
+.panel .plist li { background: var(--bg); border-color: transparent; }
+.btn-danger { background: transparent; color: var(--error); border-color: var(--line); }
+.input { background: var(--panel); }

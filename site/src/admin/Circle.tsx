@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, BASE, inviteLink, type Circle } from '../api.ts';
-import { ago, initials } from '../ui.ts';
+import { api, inviteLink, type Circle as CircleData } from '../../../web/src/api.ts';
+import { ago, initials } from '../../../web/src/ui.ts';
 
-/** The host's view of the circle: who's in, and invite links to send. */
-export function CircleAdmin() {
-  const [data, setData] = useState<Circle | null>(null);
+/** The host's view of the circle: who's in, and invite links to send. One circle for every game on the site. */
+export function Circle() {
+  const [data, setData] = useState<CircleData | null>(null);
   const [note, setNote] = useState('');
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -20,10 +20,10 @@ export function CircleAdmin() {
 
   const share = async (code: string, who: string | null) => {
     const url = inviteLink(code);
-    const text = `${who ? `${who}, ` : ''}join me on Glint, our spot-the-match game: ${url}`;
+    const text = `${who ? `${who}, ` : ''}join me on ${location.host}, a few games for friends: ${url}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Glint invite', text, url });
+        await navigator.share({ title: `${location.host} invite`, text, url });
         return;
       } catch {
         /* cancelled: copy instead */
@@ -110,8 +110,7 @@ export function CircleAdmin() {
             <div>
               <h2>Add a friend</h2>
               <p className="muted" style={{ margin: '6px 0 0' }}>
-                Add their Google email. Then they open {location.host}
-                {BASE}, tap Continue with Google, and they’re in.
+                Add their Google email. Then they open {location.host}, tap Sign in, then Continue with Google, and they’re in.
               </p>
             </div>
             <form className="stack" style={{ gap: 8 }} onSubmit={allow}>

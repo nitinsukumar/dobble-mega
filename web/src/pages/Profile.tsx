@@ -3,9 +3,8 @@ import { Link, useLocation, useParams } from 'wouter';
 import { Page } from '../App.tsx';
 import { api, setSession, useSession, type Stats } from '../api.ts';
 import { Coach } from '../components/Coach.tsx';
-import { CircleAdmin } from '../components/CircleAdmin.tsx';
 
-type Tab = 'stats' | 'coach' | 'circle';
+type Tab = 'stats' | 'coach';
 import { DECKS, type DeckId } from '../../../shared/deck.ts';
 import { ago, ms, ordinal } from '../ui.ts';
 
@@ -18,7 +17,7 @@ export function Profile() {
   const [error, setError] = useState('');
   const [tab, setTabState] = useState<Tab>(() => {
     const t = new URLSearchParams(location.search).get('tab');
-    return t === 'coach' || t === 'circle' ? t : 'stats';
+    return t === 'coach' ? t : 'stats';
   });
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -68,15 +67,20 @@ export function Profile() {
 
           {mine && (
             <div className="tabs" role="tablist">
-              {(['stats', 'coach', ...(session?.user.isAdmin ? ['circle'] : [])] as Tab[]).map((t) => (
+              {(['stats', 'coach'] as Tab[]).map((t) => (
                 <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
-                  {t === 'stats' ? 'Stats' : t === 'coach' ? 'Coach' : 'Circle'}
+                  {t === 'stats' ? 'Stats' : 'Coach'}
                 </button>
               ))}
+              {/* The circle is run from the site's admin page now, for every game. */}
+              {session?.user.isAdmin && (
+                <a className="tab" href="/admin">
+                  Circle
+                </a>
+              )}
             </div>
           )}
           {mine && tab === 'coach' && <Coach />}
-          {mine && tab === 'circle' && session?.user.isAdmin && <CircleAdmin />}
           {(!mine || tab === 'stats') && (<>
           <div className="statgrid">
             <Stat v={data.stats.ratedGames ? data.stats.rating : '—'} k={data.stats.ratedGames ? `rating, ${data.stats.ratedGames} room games` : 'rating, after a room game'} />

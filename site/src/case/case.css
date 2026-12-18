@@ -43,9 +43,7 @@ body.case {
 .cc-shelf { width: min(620px, 100%); margin: 0 auto; padding: 0 18px max(32px, env(safe-area-inset-bottom)); }
 .cc-top { display: flex; align-items: center; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 0 10px; }
 .cc-home { color: var(--mist); text-decoration: none; font-weight: 600; font-size: 15px; }
-.who { position: relative; }
-.who-btn { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; padding: 4px; font-weight: 600; color: var(--fg); }
-.who-menu { position: absolute; right: 0; top: calc(100% + 6px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; z-index: 5; }
+.who-btn { color: var(--fg); }
 
 .cc-hero { padding: 26px 0 18px; }
 .cc-hero h1 {

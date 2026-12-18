@@ -55,6 +55,12 @@ export function Who({ onSignIn }: { onSignIn(): void }) {
   }
   return (
     <div className="who">
+      {/* Only the host sees this; the server checks again on every admin call. */}
+      {session.user.isAdmin && (
+        <a href="/admin" className="who-admin">
+          Admin
+        </a>
+      )}
       <button className="who-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span className="avatar">{initials(session.user.name)}</span>
         <span className="who-name">{session.user.name}</span>
