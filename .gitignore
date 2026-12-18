@@ -9,4 +9,6 @@ data
 # Case Closed? story content (spoilers; never commit)
 private/
 server/cases/
+# Word Handoff puzzle pack (solutions; never commit)
+server/handoff-data/
 dist-site

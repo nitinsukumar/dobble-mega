@@ -219,6 +219,80 @@ export class Db {
          updated_at INTEGER NOT NULL,
          PRIMARY KEY (user_id, episode)
        );`,
+      // Word Handoff: imported puzzle versions, runs, duels and friends
+      `CREATE TABLE wh_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+       CREATE TABLE wh_imports (
+         catalog_version TEXT PRIMARY KEY,
+         file_hash TEXT NOT NULL,
+         puzzles INTEGER NOT NULL,
+         imported_at INTEGER NOT NULL
+       );
+       CREATE TABLE wh_puzzles (
+         id TEXT NOT NULL,
+         version INTEGER NOT NULL,
+         difficulty TEXT NOT NULL,
+         pool TEXT NOT NULL,
+         day INTEGER,
+         slot INTEGER,
+         data TEXT NOT NULL,
+         imported_at INTEGER NOT NULL,
+         PRIMARY KEY (id, version)
+       );
+       CREATE TABLE wh_phrases (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+       CREATE TABLE wh_runs (
+         id INTEGER PRIMARY KEY,
+         owner TEXT NOT NULL,
+         user_id INTEGER REFERENCES users(id),
+         puzzle_id TEXT NOT NULL,
+         puzzle_version INTEGER NOT NULL,
+         difficulty TEXT NOT NULL,
+         kind TEXT NOT NULL,
+         day TEXT,
+         duel_id TEXT,
+         ranked INTEGER NOT NULL DEFAULT 0,
+         status TEXT NOT NULL DEFAULT 'playing',
+         path TEXT NOT NULL DEFAULT '[]',
+         attempts INTEGER NOT NULL DEFAULT 0,
+         rewinds INTEGER NOT NULL DEFAULT 0,
+         hints INTEGER NOT NULL DEFAULT 0,
+         revealed INTEGER NOT NULL DEFAULT 0,
+         revision INTEGER NOT NULL DEFAULT 0,
+         started_at INTEGER NOT NULL,
+         finished_at INTEGER,
+         elapsed_ms INTEGER,
+         adjusted INTEGER,
+         updated_at INTEGER NOT NULL
+       );
+       CREATE UNIQUE INDEX wh_runs_daily ON wh_runs(owner, puzzle_id) WHERE kind = 'daily';
+       CREATE UNIQUE INDEX wh_runs_duel ON wh_runs(owner, duel_id) WHERE kind = 'duel';
+       CREATE INDEX wh_runs_owner ON wh_runs(owner, puzzle_id);
+       CREATE INDEX wh_runs_ranked ON wh_runs(kind, ranked, status, day);
+       CREATE TABLE wh_submissions (
+         run_id INTEGER NOT NULL REFERENCES wh_runs(id) ON DELETE CASCADE,
+         sub_id TEXT NOT NULL,
+         result TEXT NOT NULL,
+         PRIMARY KEY (run_id, sub_id)
+       );
+       CREATE TABLE wh_duels (
+         id TEXT PRIMARY KEY,
+         difficulty TEXT NOT NULL,
+         creator_id INTEGER NOT NULL REFERENCES users(id),
+         opponent_id INTEGER REFERENCES users(id),
+         puzzle_id TEXT,
+         puzzle_version INTEGER,
+         created_at INTEGER NOT NULL,
+         expires_at INTEGER NOT NULL,
+         rematch_of TEXT,
+         rematch_id TEXT
+       );
+       CREATE TABLE wh_friends (
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         friend_id INTEGER NOT NULL REFERENCES users(id),
+         created_at INTEGER NOT NULL,
+         PRIMARY KEY (user_id, friend_id)
+       );`,
+      // Word Handoff: the word bank stays hidden until asked for (2 = shown in ranked play, +15 s)
+      `ALTER TABLE wh_runs ADD COLUMN bank_shown INTEGER NOT NULL DEFAULT 0;`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');

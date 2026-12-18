@@ -7,6 +7,7 @@ import { Db, NAME_RE, dayKey, newRecoveryCode, normEmail, type User } from './db
 import { googleVerifier, type GoogleVerifier } from './google.ts';
 import { Rooms, type Conn } from './rooms.ts';
 import { loadEpisodes, registerCase } from './case.ts';
+import { registerHandoff, type HandoffOptions } from './handoff.ts';
 import type { Episode } from '../shared/case.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
@@ -42,6 +43,8 @@ export interface ServerOptions {
   adminEmail?: string | null;
   /** Case Closed? episodes; tests pass their own */
   episodes?: Episode[];
+  /** Word Handoff: clock, launch date and puzzle pack (tests pass their own) */
+  handoff?: HandoffOptions;
 }
 
 /** Turn a Google first name into something that passes the name rules, if possible. */
@@ -369,6 +372,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   );
 
   registerCase(app, db, opts.episodes ?? loadEpisodes());
+  registerHandoff(app, db, opts.handoff);
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
@@ -402,11 +406,17 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && (path === '/case' || (path.startsWith('/case/') && !path.startsWith('/case/api')))) {
         return reply.header('Cache-Control', 'no-cache').sendFile('case/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/handoff/') && !path.startsWith('/handoff/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('handoff/index.html', DIST_SITE);
+      }
       reply.code(404).send({ error: 'Not found' });
     });
   }
   if (!site) app.get('/', (_req, reply) => reply.redirect(`${BASE}/`));
-  else app.get('/admin', (_req, reply) => reply.redirect('/admin/'));
+  else {
+    app.get('/admin', (_req, reply) => reply.redirect('/admin/'));
+    app.get('/handoff', (_req, reply) => reply.redirect('/handoff/'));
+  }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
 
   return app;

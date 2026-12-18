@@ -48,6 +48,12 @@ body { --bg: #eef1ee; --fg: #1b2224; background: var(--bg); }
 .tile-case .tile-status { color: #f2b84b; }
 .tile-case .tile-go { background: #e9ece4; color: #10292d; }
 
+.tile-handoff { background: #fcfcfa; color: #18233b; border: 2px solid #18233b; }
+.tile-handoff h2 { font-family: 'Roboto Slab Variable', Georgia, serif; font-weight: 800; }
+.tile-handoff p { color: #4d576a; }
+.tile-handoff .tile-status { color: #18233b; font-weight: 700; }
+.tile-handoff .tile-go { background: #ffe253; color: #18233b; }
+
 .hub-foot { padding: 18px clamp(18px, 5vw, 56px) max(22px, env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 
 @media (max-width: 520px) { .tile { min-height: 0; } }

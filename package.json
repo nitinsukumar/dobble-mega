@@ -16,12 +16,14 @@
     "test": "node --test 'shared/**/*.test.ts' 'server/**/*.test.ts'",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:site": "vite build -c vite.site.config.ts",
-    "dev:site": "vite -c vite.site.config.ts"
+    "dev:site": "vite -c vite.site.config.ts",
+    "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/roboto-slab": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/kalam": "^5.3.1",

@@ -67,3 +67,20 @@ VPS=root@<vps-ip> ./deploy/deploy.sh
 ```
 
 To add another game, add a service to `deploy/compose.yaml` and a `handle /<game>*` block to `deploy/caddy/Caddyfile`.
+
+## Word Handoff (`/handoff/`)
+
+Put one word between two clues to make two phrases; that word starts the next row. Three dailies a day (two Normal, one Hard), a Catalog for practice, friend duels and leaderboards, on the same accounts as the other games.
+
+The puzzle pack contains every answer, so it is **not in this repo**. Put the pack's files in `server/handoff-data/` (ignored by git): `Word_Handoff_100.json`, `validate.py` and `validation_report.json`. The server imports the combined JSON into SQLite the first time it starts and never again for the same catalog version. Don't add `normal.json` or `hard.json`.
+
+```sh
+npm run build && npm start                     # everything on http://localhost:8787/handoff/
+npm run handoff:check                          # rebuild the pack from the imported rows and run the supplied validator on it
+npm run handoff:check -- data/glint.db         # the same, against a real database
+```
+
+- **Launch date.** Day 1 of the 20-day schedule is `WH_LAUNCH_DATE` (YYYY-MM-DD, India time), e.g. `WH_LAUNCH_DATE=2027-01-01 npm start`. If it isn't set, the first start stores that day's date in the database, so a fresh setup opens on a playable day 1 and keeps that date across restarts. Days roll over at midnight Asia/Kolkata. After day 20 the home page says there are no new dailies and all 60 are in the Catalog.
+- **Ranked.** Timing, attempts and validation happen on the server. Solutions, dead ends, future boards and the phrase table never reach the browser before a run is finished. Each Check carries a submission id (retries are free) and the run's revision (a stale tab gets a 409).
+- **Guests** can play the tutorial and the Catalog under a random key kept on their device. Ranked dailies, duels, friends and leaderboards need a circle account.
+- Code: `shared/handoff.ts` (rules, solver, scoring), `server/handoff.ts` (API under `/handoff/api`), `server/handoff-content.ts` (import), `site/src/handoff/` (app).

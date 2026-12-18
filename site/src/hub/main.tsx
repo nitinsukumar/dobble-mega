@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../../web/src/api.ts';
 import { SignInDialog, Who } from '../SignIn.tsx';
 import { caseApi, type EpisodeSummary } from '../case/api.ts';
+import '@fontsource-variable/roboto-slab';
 import '../site.css';
 import './hub.css';
 
@@ -43,6 +44,21 @@ function CaseArt() {
   );
 }
 
+function HandoffArt() {
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect x="18" y="30" width="72" height="30" rx="5" fill="#18233b" />
+      <text x="54" y="51" textAnchor="middle" fontFamily="'Roboto Slab Variable', Georgia, serif" fontWeight="800" fontSize="15" fill="#fff">LINK</text>
+      <rect x="104" y="30" width="78" height="30" rx="5" fill="#ffe253" stroke="#18233b" strokeWidth="3" />
+      <text x="143" y="51" textAnchor="middle" fontFamily="'Roboto Slab Variable', Georgia, serif" fontWeight="800" fontSize="15" fill="#18233b">?</text>
+      <path d="M143 64v18a8 8 0 0 1-8 8H68" fill="none" stroke="#18233b" strokeWidth="4" strokeLinecap="round" />
+      <path d="m76 82-9 8 9 8" fill="none" stroke="#18233b" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="18" y="98" width="72" height="30" rx="5" fill="#fcfcfa" stroke="#18233b" strokeWidth="3" />
+      <rect x="104" y="98" width="78" height="30" rx="5" fill="#fcfcfa" stroke="#18233b" strokeWidth="3" strokeDasharray="6 5" />
+    </svg>
+  );
+}
+
 function caseStatus(e: EpisodeSummary | undefined): string {
   if (!e) return 'Episode 1 is open.';
   const p = e.progress;
@@ -73,8 +89,8 @@ function Hub() {
       </header>
 
       <main className="hub-main">
-        <h1>Two games, for a few friends.</h1>
-        <p className="hub-lede">One sign-in works for both. Your scores and saved cases follow you to any phone.</p>
+        <h1>Three games, for a few friends.</h1>
+        <p className="hub-lede">One sign-in works for all of them. Your scores and saved cases follow you to any phone.</p>
 
         <div className="tiles">
           <a className="tile tile-glint" href="/glint/">
@@ -92,6 +108,15 @@ function Hub() {
               <p>The police have written up the case. Tap the line they got wrong, and prove what really happened.</p>
               <p className="tile-status">{session ? caseStatus(episodes?.[0]) : 'Episode 1: The Eighth Place.'}</p>
               <span className="tile-go">Open the file</span>
+            </div>
+          </a>
+          <a className="tile tile-handoff" href="/handoff/">
+            <HandoffArt />
+            <div className="tile-text">
+              <h2>Word Handoff</h2>
+              <p>Put one word between two clues to make two phrases. Your word starts the next row, so one wrong turn means going back.</p>
+              <p className="tile-status">Three new puzzles every day.</p>
+              <span className="tile-go">Play today’s puzzles</span>
             </div>
           </a>
         </div>
