@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { Finished, RoundEnd } from './DuelEnd.tsx';
 import { Bidding, oppName, Proving, Reveal } from './DuelPhases.tsx';
@@ -34,6 +34,23 @@ function Lobby({ code, joined }: { code: string; joined: boolean }) {
       </p>
     </section>
   );
+}
+
+/** The short line for refusals and offline sends, in one place so every phase shows it. */
+function NoteLine({ note }: { note: { n: number; text: string } | null }) {
+  const first = useRef(note);
+  const [shown, setShown] = useState<typeof note>(null);
+  useEffect(() => {
+    if (note === first.current) return; // one from before this screen is old news
+    setShown(note);
+    const id = window.setTimeout(() => setShown(null), 2200);
+    return () => clearTimeout(id);
+  }, [note]);
+  return shown ? (
+    <p className="pl-note" role="status">
+      {shown.text}
+    </p>
+  ) : null;
 }
 
 interface Props {
@@ -109,6 +126,7 @@ export function DuelRoom({ code, token, onRematch, onAuthFail }: Props) {
           Reconnecting…
         </p>
       )}
+      <NoteLine note={api.state.note} />
       {live && (
         <p className="pl-vsbar" aria-label={`${view.names[view.you]} versus ${oppName(view)}`}>
           <span>{view.names[view.you]}</span>

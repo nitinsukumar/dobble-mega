@@ -221,7 +221,7 @@ const JUST_STARTED_MS = 1500;
 
 export function Proving({ view, board, receivedAt, api }: PhaseProps) {
   const pv = view.prove!;
-  const { shake, lastMove, note, pending, lex } = api.state;
+  const { shake, lastMove, pending, lex } = api.state;
   const playing = pv.play.status === 'playing';
   const watcher = pv.role === 'watcher';
   // What the player sees: the server's attempt with their own unanswered swaps on top.
@@ -231,15 +231,6 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
   const fit = useMemo(() => fitMarks(board, shown.state), [board.id, shown.state]); // eslint-disable-line react-hooks/exhaustive-deps
   // The GoFlash and its sound belong to the start of proving only.
   const [flash] = useState(() => used === 0 && view.phaseMs !== null && view.deadline !== null && view.serverNow - (view.deadline - view.phaseMs) < JUST_STARTED_MS);
-  // A note from before this screen (a tap refused during the 3-2-1) is old news.
-  const stale = useRef(note);
-  const [shown2, setShown2] = useState<typeof note>(null);
-  useEffect(() => {
-    if (note === stale.current) return;
-    setShown2(note);
-    const id = window.setTimeout(() => setShown2(null), 2200);
-    return () => clearTimeout(id);
-  }, [note]);
   const opp = oppName(view);
   let status: string;
   if (pv.role === 'solo' && !playing) status = pv.play.status === 'solved' ? 'You solved it!' : pv.play.status === 'conceded' ? 'You conceded' : 'Out of swaps';
@@ -276,7 +267,6 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
           {pv.opponentDone ? <>{opp} finished <span aria-hidden="true">✓</span></> : <>{opp} is still playing<span className="pl-dots">…</span></>}
         </p>
       )}
-      {shown2 && <p className="pl-note" role="status">{shown2.text}</p>}
       {!watcher && playing && <Concede onConcede={api.concede} />}
     </section>
   );

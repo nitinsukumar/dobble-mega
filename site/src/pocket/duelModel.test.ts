@@ -65,7 +65,7 @@ const LEX = new Set(['FAKE', 'LOAN', 'BUGS', 'CAKE', 'LOAF', 'BUNS', 'COAN', 'FO
 const isFit = (w: string) => ['CAKE', 'LOAF', 'BUNS'].includes(w);
 const start = startOf({ words: ['FAKE', 'LOAN', 'BUGS'], pocket: 'C' });
 const committed = { state: start, moves: [] };
-const tap = (id: string, row: number, col: number, acked = false): PendingTap => ({ id, row, col, acked });
+const tap = (id: string, row: number, col: number, at = 0, acked = false): PendingTap => ({ id, row, col, acked, round: 0, at });
 
 test('an illegal tap is refused locally and a legal one shows at once', () => {
   const bad = predictTap(committed, [], 0, 1, LEX, 3, isFit); // FCKE is not a word
@@ -76,14 +76,14 @@ test('an illegal tap is refused locally and a legal one shows at once', () => {
 });
 
 test('taps stack on pending moves, and stop at the limit', () => {
-  const second = predictTap(committed, [tap('a', 0, 0)], 1, 3, LEX, 3, isFit);
+  const second = predictTap(committed, [tap('a', 0, 0, 0)], 1, 3, LEX, 3, isFit);
   assert.ok(second.ok && second.moves.length === 2 && second.state[1] === 'LOAF');
-  const over = predictTap(committed, [tap('a', 0, 0)], 1, 3, LEX, 1, isFit);
+  const over = predictTap(committed, [tap('a', 0, 0, 0)], 1, 3, LEX, 1, isFit);
   assert.ok(!over.ok && over.reason === 'limit');
 });
 
 test('no more predicted swaps once the board is solved', () => {
-  const pend = [tap('a', 0, 0), tap('b', 1, 3), tap('c', 2, 2)];
+  const pend = [tap('a', 0, 0, 0), tap('b', 1, 3, 1), tap('c', 2, 2, 2)];
   const r = rebase(committed, pend, LEX, 9);
   assert.deepEqual(r.state, ['CAKE', 'LOAF', 'BUNS', 'G']);
   const after = predictTap(committed, pend, 0, 0, LEX, 9, isFit);
@@ -91,17 +91,45 @@ test('no more predicted swaps once the board is solved', () => {
 });
 
 test('rebase drops what the server committed and re-applies the rest', () => {
-  const first = rebase(committed, [tap('a', 0, 0), tap('b', 1, 3)], LEX, 5);
+  const first = rebase(committed, [tap('a', 0, 0, 0), tap('b', 1, 3, 1)], LEX, 5);
   // the server's view now holds the first swap; its pending entry is dropped by the caller
-  const view = rebase(committed, [tap('a', 0, 0)], LEX, 5);
-  const again = rebase(view, [tap('b', 1, 3)], LEX, 5);
+  const view = rebase(committed, [tap('a', 0, 0, 0)], LEX, 5);
+  const again = rebase(view, [tap('b', 1, 3, 1)], LEX, 5);
   assert.deepEqual(again.state, first.state);
   assert.equal(again.moves.length, 2);
   assert.equal(again.kept.length, 1);
 });
 
 test('a rolled back tap leaves the later ones that still apply', () => {
-  const r = rebase(committed, [tap('b', 1, 3), tap('a', 0, 0)], LEX, 5); // pocket is C: LOAC is not a word, so b is dropped
-  assert.deepEqual(r.kept.map((p) => p.id), ['a']);
+  const r = rebase(committed, [tap('b', 1, 3, 0), tap('a', 0, 0, 1)], LEX, 5); // pocket is C: LOAC is not a word, so b is dropped
+  assert.deepEqual(r.kept.map((p) => [p.id, p.at]), [['a', 0]], 'kept taps are re-indexed');
   assert.deepEqual(r.state, ['CAKE', 'LOAN', 'BUGS', 'F']);
+});
+
+test('a tap the server committed whose ack was lost is not applied twice', () => {
+  const a = tap('a', 0, 0, 0);
+  const view = rebase(committed, [a], LEX, 5); // the server's view after the reconnect holds the move
+  const r = rebase({ state: view.state, moves: view.moves }, [a], LEX, 5);
+  assert.deepEqual(r.state, view.state);
+  assert.equal(r.moves.length, 1);
+  assert.equal(r.kept.length, 0);
+});
+
+test('a tap the server never got is still on show, and applied once', () => {
+  const a = tap('a', 0, 0, 0);
+  const r = rebase(committed, [a], LEX, 5);
+  assert.equal(r.moves.length, 1);
+  assert.deepEqual(r.kept.map((p) => p.id), ['a']);
+  // sent again after the reconnect and committed: the next view has it, and the entry goes
+  const next = rebase({ state: r.state, moves: r.moves }, r.kept, LEX, 5);
+  assert.equal(next.moves.length, 1);
+  assert.equal(next.kept.length, 0);
+});
+
+test('a view two moves ahead drops both pending taps and keeps a third', () => {
+  const two = rebase(committed, [tap('a', 0, 0, 0), tap('b', 1, 3, 1)], LEX, 5);
+  const r = rebase({ state: two.state, moves: two.moves }, [tap('a', 0, 0, 0), tap('b', 1, 3, 1), tap('c', 2, 2, 2)], LEX, 5);
+  assert.deepEqual(r.kept.map((p) => p.id), ['c']);
+  assert.equal(r.moves.length, 3);
+  assert.deepEqual(r.state, ['CAKE', 'LOAF', 'BUNS', 'G']);
 });

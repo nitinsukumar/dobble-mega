@@ -78,6 +78,11 @@ export function useDuel({ code, token, onRematch, onAuthFail }: DuelOptions): Du
   const patchRef = useRef<(p: Partial<DuelState> | ((s: DuelState) => Partial<DuelState>)) => void>(() => {});
   patchRef.current = (p) => setState((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) }));
 
+  /** after a pending tap is rolled back, the ones behind it move up: re-index them against the last view */
+  const reflow = () => {
+    const pv = viewRef.current?.prove;
+    if (pv && lexRef.current) pend.current = rebase(pv.play, pend.current, lexRef.current, pv.limit).kept;
+  };
   const note = (text: string) => patchRef.current({ note: { n: ++counters.current.note, text } });
   /** a send found the socket closed: say so, and connect now */
   const offline = () => {
@@ -95,6 +100,8 @@ export function useDuel({ code, token, onRematch, onAuthFail }: DuelOptions): Du
         // a bid locked while offline goes out as soon as the socket is back
         const b = bidRef.current;
         if (link === 'open' && b && b.id === null) b.id = s.send({ t: 'bid', roundId: b.round, bid: b.n });
+        // Swaps whose answer was lost with a dropped socket go again, in order, with their own ids: the server counts each id once.
+        if (link === 'open') for (const p of pend.current) if (!p.acked) s.resend({ t: 'tap', roundId: p.round, actionId: p.id, row: p.row, col: p.col });
       },
       onAuthFail: () => cbs.current.onAuthFail(),
       onMsg: (m) => {
@@ -128,14 +135,14 @@ export function useDuel({ code, token, onRematch, onAuthFail }: DuelOptions): Du
           coords.current.delete(m.actionId);
           const was = pend.current.length;
           pend.current = pend.current.filter((x) => x.id !== m.actionId);
-          if (pend.current.length !== was) prev.current.shown = Math.max(0, prev.current.shown - 1);
+          if (pend.current.length !== was) (prev.current.shown = Math.max(0, prev.current.shown - 1), reflow());
           patch({ pending: [...pend.current], lastMove: null, ...(at ? { shake: { ...at, n: ++counters.current.shake, text: rejectText(m) } } : {}) });
         } else if (m.t === 'error') {
           if (m.actionId) {
             coords.current.delete(m.actionId);
             const was = pend.current.length;
             pend.current = pend.current.filter((x) => x.id !== m.actionId);
-            if (pend.current.length !== was) prev.current.shown = Math.max(0, prev.current.shown - 1);
+            if (pend.current.length !== was) (prev.current.shown = Math.max(0, prev.current.shown - 1), reflow());
             if (bidRef.current?.id === m.actionId) bidRef.current = null;
             patch({ pending: [...pend.current], bidPending: bidRef.current && { n: bidRef.current.n }, lastMove: null });
           }
@@ -197,7 +204,7 @@ export function useDuel({ code, token, onRematch, onAuthFail }: DuelOptions): Du
       }
       const id = sock.current?.send({ t: 'tap', roundId: v.round, row, col });
       if (!id) return offline(); // not applied: it was never sent
-      pend.current = [...pend.current, { id, row, col, acked: false }];
+      pend.current = [...pend.current, { id, row, col, acked: false, round: v.round, at: r.moves.length - 1 }];
       coords.current.set(id, { row, col });
       prev.current.shown = r.moves.length;
       patchRef.current({ pending: [...pend.current], lastMove: r.move, shake: null });

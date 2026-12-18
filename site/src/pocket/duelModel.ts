@@ -52,12 +52,24 @@ export const scoredBy = (r: RoundResultView, seat: Seat): boolean => r.scored[se
 // ---- prediction: the prover's own swaps show at once and the server's views catch up ----
 
 /** A tap sent but not yet folded into a server view. `acked` taps are on the server; their view is still on the way. */
-export interface PendingTap { id: string; row: number; col: number; acked: boolean }
+export interface PendingTap {
+  id: string;
+  row: number;
+  col: number;
+  acked: boolean;
+  /** the round it was sent in, for sending it again after a reconnect */
+  round: number;
+  /** the index of the move it produces: swaps on show when it was tapped (committed plus the pending ahead of it) */
+  at: number;
+}
 export interface Attempt { state: State; moves: Move[] }
 
 /**
- * The committed attempt with pending taps applied on top, in order. A tap that no longer applies (the
- * state moved under it, or the limit is used up) is dropped, so a rollback is just the same call without it.
+ * The committed attempt with pending taps applied on top, in order. A tap whose move is already in the
+ * committed attempt (`at` below its length: the server took it, and the ack was lost with a dropped socket)
+ * is dropped, so it never counts twice. So is a tap that no longer applies (the state moved under it, or
+ * the limit is used up), which also makes a rollback just the same call without the tap. The ones kept
+ * come back with their `at` updated to where they now sit.
  */
 export function rebase(committed: Attempt, pending: readonly PendingTap[], lex: Lexicon, limit: number): Attempt & { kept: PendingTap[] } {
   if (pending.length === 0) return { ...committed, kept: [] };
@@ -65,12 +77,13 @@ export function rebase(committed: Attempt, pending: readonly PendingTap[], lex: 
   const moves = [...committed.moves];
   const kept: PendingTap[] = [];
   for (const p of pending) {
+    if (p.at < committed.moves.length) continue; // already committed
     if (moves.length >= limit) break;
     const r = step(state, p.row, p.col, lex);
     if (!r.ok) continue;
     state = r.state;
+    kept.push({ ...p, at: moves.length });
     moves.push(r.move);
-    kept.push(p);
   }
   return { state, moves, kept };
 }

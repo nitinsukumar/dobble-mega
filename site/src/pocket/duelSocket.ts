@@ -23,6 +23,8 @@ export interface DuelSocket {
   send(a: Action): string | null;
   /** takes the seat back after another tab took it, and reconnects */
   reconnect(): void;
+  /** sends a message again as it was first sent (same action id); false if the socket is not open */
+  resend(m: ClientMsg): boolean;
   /** a send failed: connect now rather than wait out the backoff */
   nudge(): void;
   close(): void;
@@ -178,6 +180,11 @@ export function openDuelSocket(o: DuelSocketOptions): DuelSocket {
       if (test) test.lastSent = msg;
       ws.send(JSON.stringify(msg));
       return actionId;
+    },
+    resend(m) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      ws.send(JSON.stringify(m));
+      return true;
     },
     nudge,
     reconnect() {
