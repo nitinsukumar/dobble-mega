@@ -149,7 +149,7 @@ body.case {
 }
 .tap.tapped { background: rgba(242, 184, 75, 0.85); text-decoration: none; }
 .tap-static { background: rgba(242, 184, 75, 0.45); }
-.cc-report.corrected s { color: var(--ink-soft); text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.cc-doc s, .cc-report.corrected s { color: var(--ink-soft); text-decoration-color: var(--red); text-decoration-thickness: 2px; }
 .cc-hand { font-family: var(--hand); color: var(--red); font-size: 20px; line-height: 1.3; }
 
 /* evidence cards */
@@ -178,6 +178,7 @@ body.case {
 .cc-scene-meta { font-family: var(--type); font-size: 13px; color: var(--mist); margin: 0; }
 .plan-label { font: 700 10px var(--type); fill: var(--ink); }
 .plan-sub { font: 8px var(--text); fill: var(--ink-soft); }
+.plan-route { font: italic 7.5px var(--text); fill: #9a2f22; }
 .plan-key text { font: 7.5px var(--text); fill: var(--ink-soft); }
 .hand { font: 22px var(--hand); fill: #2147a8; }
 .hand.small { font-size: 14px; }
@@ -294,3 +295,13 @@ body.case {
 .cc-nb-last { font-size: 14px; color: #dfe6df; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-book { max-height: 85dvh; }
 .cc-sub { font-size: 14px; color: var(--mist); margin: 14px 0 6px; }
+
+.cc-qwho { display: block; font-size: 13px; color: var(--amber); font-weight: 700; margin-bottom: 2px; }
+.cc-coach-inline { color: var(--amber); font-size: 15px; font-weight: 600; margin: 12px 0 0; }
+.cc-src { align-items: center; margin-top: 6px; }
+.cc-src-label { font-size: 12px; color: var(--mist); margin-right: 2px; }
+.cc-chip.small { padding: 5px 9px; font-size: 13px; }
+.cc-doc .cc-hand { font-size: 19px; }
+.cc-timeline .cc-chip { padding: 6px 10px; font-size: 13.5px; }
+.cc-timeline .cc-person-row { padding: 9px 10px; }
+.cc-timeline .cc-chips { gap: 5px; margin-top: 6px; }

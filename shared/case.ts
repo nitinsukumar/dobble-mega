@@ -123,7 +123,10 @@ export interface InterviewStep extends Base {
   person: { name: string; role: string };
   intro: Inline;
   opener?: Inline;
-  questions: { id: string; q: string; a: Inline; required?: boolean; give?: string[]; after?: string }[];
+  /** who: when one screen questions several people, the person this question goes to */
+  questions: { id: string; q: string; a: Inline; who?: string; required?: boolean; give?: string[]; after?: string }[];
+  /** shown once this many optional questions have been asked without the required ones done */
+  nudge?: { after: number; text: Inline };
   action: string;
 }
 
@@ -133,6 +136,8 @@ export interface HighlightStep extends Base, Hints {
   prompt: Inline;
   statements: { who: string; text: string }[];
   answer: string;
+  /** replies for near misses: the first entry whose text appears in the tapped sentence wins. {who} is filled in. */
+  wrong?: { match: string; reply: Inline }[];
   success: Inline;
   wrongDefault: Inline;
 }
@@ -143,7 +148,9 @@ export interface TimelineStep extends Base, Hints {
   prompt: Inline;
   window: string;
   places: { id: string; label: string }[];
-  people: { name: string; answer: string; source: Inline }[];
+  people: { name: string; answer: string; source: Inline; wrong?: Inline; fixed?: boolean; ok?: string[] }[];
+  /** optional second choice per row: who saw them. A row with ok[] needs at least one of those picked. */
+  sources?: { id: string; label: string; trusted?: boolean }[];
   /** cards to consult while placing */
   cards?: string[];
   success: Inline;
@@ -164,6 +171,8 @@ export interface AccuseStep extends Base {
   kind: 'accuse';
   prompt: Inline;
   suspects: string[];
+  /** fills {she} {her} {hers} in the option labels for the chosen suspect */
+  pronouns?: Record<string, 'she' | 'he'>;
   opportunity: { id: string; label: string }[];
   proof: { id: string; label: string }[];
   motive: { id: string; label: string }[];

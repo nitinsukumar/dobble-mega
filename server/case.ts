@@ -88,7 +88,10 @@ export function registerCase(app: FastifyInstance, db: Db, episodesP: Promise<Ep
         // The last chapter is only finished by solving the case, which happens in /accuse.
         const maxDone = before.solved ? total(ep) : lastFinishable(ep);
         const done = Math.max(before.done, Math.min(Number(b.done) || 0, before.done + 1, maxDone));
-        const stars = Array.isArray(b.stars) ? b.stars.slice(0, done).map((s) => Math.max(1, Math.min(3, Number(s) || 1))) : before.stars;
+        // Ratings for chapters already finished are final; the client only rates a chapter as it finishes it.
+        const clamp = (v: unknown) => Math.max(1, Math.min(3, Number(v) || 1));
+        const stars = [...before.stars.slice(0, before.done)];
+        for (let i = before.done; i < done; i++) stars[i] = clamp(Array.isArray(b.stars) ? b.stars[i] : 1);
         let current: CaseProgress['current'];
         if (b.current && typeof b.current === 'object') {
           const chapter = Math.max(1, Math.min(done + 1, Number(b.current.chapter) || 1));

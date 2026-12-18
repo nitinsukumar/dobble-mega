@@ -363,6 +363,8 @@ function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
   const [open, setOpen] = useState<string | null>(null);
   const ready = step.questions.filter((q) => q.required).every((q) => asked.includes(q.id));
   const visible = step.questions.filter((q) => !q.after || asked.includes(q.after));
+  const optionalAsked = step.questions.filter((q) => !q.required && asked.includes(q.id)).length;
+  const showNudge = step.nudge && !ready && optionalAsked >= step.nudge.after;
   return (
     <section className="cc-interview">
       <div className="cc-person">
@@ -398,7 +400,9 @@ function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
                 setOpen(open === q.id ? null : q.id);
               }}
             >
-              “{q.q}”{q.required && !asked.includes(q.id) && <span className="cc-req" aria-label="needed"> •</span>}
+              {q.who && <span className="cc-qwho">{q.who}</span>}
+              {q.q.startsWith('[') ? q.q.slice(1, -1) : `“${q.q}”`}
+              {q.required && !asked.includes(q.id) && <span className="cc-req" aria-label="needed"> •</span>}
             </button>
             {open === q.id && (
               <div className="cc-answer">
@@ -409,6 +413,11 @@ function InterviewView({ step, ctx }: { step: InterviewStep; ctx: Ctx }) {
           </div>
         ))}
       </div>
+      {showNudge && (
+        <p className="cc-coach-inline">
+          <Text text={step.nudge!.text} />
+        </p>
+      )}
       {ready ? <Next label={step.action} onClick={() => ctx.done()} /> : <p className="cc-instruction">The questions with a dot need answers before you go.</p>}
     </section>
   );
@@ -437,7 +446,10 @@ function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
                     if (sentence === step.answer) {
                       ctx.mark(step.id, 'ok');
                       setMsg({ text: step.success, tone: 'ok' });
-                    } else setMsg({ text: step.wrongDefault, tone: 'no' });
+                    } else {
+                      const w = step.wrong?.find((x) => sentence.includes(x.match));
+                      setMsg({ text: (w?.reply ?? step.wrongDefault).replaceAll('{who}', s.who), tone: 'no' });
+                    }
                   }}
                 >
                   {sentence}
@@ -465,21 +477,48 @@ function HighlightView({ step, ctx }: { step: HighlightStep; ctx: Ctx }) {
 
 function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
   const solved = ctx.seen(step.id).includes('ok');
+  const full = () => Object.fromEntries(step.people.map((p) => [p.name, p.answer]));
+  const fullSrc = () => Object.fromEntries(step.people.map((p) => [p.name, p.ok ?? []]));
   const [place, setPlace] = useState<Record<string, string>>(() =>
-    solved ? Object.fromEntries(step.people.map((p) => [p.name, p.answer])) : {},
+    solved ? full() : Object.fromEntries(step.people.filter((p) => p.fixed).map((p) => [p.name, p.answer])),
+  );
+  const [src, setSrc] = useState<Record<string, string[]>>(() =>
+    solved ? fullSrc() : Object.fromEntries(step.people.filter((p) => p.fixed).map((p) => [p.name, p.ok ?? []])),
   );
   const [wrong, setWrong] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'no' } | null>(solved ? { text: step.success, tone: 'ok' } : null);
   const [peek, setPeek] = useState<string | null>(null);
-  const all = step.people.every((p) => place[p.name]);
+  // A row asks "seen by" once a place is picked, unless the place is "nobody saw them" (id 'unseen').
+  const asksSource = (name: string) => !!step.sources && !!place[name] && place[name] !== 'unseen';
+  const needsSource = (p: TimelineStep['people'][number]) => !!step.sources && !!p.ok?.length;
+  const all = step.people.every((p) => place[p.name] && (!asksSource(p.name) || (src[p.name]?.length ?? 0) > 0));
+  const label = (id: string) => step.sources?.find((x) => x.id === id)?.label ?? id;
+
   const check = () => {
-    const bad = step.people.filter((p) => place[p.name] !== p.answer).map((p) => p.name);
+    let first: string | null = null;
+    const bad: string[] = [];
+    for (const p of step.people) {
+      if (place[p.name] !== p.answer) {
+        bad.push(p.name);
+        first ??= p.wrong ?? step.wrongDefault;
+      } else if (needsSource(p) && !(src[p.name] ?? []).some((x) => p.ok!.includes(x))) {
+        bad.push(p.name);
+        const picked = (src[p.name] ?? []).map(label);
+        first ??= picked.length
+          ? `${picked.join(' and ')} ${picked.length > 1 ? 'have' : 'has'} lied to you once already. Who else saw ${p.name}?`
+          : step.wrongDefault;
+      }
+    }
     setWrong(bad);
     if (!bad.length) {
       ctx.mark(step.id, 'ok');
       setMsg({ text: step.success, tone: 'ok' });
-    } else setMsg({ text: bad.length === 1 ? `One person isn’t where the evidence puts them. ${step.wrongDefault}` : `${bad.length} people aren’t where the evidence puts them. ${step.wrongDefault}`, tone: 'no' });
+    } else {
+      const head = bad.length === 1 ? `${bad[0]} isn’t right yet.` : `${bad.length} rows aren’t right yet. First, ${bad[0]}:`;
+      setMsg({ text: `${head} ${first}`, tone: 'no' });
+    }
   };
+
   return (
     <section className="cc-timeline">
       <div className="cc-prose">
@@ -497,33 +536,61 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
       )}
       {peek && <CardView card={ctx.card(peek)} />}
       <div className="cc-people">
-        {step.people.map((p) => (
-          <div key={p.name} className={`cc-person-row ${wrong.includes(p.name) ? 'wrong' : ''} ${solved ? 'ok' : ''}`}>
-            <strong>{p.name}</strong>
-            <div className="cc-chips" role="radiogroup" aria-label={`Where was ${p.name}?`}>
-              {step.places.map((pl) => (
-                <button
-                  key={pl.id}
-                  role="radio"
-                  aria-checked={place[p.name] === pl.id}
-                  className={`cc-chip ${place[p.name] === pl.id ? 'on' : ''}`}
-                  disabled={solved}
-                  onClick={() => {
-                    setPlace({ ...place, [p.name]: pl.id });
-                    setWrong(wrong.filter((w) => w !== p.name));
-                  }}
-                >
-                  {pl.label}
-                </button>
-              ))}
+        {step.people.map((p) => {
+          const locked = solved || p.fixed;
+          return (
+            <div key={p.name} className={`cc-person-row ${wrong.includes(p.name) ? 'wrong' : ''} ${solved || p.fixed ? 'ok' : ''}`}>
+              <strong>{p.name}</strong>
+              {p.fixed && !solved ? null : (
+              <div className="cc-chips" role="radiogroup" aria-label={`${p.name}: where?`}>
+                {step.places.map((pl) => (
+                  <button
+                    key={pl.id}
+                    role="radio"
+                    aria-checked={place[p.name] === pl.id}
+                    className={`cc-chip ${place[p.name] === pl.id ? 'on' : ''}`}
+                    disabled={locked}
+                    onClick={() => {
+                      setPlace({ ...place, [p.name]: pl.id });
+                      setWrong(wrong.filter((w) => w !== p.name));
+                    }}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+              )}
+              {!p.fixed && asksSource(p.name) && (
+                <div className="cc-chips cc-src" role="group" aria-label={`${p.name}: who saw them?`}>
+                  <span className="cc-src-label">Seen by</span>
+                  {step.sources!.map((so) => {
+                    const on = (src[p.name] ?? []).includes(so.id);
+                    return (
+                      <button
+                        key={so.id}
+                        aria-pressed={on}
+                        className={`cc-chip small ${on ? 'on' : ''}`}
+                        disabled={locked}
+                        onClick={() => {
+                          const cur = src[p.name] ?? [];
+                          setSrc({ ...src, [p.name]: on ? cur.filter((x) => x !== so.id) : [...cur, so.id] });
+                          setWrong(wrong.filter((w) => w !== p.name));
+                        }}
+                      >
+                        {so.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {(solved || p.fixed) && (
+                <p className="cc-source">
+                  <Text text={p.source} />
+                </p>
+              )}
             </div>
-            {solved && (
-              <p className="cc-source">
-                <Text text={p.source} />
-              </p>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
       {!solved && (
         <div className="cc-next">
@@ -539,7 +606,8 @@ function TimelineView({ step, ctx }: { step: TimelineStep; ctx: Ctx }) {
         ctx={ctx}
         solved={solved}
         onSkip={() => {
-          setPlace(Object.fromEntries(step.people.map((p) => [p.name, p.answer])));
+          setPlace(full());
+          setSrc(fullSrc());
           ctx.mark(step.id, 'ok');
           setMsg({ text: step.success, tone: 'ok' });
         }}
@@ -611,7 +679,14 @@ function AccuseView({ step, ctx }: { step: AccuseStep; ctx: Ctx }) {
   const [res, setRes] = useState<(AccuseResult & { tries: number }) | null>(null);
   const [err, setErr] = useState('');
   const ready = suspect && opp && proof;
-  const label = (list: { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? '…';
+  const pro = step.pronouns?.[suspect] ?? 'she';
+  const fill = (t: string) =>
+    t.replace(/\{(she|he|her|his|hers)\}/gi, (_m, w: string) => {
+      const map = pro === 'he' ? { she: 'he', he: 'he', her: 'his', his: 'his', hers: 'his' } : { she: 'she', he: 'she', her: 'her', his: 'her', hers: 'hers' };
+      const r = map[w.toLowerCase() as keyof typeof map];
+      return w[0] === w[0]!.toUpperCase() ? r[0]!.toUpperCase() + r.slice(1) : r;
+    });
+  const label = (list: { id: string; label: string }[], id: string) => fill(list.find((x) => x.id === id)?.label ?? '…');
 
   if (res?.correct) {
     return (
@@ -680,7 +755,7 @@ function AccuseView({ step, ctx }: { step: AccuseStep; ctx: Ctx }) {
           <div className="cc-options">
             {list.map((o) => (
               <button key={o.id} className={`cc-q ${val === o.id ? 'on' : ''}`} aria-pressed={val === o.id} onClick={() => set(val === o.id && legend.startsWith('Motive') ? '' : o.id)}>
-                {o.label}
+                {fill(o.label)}
               </button>
             ))}
           </div>

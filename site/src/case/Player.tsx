@@ -56,7 +56,7 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
     if (!chapter) return;
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      void caseApi.save(episode.id, { done: n - 1, stars: episode.progress.stars, current: { chapter: n, step: idx, state } }).catch(() => {});
+      void caseApi.save(episode.id, { done: n - 1, current: { chapter: n, step: idx, state } }).catch(() => {});
     }, 400);
   }, [chapter, idx, state, episode.id, episode.progress.stars, n]);
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Renders the content markup: **bold**, _italic_, ~~struck~~, {phrase|tapId},
+ * Renders the content markup: **bold**, _italic_, ~~struck~~, ^^handwritten^^, {phrase|tapId},
  * and blank lines as paragraph breaks. Tappable phrases call onTap.
  */
 export function Text({ text, onTap, tapped, block }: { text: string; onTap?(id: string): void; tapped?: string[]; block?: boolean }) {
@@ -13,7 +13,7 @@ export function Text({ text, onTap, tapped, block }: { text: string; onTap?(id: 
   return <>{out}</>;
 }
 
-const TOKEN = /(\*\*[^*]+\*\*|~~[^~]+~~|\{[^}|]+\|[^}]+\}|(?<![\w])_[^_]+_(?![\w])|\n)/g;
+const TOKEN = /(\*\*[^*]+\*\*|~~[^~]+~~|\^\^[^^]+\^\^|\{[^}|]+\|[^}]+\}|(?<![\w])_[^_]+_(?![\w])|\n)/g;
 
 function renderInline(s: string, onTap?: (id: string) => void, tapped?: string[]): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -25,6 +25,12 @@ function renderInline(s: string, onTap?: (id: string) => void, tapped?: string[]
     if (t === '\n') nodes.push(<br key={k++} />);
     else if (t.startsWith('**')) nodes.push(<strong key={k++}>{renderInline(t.slice(2, -2), onTap, tapped)}</strong>);
     else if (t.startsWith('~~')) nodes.push(<s key={k++}>{t.slice(2, -2)}</s>);
+    else if (t.startsWith('^^'))
+      nodes.push(
+        <span key={k++} className="cc-hand">
+          {renderInline(t.slice(2, -2), onTap, tapped)}
+        </span>,
+      );
     else if (t.startsWith('_')) nodes.push(<em key={k++}>{t.slice(1, -1)}</em>);
     else {
       const [phrase, id] = t.slice(1, -1).split('|');

@@ -1,80 +1,116 @@
 import { Hot } from './index.tsx';
 
-/** Silverpine House from above: lake to the north, drive to the south. */
+/**
+ * Silverpine House from above: lake to the north, front drive to the south.
+ * West to east: Lake Room · dining room (pantry and kitchen below) · drawing
+ * room (hall below) · corridor · study. Dotted lines are the two ways to the
+ * study's French window from outside.
+ */
 export function FloorPlan() {
   const room = (x: number, y: number, w: number, h: number, label: string, sub?: string) => (
     <g>
-      <rect x={x} y={y} width={w} height={h} fill="#eef0e8" stroke="#1f2628" strokeWidth={2} />
-      <text x={x + w / 2} y={y + h / 2 - (sub ? 4 : -4)} textAnchor="middle" className="plan-label">
+      <rect x={x} y={y} width={w} height={h} fill="#f3f4ee" stroke="#1f2628" strokeWidth={2} />
+      <text x={x + w / 2} y={y + h / 2 + (sub ? -3 : 4)} textAnchor="middle" className="plan-label">
         {label}
       </text>
       {sub && (
-        <text x={x + w / 2} y={y + h / 2 + 11} textAnchor="middle" className="plan-sub">
+        <text x={x + w / 2} y={y + h / 2 + 10} textAnchor="middle" className="plan-sub">
           {sub}
         </text>
       )}
     </g>
   );
+  // a gap in a wall, drawn as a short coloured bar
+  const door = (x: number, y: number, w: number, h: number, kind: 'in' | 'glass' | 'out' = 'in') => (
+    <rect x={x} y={y} width={w} height={h} fill={kind === 'in' ? '#f2b84b' : kind === 'glass' ? '#2a6fdb' : '#c9412f'} />
+  );
   return (
     <svg viewBox="0 0 400 250" role="img" aria-label="Floor plan of Silverpine House">
-      <rect width="400" height="250" fill="#dfe6dc" />
-      {/* lake */}
-      <path d="M0 0 H400 V34 q-50 10 -100 0 q-50 -10 -100 0 q-50 10 -100 0 q-50 -10 -100 0Z" fill="#9fc0c4" />
-      <text x={200} y={20} textAnchor="middle" className="plan-sub">
+      <rect width="400" height="250" fill="#dfe8d8" />
+      <path d="M0 0 H400 V26 q-50 9 -100 0 q-50 -9 -100 0 q-50 9 -100 0 q-50 -9 -100 0Z" fill="#9fc0c4" />
+      <text x={150} y={16} textAnchor="middle" className="plan-sub">
         Silverpine Lake (north)
       </text>
-      <rect x={360} y={8} width={8} height={34} fill="#8a6a44" />
-      <text x={372} y={20} className="plan-sub">
+      <rect x={330} y={4} width={7} height={30} fill="#8a6a44" />
+      <text x={341} y={16} className="plan-sub">
         jetty
       </text>
-      <text x={18} y={150} className="plan-sub">
-        west lawn
+      <text x={6} y={128} className="plan-sub">
+        west
       </text>
-      <text x={352} y={150} className="plan-sub">
-        east lawn
+      <text x={6} y={138} className="plan-sub">
+        lawn
       </text>
-      <text x={200} y={242} textAnchor="middle" className="plan-sub">
+      <text x={357} y={200} className="plan-sub">
+        east
+      </text>
+      <text x={357} y={210} className="plan-sub">
+        lawn
+      </text>
+      <rect x={0} y={222} width={400} height={28} fill="#d4cdbb" />
+      <text x={120} y={240} textAnchor="middle" className="plan-sub">
         front drive (south)
       </text>
 
-      <Hot id="terrace" area={{ x: 168, y: 46, w: 104, h: 18 }}>
-        <rect x={170} y={48} width={100} height={14} fill="#c9c2ad" stroke="#1f2628" strokeDasharray="3 2" />
-        <text x={220} y={58} textAnchor="middle" className="plan-sub">
-          covered terrace
+      {/* the two routes from outside to the study window */}
+      <path d="M44 150 H22 V232 H382 V108 H352" fill="none" stroke="#c9412f" strokeWidth={1.6} strokeDasharray="4 3" />
+      <path d="M220 46 H362 V108" fill="none" stroke="#c9412f" strokeWidth={1.6} strokeDasharray="1.5 3" />
+      <text x={262} y={248} className="plan-route">
+        round the house · 110 m · 90 s
+      </text>
+      <text x={262} y={42} className="plan-route">
+        over the terrace · 1 min
+      </text>
+
+      <Hot id="terrace" area={{ x: 166, y: 44, w: 108, h: 16 }}>
+        <rect x={168} y={46} width={104} height={13} fill="#cfc8b1" stroke="#1f2628" strokeDasharray="3 2" />
+        <text x={186} y={56} className="plan-sub">
+          terrace (lamps)
         </text>
       </Hot>
 
-      <Hot id="lakeRoom" area={{ x: 50, y: 64, w: 60, h: 152 }}>{room(50, 64, 60, 152, 'Lake Room', 'Sethis')}</Hot>
-      <Hot id="dining" area={{ x: 110, y: 64, w: 60, h: 90 }}>{room(110, 64, 60, 90, 'Dining')}</Hot>
-      <Hot id="pantry" area={{ x: 110, y: 154, w: 60, h: 62 }}>{room(110, 154, 60, 62, 'Pantry', 'kitchen')}</Hot>
-      <Hot id="drawing" area={{ x: 170, y: 64, w: 100, h: 90 }}>{room(170, 64, 100, 90, 'Drawing room')}</Hot>
-      <Hot id="hall" area={{ x: 170, y: 154, w: 60, h: 62 }}>{room(170, 154, 60, 62, 'Hall', 'bar')}</Hot>
-      <Hot id="corridor" area={{ x: 230, y: 180, w: 60, h: 36 }}>{room(230, 180, 60, 36, 'Corridor')}</Hot>
-      <rect x={230} y={154} width={60} height={26} fill="#d4d8cc" stroke="#1f2628" strokeWidth={2} />
-      <Hot id="study" area={{ x: 270, y: 64, w: 70, h: 152 }}>{room(290, 64, 50, 152, 'Study')}</Hot>
-      <rect x={270} y={64} width={20} height={90} fill="#d4d8cc" stroke="#1f2628" strokeWidth={2} />
+      <Hot id="lakeRoom" area={{ x: 44, y: 60, w: 60, h: 150 }}>{room(44, 60, 60, 150, 'Lake Room', 'Sethis')}</Hot>
+      <Hot id="dining" area={{ x: 104, y: 60, w: 64, h: 88 }}>{room(104, 60, 64, 88, 'Dining')}</Hot>
+      <Hot id="pantry" area={{ x: 104, y: 148, w: 64, h: 62 }}>{room(104, 148, 64, 62, 'Pantry', 'kitchen')}</Hot>
+      <Hot id="drawing" area={{ x: 168, y: 60, w: 106, h: 88 }}>{room(168, 60, 106, 88, 'Drawing room')}</Hot>
+      <Hot id="hall" area={{ x: 168, y: 148, w: 106, h: 62 }}>{room(168, 148, 106, 62, 'Hall')}</Hot>
+      <Hot id="corridor" area={{ x: 274, y: 166, w: 78, h: 26 }}>{room(274, 166, 78, 26, 'Corridor')}</Hot>
+      <Hot id="study" area={{ x: 290, y: 60, w: 62, h: 106 }}>{room(290, 60, 62, 106, 'Study')}</Hot>
 
-      {/* doors and windows */}
-      <Hot id="gardenDoor" area={{ x: 40, y: 120, w: 18, h: 30 }}>
-        <rect x={46} y={124} width={8} height={22} fill="#c9412f" />
+      {/* inside doors */}
+      {door(101, 96, 6, 18)}
+      {door(165, 92, 6, 18)}
+      {door(126, 145, 18, 6)}
+      {door(165, 176, 6, 14)}
+      {door(200, 145, 42, 6)}
+      {door(271, 172, 6, 14)}
+      {door(312, 163, 18, 6)}
+
+      <Hot id="frenchDoors" area={{ x: 196, y: 52, w: 50, h: 16 }}>{door(198, 57, 46, 6, 'glass')}</Hot>
+      <Hot id="studyWindow" area={{ x: 342, y: 92, w: 20, h: 34 }}>{door(349, 96, 6, 26, 'glass')}</Hot>
+      <Hot id="gardenDoor" area={{ x: 34, y: 136, w: 18, h: 28 }}>{door(41, 140, 6, 20, 'out')}</Hot>
+      <Hot id="kitchenDoor" area={{ x: 116, y: 202, w: 30, h: 16 }}>{door(122, 207, 18, 6, 'out')}</Hot>
+      <Hot id="frontDoor" area={{ x: 204, y: 202, w: 34, h: 16 }}>{door(208, 207, 26, 6, 'out')}</Hot>
+      <Hot id="windows" area={{ x: 106, y: 52, w: 60, h: 14 }}>
+        <rect x={112} y={57} width={18} height={5} fill="#6b7a7c" />
+        <rect x={142} y={57} width={18} height={5} fill="#6b7a7c" />
       </Hot>
-      <Hot id="studyWindow" area={{ x: 334, y: 110, w: 18, h: 40 }}>
-        <rect x={336} y={114} width={8} height={30} fill="#2a6fdb" />
+
+      {/* the bar in the hall, facing the double doors */}
+      <Hot id="bar" area={{ x: 196, y: 168, w: 52, h: 24 }}>
+        <rect x={200} y={176} width={42} height={8} rx={2} fill="#5a4330" />
+        <text x={221} y={198} textAnchor="middle" className="plan-sub">
+          bar
+        </text>
       </Hot>
-      <rect x={196} y={60} width={48} height={8} fill="#2a6fdb" />
-      <rect x={124} y={60} width={32} height={6} fill="#7c8a8c" />
-      <rect x={286} y={190} width={8} height={16} fill="#f2b84b" />
-      <rect x={140} y={150} width={14} height={8} fill="#f2b84b" />
-      <rect x={166} y={100} width={8} height={18} fill="#f2b84b" />
-      <rect x={106} y={100} width={8} height={18} fill="#f2b84b" />
-      <rect x={190} y={212} width={20} height={8} fill="#f2b84b" />
+
       <g className="plan-key">
-        <rect x={8} y={222} width={10} height={6} fill="#f2b84b" />
-        <text x={22} y={228}>inside door</text>
-        <rect x={84} y={222} width={10} height={6} fill="#2a6fdb" />
-        <text x={98} y={228}>glass doors</text>
-        <rect x={166} y={222} width={10} height={6} fill="#c9412f" />
-        <text x={180} y={228}>garden door</text>
+        <rect x={6} y={30} width={10} height={5} fill="#f2b84b" />
+        <text x={19} y={35}>inside door</text>
+        <rect x={6} y={39} width={10} height={5} fill="#2a6fdb" />
+        <text x={19} y={44}>glass door</text>
+        <rect x={6} y={48} width={10} height={5} fill="#c9412f" />
+        <text x={19} y={53}>outside door</text>
       </g>
     </svg>
   );

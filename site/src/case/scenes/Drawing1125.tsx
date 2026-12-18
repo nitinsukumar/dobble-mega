@@ -1,11 +1,11 @@
 import { Hot } from './index.tsx';
 
 /**
- * Rhea's photo, 11:25 pm, posted to the group chat. Kabir asleep in an armchair
- * by the fire; Sameer standing by the fire in tan suede loafers; an empty
- * armchair; the card table by the French doors with Priya and Ishaan
- * and Rhea's empty chair, her cards face down; through the open double doors,
- * Joseph and Mala at the bar in the hall. Rain beyond the lamplit terrace.
+ * Rhea's photo, 11:25 pm, posted to the group chat. Fire on the left with Kabir
+ * asleep beside it and Sameer standing at it; the card table by the French
+ * doors, two players and an empty chair with cards face down; through the open
+ * double doors on the right, Joseph and Mala at the bar. Rain on the glass,
+ * the lamplit terrace empty. Nothing maroon, nothing with a gold border.
  */
 
 function Person({ x, y, s = 1, shirt, skin = '#8a5a3c', hair = '#1d1512', seated = false, children }: {
@@ -60,8 +60,10 @@ export function Drawing1125() {
       <Hot id="cards" area={{ x: 216, y: 150, w: 150, h: 92 }}>
         <ellipse cx={290} cy={206} rx={52} ry={14} fill="#2f5a3e" stroke="#1d3a27" strokeWidth={2} />
         <rect x={286} y={210} width={8} height={36} fill="#2b2017" />
-        <Person x={246} y={196} s={0.95} shirt="#191a1f" seated />
-        <Person x={334} y={196} s={0.95} shirt="#3f6b45" skin="#9a6a48" seated />
+        <Person x={246} y={196} s={0.95} shirt="#26365e" seated />
+        <Person x={334} y={196} s={0.95} shirt="#3f6b45" skin="#9a6a48" seated>
+          <path d="M-11 4 h22 M-11 10 h22 M-11 16 h22 M-4 -4 v26 M4 -4 v26" stroke="#2c4f33" strokeWidth={1.2} />
+        </Person>
         {[0, 1, 2].map((k) => (
           <rect key={k} x={262 + k * 6} y={200} width={8} height={11} rx={1} fill="#f2efe6" stroke="#999" strokeWidth={0.4} transform={`rotate(${-12 + k * 9} ${266 + k * 6} 205)`} />
         ))}
@@ -69,7 +71,7 @@ export function Drawing1125() {
       <Hot id="cardChair" area={{ x: 270, y: 214, w: 48, h: 50 }}>
         <rect x={278} y={222} width={26} height={36} rx={4} fill="#4a3627" />
         {[0, 1, 2, 3].map((k) => (
-          <rect key={k} x={282 + k * 3} y={212} width={9} height={12} rx={1} fill="#7b2230" stroke="#f2efe6" strokeWidth={0.8} />
+          <rect key={k} x={282 + k * 3} y={212} width={9} height={12} rx={1} fill="#2f4f86" stroke="#f2efe6" strokeWidth={0.8} />
         ))}
       </Hot>
 
@@ -78,7 +80,10 @@ export function Drawing1125() {
         <rect x={116} y={168} width={62} height={56} rx={14} fill="#7a4a3a" />
         <rect x={112} y={160} width={18} height={60} rx={8} fill="#6a3e30" />
         <g transform="rotate(-18 150 186)">
-          <Person x={148} y={190} shirt="#3c5a8a" seated />
+          <Person x={148} y={190} shirt="#f1ece0" seated>
+            <rect x={-11} y={-4} width={6} height={26} rx={3} fill="#7a5233" />
+            <rect x={5} y={-4} width={6} height={26} rx={3} fill="#7a5233" />
+          </Person>
         </g>
         <text x={168} y={160} fontFamily="Kalam, cursive" fontSize={11} fill="#efe9da">
           z z
@@ -87,23 +92,15 @@ export function Drawing1125() {
 
       {/* Sameer by the fire with a glass, in tan suede loafers */}
       <Hot id="sameer" area={{ x: 120, y: 96, w: 40, h: 92 }}>
-        <Person x={140} y={128} shirt="#2b2d33" skin="#7a5236">
+        <Person x={140} y={128} shirt="#2d4a7a" skin="#7a5236">
           <rect x={10} y={8} width={6} height={9} rx={1} fill="#e9d9a8" opacity={0.9} />
         </Person>
-        <rect x={132} y={168} width={6} height={18} fill="#1f2024" />
-        <rect x={142} y={168} width={6} height={18} fill="#1f2024" />
+        <rect x={132} y={168} width={6} height={18} fill="#7d8287" />
+        <rect x={142} y={168} width={6} height={18} fill="#7d8287" />
       </Hot>
       <Hot id="shoes" area={{ x: 122, y: 180, w: 38, h: 16 }}>
         <ellipse cx={134} cy={188} rx={7} ry={3.4} fill="#c49a64" />
         <ellipse cx={147} cy={188} rx={7} ry={3.4} fill="#c49a64" />
-      </Hot>
-
-      {/* an empty armchair */}
-      <Hot id="armchair" area={{ x: 180, y: 204, w: 66, h: 66 }}>
-        <rect x={186} y={214} width={56} height={50} rx={14} fill="#7a4a3a" />
-        <rect x={232} y={208} width={16} height={56} rx={8} fill="#6a3e30" />
-        <rect x={198} y={220} width={20} height={14} rx={4} fill="#c8a66a" />
-        <rect x={206} y={236} width={16} height={9} rx={2} fill="#bfe3c5" opacity={0.9} />
       </Hot>
 
       {/* through the open double doors: the hall, Joseph and Mala at the bar */}
@@ -117,7 +114,7 @@ export function Drawing1125() {
         <Person x={364} y={140} s={0.7} shirt="#121417" skin="#8a5a3c">
           <rect x={-14} y={6} width={8} height={14} fill="#f7f6f2" />
         </Person>
-        <Person x={386} y={146} s={0.7} shirt="#c4612e" skin="#7a4d33" seated />
+        <Person x={386} y={146} s={0.7} shirt="#7f9bb5" skin="#7a4d33" seated />
       </Hot>
     </svg>
   );

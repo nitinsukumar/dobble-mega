@@ -103,3 +103,15 @@ test('an episode can go live before its later chapters are written', async () =>
   assert.equal((await app.inject({ method: 'POST', url: '/case/api/episodes/early/accuse', headers: auth, payload: { suspect: 'X', opportunity: 'o1', proof: 'p1' } })).statusCode, 403);
   await app.close();
 });
+
+test('finished chapters keep their rating', async () => {
+  const { app, auth } = await setup();
+  const put = (payload: object) => app.inject({ method: 'PUT', url: '/case/api/episodes/test/progress', headers: auth, payload }).then((r) => r.json());
+  await put({ done: 1, stars: [2] });
+  let p = await put({ done: 1, stars: [3] });
+  assert.deepEqual(p.stars, [2]);
+  p = await put({ done: 0, current: { chapter: 2, step: 1, state: { findings: [], cards: [], penalty: 0, seen: {} } } });
+  assert.deepEqual(p.stars, [2]);
+  assert.equal(p.done, 1);
+  await app.close();
+});

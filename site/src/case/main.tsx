@@ -149,7 +149,8 @@ function Play() {
     async (done: number, stars: number) => {
       if (!episode) return;
       const p = episode.progress;
-      if (!p.solved && done > p.done) {
+      // The last chapter is finished by the accusation, which the server records itself.
+      if (!p.solved && done > p.done && done < episode.chapters.length) {
         const s = [...p.stars.slice(0, done - 1), stars];
         await caseApi.save(episode.id, { done, stars: s }).catch(() => {});
       }
