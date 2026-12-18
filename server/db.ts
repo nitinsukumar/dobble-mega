@@ -211,6 +211,14 @@ export class Db {
          avg_ms INTEGER,
          PRIMARY KEY (user_id, day)
        );`,
+      // Case Closed?: where each player is in each episode
+      `CREATE TABLE case_progress (
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         episode TEXT NOT NULL,
+         state TEXT NOT NULL,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (user_id, episode)
+       );`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -680,6 +688,33 @@ export class Db {
         )
         .all(mode, deck);
     return { sprint, wins, ratings, hattrick: best('hattrick'), oddone: best('oddone'), shrink: best('shrink') };
+  }
+
+  // ---------- Case Closed? ----------
+
+  caseProgress(userId: number, episode: string): unknown | null {
+    const r = this.sql.prepare('SELECT state FROM case_progress WHERE user_id = ? AND episode = ?').get(userId, episode) as { state: string } | undefined;
+    return r ? JSON.parse(r.state) : null;
+  }
+
+  saveCaseProgress(userId: number, episode: string, state: unknown) {
+    this.sql
+      .prepare(
+        'INSERT INTO case_progress (user_id, episode, state, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, episode) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at',
+      )
+      .run(userId, episode, JSON.stringify(state), Date.now());
+  }
+
+  /** Who has solved an episode, and in how many tries, for the case board. */
+  caseSolvers(episode: string) {
+    return (this.sql
+      .prepare(
+        `SELECT u.name, c.state FROM case_progress c JOIN users u ON u.id = c.user_id
+         WHERE c.episode = ? AND u.disabled_at IS NULL ORDER BY c.updated_at`,
+      )
+      .all(episode) as { name: string; state: string }[])
+      .map((r) => ({ name: r.name, ...(JSON.parse(r.state) as { done?: number; solved?: boolean; tries?: number; stars?: number[] }) }))
+      .map((r) => ({ name: r.name, done: r.done ?? 0, solved: !!r.solved, tries: r.tries ?? 0, stars: (r.stars ?? []).reduce((a, b) => a + b, 0) }));
   }
 
   /** Consistent copy of the database, safe while it's in use. */

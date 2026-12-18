@@ -1,0 +1,25 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
+
+// The home page (/) and Case Closed? (/case/). Glint keeps its own build (vite.config.ts).
+// Sign-in goes through Glint's API, so __BASE__ stays /glint for the shared session code.
+const API = process.env.API_ORIGIN ?? 'http://localhost:8787';
+
+export default defineConfig({
+  root: 'site',
+  base: '/',
+  plugins: [react()],
+  define: { __BASE__: JSON.stringify('/glint') },
+  build: {
+    outDir: '../dist-site',
+    emptyOutDir: true,
+    target: 'es2022',
+    rollupOptions: { input: { main: resolve('site/index.html'), case: resolve('site/case/index.html') } },
+  },
+  server: {
+    port: 5174,
+    host: true,
+    proxy: { '/glint/api': { target: API }, '/case/api': { target: API } },
+  },
+});

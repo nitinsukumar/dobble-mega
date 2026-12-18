@@ -6,6 +6,6 @@ VPS="${VPS:?set VPS, e.g. root@<vps-ip>}"
 DIR="${REMOTE_DIR:-/opt/games}"
 cd "$(dirname "$0")/.."
 rsync -az --delete \
-  --exclude node_modules --exclude dist --exclude data --exclude .git --exclude '*.db*' --exclude .env \
+  --exclude node_modules --exclude private --exclude dist --exclude dist-site --exclude data --exclude .git --exclude '*.db*' --exclude .env \
   ./ "$VPS:$DIR/"
 ssh "$VPS" "cd $DIR/deploy && docker compose up -d --build && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && docker compose ps"

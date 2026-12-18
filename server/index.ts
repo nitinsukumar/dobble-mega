@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import { Db, NAME_RE, dayKey, newRecoveryCode, normEmail, type User } from './db.ts';
 import { googleVerifier, type GoogleVerifier } from './google.ts';
 import { Rooms, type Conn } from './rooms.ts';
+import { loadEpisodes, registerCase } from './case.ts';
+import type { Episode } from '../shared/case.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
 import { isBotLevel, type RoundEntry, type Standing } from '../shared/game.ts';
@@ -16,6 +18,8 @@ const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? '0.0.0.0';
 const DB_FILE = process.env.DB_FILE ?? resolve('data/glint.db');
 const DIST = resolve('dist');
+/** The home page and Case Closed?, built separately (vite.site.config.ts) */
+const DIST_SITE = resolve('dist-site');
 const SEED_NAME = process.env.SEED_USER ?? 'Nitin Sugu';
 const MAX_LOG = 400;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || null;
@@ -36,6 +40,8 @@ export interface ServerOptions {
   /** Google sign-in; tests pass a fake */
   google?: { clientId: string; verify: GoogleVerifier } | null;
   adminEmail?: string | null;
+  /** Case Closed? episodes; tests pass their own */
+  episodes?: Episode[];
 }
 
 /** Turn a Google first name into something that passes the name rules, if possible. */
@@ -355,6 +361,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     { prefix: `${BASE}/api` },
   );
 
+  registerCase(app, db, opts.episodes ?? loadEpisodes());
+
+  const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
     app.register(fastifyStatic, {
       root: DIST,
@@ -364,16 +373,32 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
         else res.header('Cache-Control', 'no-cache');
       },
     });
-    // Client-side routes fall back to the app shell.
+    if (site) {
+      // The home page at / and Case Closed? at /case/, from the second build.
+      app.register(fastifyStatic, {
+        root: DIST_SITE,
+        prefix: '/',
+        decorateReply: false,
+        setHeaders(res, path) {
+          if (path.includes('/assets/')) res.header('Cache-Control', 'public, max-age=31536000, immutable');
+          else res.header('Cache-Control', 'no-cache');
+        },
+      });
+    }
+    // Client-side routes fall back to their app shell.
     app.setNotFoundHandler((req, reply) => {
       const path = req.url.split('?')[0];
-      if (req.method === 'GET' && path.startsWith(BASE) && !path.startsWith(`${BASE}/api`) && !/\.[a-z0-9]+$/i.test(path)) {
+      const page = req.method === 'GET' && !/\.[a-z0-9]+$/i.test(path);
+      if (page && path.startsWith(BASE) && !path.startsWith(`${BASE}/api`)) {
         return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
+      }
+      if (page && site && (path === '/case' || (path.startsWith('/case/') && !path.startsWith('/case/api')))) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('case/index.html', DIST_SITE);
       }
       reply.code(404).send({ error: 'Not found' });
     });
   }
-  app.get('/', (_req, reply) => reply.redirect(`${BASE}/`));
+  if (!site) app.get('/', (_req, reply) => reply.redirect(`${BASE}/`));
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
 
   return app;

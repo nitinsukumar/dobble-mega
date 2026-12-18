@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npx vite build
+RUN npx vite build && npx vite build -c vite.site.config.ts
 
 # Run: Node 22 runs the TypeScript server directly, no compile step
 FROM node:22-alpine
@@ -13,6 +13,7 @@ ENV NODE_ENV=production PORT=8787 HOST=0.0.0.0 DB_FILE=/data/glint.db BASE_PATH=
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/dist-site ./dist-site
 COPY server ./server
 COPY shared ./shared
 VOLUME /data

@@ -109,7 +109,7 @@ export function GoogleSignIn({ invite, onDone, onUnavailable }: { invite?: strin
       <div className="panel stack" style={{ maxWidth: 460, gap: 10 }}>
         <h2>{step.firstName ? `Nearly there, ${step.firstName}` : 'Nearly there'}</h2>
         <p className="muted" style={{ margin: 0 }}>
-          Glint is for a small circle, and you’re not on the list yet. The host can see you asked. Once they let you in, sign in with
+          These games are for a small circle, and you’re not on the list yet. The host can see you asked. Once they let you in, sign in with
           Google again.
         </p>
         <button className="btn btn-ghost" onClick={() => setStep({ kind: 'button' })}>
