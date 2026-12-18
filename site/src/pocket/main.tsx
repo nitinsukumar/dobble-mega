@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { Link, Route, Router, Switch, useLocation } from 'wouter';
 import { SignInDialog, Who } from '../SignIn.tsx';
+import { ArchivePage, PastPage } from './Archive.tsx';
 import { HelpPage } from './Help.tsx';
 import { ExamplePage, LearnPage } from './Learn.tsx';
 import { Today } from './Today.tsx';
@@ -60,8 +61,8 @@ function App() {
           <Route path="/" component={Today} />
           <Route path="/learn" component={LearnPage} />
           <Route path="/example/animals" component={ExamplePage} />
-          <Route path="/archive">{() => <Soon title="Archive" />}</Route>
-          <Route path="/play/:date">{() => <Soon title="Past board" />}</Route>
+          <Route path="/archive" component={ArchivePage} />
+          <Route path="/play/:date" component={PastPage} />
           <Route path="/help" component={HelpPage} />
           <Route path="/duel">{() => <Soon title="Duel" />}</Route>
           <Route path="/duel/:code">{() => <Soon title="Duel" />}</Route>

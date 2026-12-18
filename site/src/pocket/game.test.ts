@@ -66,3 +66,22 @@ test('undo restores the board exactly and is counted; reset clears the history',
   assert.equal(s.moves.length, 0);
   assert.equal(g.undo(), false);
 });
+
+test('a finished board takes no more swaps', () => {
+  const g = fresh();
+  g.tap(0, 0);
+  g.tap(1, 3);
+  g.tap(2, 2);
+  const r = g.tap(0, 0);
+  assert.ok(!r.ok && r.reason === 'solved');
+  assert.equal(g.snapshot().moves.length, 3);
+  assert.equal(g.snapshot().shake, null);
+});
+
+test('saved taps restore silently', () => {
+  const g = new PocketGame(board, LEX, fit, [{ row: 0, col: 0 }, { row: 1, col: 3 }]);
+  const s = g.snapshot();
+  assert.deepEqual(s.state, ['CAKE', 'LOAF', 'BUGS', 'N']);
+  assert.equal(s.moves.length, 2);
+  assert.equal(s.lastMove, null);
+});

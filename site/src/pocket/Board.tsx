@@ -10,6 +10,8 @@ export interface BoardProps {
   disabled?: boolean;
   /** a row to light up (the tutorial uses it) */
   highlightRow?: number | null;
+  /** the row a hint marked: pulses until the next move */
+  hintRow?: number | null;
   /** when set, only this tile answers a tap, and it pulses */
   coach?: { row: number; col: number } | null;
   /** the move that was just played: drives the flip, the arc into the pocket and the check pop */
@@ -41,7 +43,7 @@ interface Fly { id: number; dx: number; dy: number; letter: string }
  * Sound, haptics and every animation follow the `lastMove` and `shake` props, so a duel can render it
  * from server state and get the same feel.
  */
-export function Board({ state, fit, onTap, disabled, highlightRow, coach, lastMove, shake, label }: BoardProps) {
+export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label }: BoardProps) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const pocketEl = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState({ row: 0, col: 0 });
@@ -94,7 +96,7 @@ export function Board({ state, fit, onTap, disabled, highlightRow, coach, lastMo
     <div className={`pl-board${won ? ' won' : ''}`} onPointerDown={sfx.unlock}>
       <div className="pl-grid" role="group" aria-label={label ?? 'Pocket Letter board'}>
         {ROWS.map((r) => (
-          <div key={r} className={`pl-row${fit[r] ? ' fits' : ''}${highlightRow === r ? ' hl' : ''}`} style={{ '--i': r } as CSSProperties}>
+          <div key={r} className={`pl-row${fit[r] ? ' fits' : ''}${highlightRow === r ? ' hl' : ''}${hintRow === r ? ' hint' : ''}`} style={{ '--i': r } as CSSProperties}>
             {COLS.map((c) => {
               const letter = state[r][c];
               const isLast = lastMove && lastMove.row === r && lastMove.col === c;

@@ -2,7 +2,7 @@ import { fits, rejectText, startOf, step, won, type IsFit, type Lexicon, type Mo
 
 export type TapResult =
   | { ok: true; move: Move; state: State; won: boolean }
-  | { ok: false; reason: 'outside' | 'unchanged' | 'not-a-word'; text: string };
+  | { ok: false; reason: 'outside' | 'unchanged' | 'not-a-word' | 'solved'; text: string };
 
 /** What the Board animates: the rejected tap, with a counter so the same tile can shake twice in a row. */
 export interface Shake { row: number; col: number; n: number; text: string }
@@ -34,14 +34,20 @@ export class PocketGame {
   private readonly lex: Lexicon;
   private readonly isFit: IsFit;
 
-  constructor(start: { words: string[]; pocket: string }, lex: Lexicon, isFit: IsFit) {
+  /** `taps` restores a saved attempt: they replay without animation, and a tap that no longer applies ends the replay. */
+  constructor(start: { words: string[]; pocket: string }, lex: Lexicon, isFit: IsFit, taps: Tap[] = []) {
     this.lex = lex;
     this.isFit = isFit;
     this.first = startOf(start);
     this.state = this.first;
+    for (const t of taps) if (!this.tap(t.row, t.col).ok) break;
+    this.lastMove = null;
+    this.shake = null;
   }
 
   tap(row: number, col: number): TapResult {
+    // The class enforces this itself: a finished board takes no more swaps.
+    if (won(this.state, this.isFit)) return { ok: false, reason: 'solved', text: 'Already solved' };
     const r = step(this.state, row, col, this.lex);
     if (!r.ok) {
       const text = rejectText(r);
@@ -68,6 +74,7 @@ export class PocketGame {
     return true;
   }
 
+  /** Keeps the undo count on purpose: a win after an undo stays assisted. Restarting after a legal move is a practice attempt. */
   reset(): void {
     this.state = this.first;
     this.moves = [];
