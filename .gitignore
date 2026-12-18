@@ -11,4 +11,6 @@ private/
 server/cases/
 # Word Handoff puzzle pack (solutions; never commit)
 server/handoff-data/
+# Pocket Letter puzzle pack (solutions; never commit)
+server/pocket-data/
 dist-site

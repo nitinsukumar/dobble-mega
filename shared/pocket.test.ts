@@ -8,7 +8,7 @@ import {
 } from './pocket.ts';
 
 // Public example words only (the tutorial and animals demo boards). Nothing from the hidden pack.
-const WORDS = ['FAKE', 'CAKE', 'LOAN', 'LOAF', 'BUGS', 'BUNS', 'HEAL', 'SEAL', 'CARE', 'HARE', 'FALL', 'CALL', 'CALF', 'FOAL'];
+const WORDS = ['FAKE', 'CAKE', 'LOAN', 'LOAF', 'BUGS', 'BUNS', 'HEAL', 'SEAL', 'CARE', 'HARE', 'FALL', 'CALL', 'CALF'];
 const lex: Lexicon = new Set(WORDS);
 const BAKERY = new Set(['CAKE', 'LOAF', 'BUNS']);
 const ANIMALS = new Set(['SEAL', 'HARE', 'CALF']);
