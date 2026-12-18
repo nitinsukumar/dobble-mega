@@ -224,7 +224,7 @@ test('reveal accepts any winning route, not just the stored one', { skip }, asyn
   assert.equal(ex.body.best, true);
 });
 
-test('reveal refuses an unsolved replay, a future daily and a duel', { skip }, async () => {
+test('reveal refuses an unsolved replay and a duel, and opens every daily-pool board', { skip }, async () => {
   const s = await setup(); // day 1
   const p = daily(0);
   const refused = { error: 'not-solved' };
@@ -234,19 +234,17 @@ test('reveal refuses an unsolved replay, a future daily and a duel', { skip }, a
     assert.equal(r.status, 403);
     assert.deepEqual(r.body, refused);
   }
-  const future = daily(1);
-  const f = await s.post('/reveal', { id: future.id, version: pack!.version, taps: tapsOf(future.solution) });
-  assert.equal(f.status, 403);
-  assert.deepEqual(f.body, refused);
   const duel = pack!.duels[0];
   const d = await s.post('/reveal', { id: duel.id, version: pack!.version, taps: tapsOf(duel.solution) });
   assert.equal(d.status, 403);
   assert.deepEqual(d.body, refused);
   assert.equal((await s.post('/reveal', { id: 'nope', version: pack!.version, taps: taps })).status, 403);
   assert.equal((await s.post('/reveal', { id: p.id, version: 999, taps: taps })).status, 403);
-  // a released day opens up as the clock moves
-  s.clock.t += DAY;
-  assert.equal((await s.post('/reveal', { id: future.id, version: pack!.version, taps: tapsOf(future.solution) })).status, 200);
+  // a board that was "future" under the daily model is open now: the path has no dates
+  const future = daily(1);
+  const ok = await s.post('/reveal', { id: future.id, version: pack!.version, taps: tapsOf(future.solution) });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.par, future.par);
 });
 
 test('reveal rejects malformed bodies and more than 500 taps', { skip }, async () => {
@@ -303,6 +301,59 @@ test('the pack is exposed by version, with older versions kept', { skip }, () =>
   assert.ok(store.lexicon(pack!).has(pack!.dictionary[0]));
   assert.equal(store.lexicon(pack!), store.lexicon(pack!));
   assert.ok(replay(startOf(daily(0)), [], store.lexicon(pack!)));
+});
+
+test('the path is every daily-pool board: Easy, Medium, Hard, each in pack order, numbered 1..N', { skip }, async () => {
+  const s = await setup();
+  const r = await s.get('/path');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.version, pack!.version);
+  const boards = r.body.boards as { id: string; n: number; difficulty: string; theme: string }[];
+  assert.equal(boards.length, pack!.daily.length);
+  assert.deepEqual(boards.map((b) => b.n), boards.map((_, i) => i + 1));
+  const want = ['easy', 'medium', 'hard'].flatMap((d) => pack!.daily.filter((p) => p.difficulty === d).map((p) => p.id));
+  assert.deepEqual(boards.map((b) => b.id), want);
+  assert.deepEqual([...new Set(boards.map((b) => b.difficulty))], ['easy', 'medium', 'hard']);
+  assert.equal(new Set(boards.map((b) => b.id)).size, boards.length);
+  assert.ok(boards.every((b) => typeof b.theme === 'string' && b.theme.length > 0));
+  const duelIds = new Set(pack!.duels.map((d) => d.id));
+  assert.ok(boards.every((b) => !duelIds.has(b.id)));
+  // no date gating: the same list before and after the clock moves
+  s.clock.t += 3 * DAY;
+  assert.deepEqual((await s.get('/path')).body, r.body);
+});
+
+test('the path leaks no par, solution, openings or words', { skip }, async () => {
+  const s = await setup();
+  const path = (await s.get('/path')).body;
+  const board = (await s.get(`/board/${path.boards[0].id}`)).body;
+  for (const body of [path, board]) {
+    const keys = keysOf(body);
+    for (const k of ['par', 'solution', 'legalOpenings', 'optimalOpenings', 'accepted']) assert.ok(!keys.has(k), `${k} leaked`);
+  }
+  assert.ok(!keysOf(path).has('words'));
+  // the path never carries a board's words or any accepted answer
+  const text = JSON.stringify(path);
+  const p0 = pack!.daily.find((p) => p.id === path.boards[0].id)!;
+  for (const w of p0.words) assert.ok(!text.includes(`"${w}"`));
+  const accepted = pack!.themes.find((t) => t.id === p0.theme)!.accepted;
+  assert.ok(accepted.every((w) => !JSON.stringify(board).includes(`"${w}"`)));
+});
+
+test('/board serves any daily-pool board with its path number, and refuses duels, examples and strangers', { skip }, async () => {
+  const s = await setup(); // day 1: PL-002 is not "released" under the old model
+  const path = (await s.get('/path')).body.boards as { id: string; n: number; difficulty: string }[];
+  const hard = path[path.length - 1];
+  const r = await s.get(`/board/${hard.id}?v=${pack!.version}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.id, hard.id);
+  assert.equal(r.body.n, path.length);
+  assert.equal(r.body.difficulty, 'hard');
+  assert.deepEqual(r.body.words, pack!.daily.find((p) => p.id === hard.id)!.words);
+  assert.equal((await s.get(`/board/${pack!.duels[0].id}`)).status, 404);
+  assert.equal((await s.get('/board/tutorial')).status, 404);
+  assert.equal((await s.get('/board/nope')).status, 404);
+  assert.equal((await s.get(`/board/${hard.id}?v=999`)).status, 404);
 });
 
 const shell = resolve(import.meta.dirname, '..', 'dist-site', 'pocket', 'index.html');

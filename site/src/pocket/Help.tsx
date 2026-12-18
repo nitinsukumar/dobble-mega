@@ -27,6 +27,14 @@ export function HelpPage() {
         A tap that does not make a listed word shakes the tile and tells you why.
       </p>
 
+      <h2>The path</h2>
+      <p>
+        Every puzzle is open from the start, 600 in all, laid out as a path: Easy, then Medium, then Hard. Tap any numbered stop to play it, or press Continue to
+        pick up at the next one you have not solved. A ✓ means solved, a ★ means perfect (no undo or hint, and as few swaps as it can be done in), and ◐ is a board
+        you have started. When you solve one, the next puzzle is one tap away. You can replay any board whenever you like; a replay never changes what you have solved.
+      </p>
+      <p>Your progress lives in this browser. Clear the site's storage, or switch device, and the path starts over.</p>
+
       <h2>Check marks</h2>
       <p>A row that already fits the theme shows a ✓. It stays playable: you can swap it again if that gets you home.</p>
 

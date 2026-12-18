@@ -2,12 +2,15 @@
 import { replay, startOf, won, type Lexicon, type Tap } from '../../../shared/pocket.ts';
 import type { BoardView } from '../../../shared/pocket-api.ts';
 import { fitTester } from './api.ts';
-import { loadStats, recordFinish, saveStats } from './stats.ts';
+import { loadProgress, recordFinish, saveProgress } from './progress.ts';
 
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** present on localStorage; lets the progress migration find old saves */
+  readonly length?: number;
+  key?(index: number): string | null;
 }
 
 export interface Save {
@@ -68,13 +71,10 @@ export function readLegacy(store: StorageLike, id: string): Tap[] | null {
   return s && Array.isArray(s.moves) && s.moves.every(isTap) ? s.moves.map((m: Tap) => ({ row: m.row, col: m.col })) : null;
 }
 
-export type Progress = 'done' | 'progress' | 'none';
-
-/** For the archive list: a saved attempt that has moves and has not finished is "in progress". */
-export function progressOf(store: StorageLike, id: string, completed: boolean): Progress {
-  if (completed) return 'done';
+/** For the path: a saved attempt that has moves and has not finished is "in progress". */
+export function inProgress(store: StorageLike, id: string): boolean {
   const s = readSave(store, id);
-  return s && !s.finishedAt && s.taps.length > 0 ? 'progress' : 'none';
+  return Boolean(s && !s.finishedAt && s.taps.length > 0);
 }
 
 export interface Opened {
@@ -92,7 +92,7 @@ export const LOAD_FAILED = "Couldn't load your game. Retry";
 
 export interface OpenDeps {
   loadLexicon(version: number): Promise<Lexicon>;
-  fetchBoard(date: string, version: number): Promise<BoardView>;
+  fetchBoard(id: string, version: number): Promise<BoardView>;
 }
 
 export const LOST_SAVE = "Couldn't restore your last game — starting fresh";
@@ -125,7 +125,7 @@ export async function openAttempt(store: StorageLike, current: BoardView, deps: 
   let board = current;
   let lexicon: Lexicon;
   try {
-    if (save.version !== current.version) board = await deps.fetchBoard(date, save.version);
+    if (save.version !== current.version) board = await deps.fetchBoard(current.id, save.version);
     lexicon = await deps.loadLexicon(board.version);
   } catch (e) {
     // The server saying the version or date is gone ends the save; a network or server failure keeps it for a retry.
@@ -141,9 +141,9 @@ export async function openAttempt(store: StorageLike, current: BoardView, deps: 
     if (won(end.state, fitTester(board.fit))) {
       assisted = true;
       finishedAt = Date.now();
-      const stats = loadStats(store);
-      const next = recordFinish(stats, { id: board.id, date, swaps: save.taps.length, assisted, practice: false, daily: false, at: finishedAt });
-      if (next !== stats) saveStats(store, next);
+      const progress = loadProgress(store);
+      const next = recordFinish(progress, { id: board.id, swaps: save.taps.length, assisted, at: finishedAt });
+      if (next !== progress) saveProgress(store, next);
     }
     writeSave(store, { ...save, assisted, ...(finishedAt ? { finishedAt } : {}) });
     store.removeItem(legacyKey(save.id));
@@ -154,7 +154,15 @@ export async function openAttempt(store: StorageLike, current: BoardView, deps: 
 /** In-memory fallback for browsers that block localStorage. */
 export function memoryStorage(): StorageLike {
   const m = new Map<string, string>();
-  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+  };
 }
 
 let browser: StorageLike | undefined;

@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import type { Db } from './db.ts';
 import { loadPacks, type PackStore } from './pocket-content.ts';
 import { dayOrdinal, isoOfOrdinal, replay, seasonDay, startOf, utcToday, won, type Difficulty, type Pack, type Tap } from '../shared/pocket.ts';
-import type { ArchiveEntry, BoardView, DailyView, DictionaryView, Reveal, Season } from '../shared/pocket-api.ts';
+import type { ArchiveEntry, BoardView, DailyView, DictionaryView, PathEntry, PathView, Reveal, Season } from '../shared/pocket-api.ts';
 
 /**
- * Pocket Letter daily API, under /pocket/api. No sign-in: everything here is open.
+ * Pocket Letter API, under /pocket/api. The path (every daily-pool board, all open) is what the app plays; the dated daily routes remain. No sign-in: everything here is open.
  * Par, routes and opening counts stay on the server until a replay of the player's taps wins.
  * The day boundary is UTC; the season starts on PL_SEASON_START (or the first boot's date).
  */
@@ -85,6 +85,23 @@ export function registerPocket(app: FastifyInstance, db: Db, opts: PocketOptions
     return v;
   };
 
+  // The path: Easy, then Medium, then Hard, each in pack order, numbered 1..N. Never ordered by par.
+  const paths = new WeakMap<Pack, PathEntry[]>();
+  const pathOf = (pack: Pack): PathEntry[] => {
+    let list = paths.get(pack);
+    if (!list) {
+      list = [];
+      for (const d of DIFFICULTIES) {
+        for (const p of pack.daily) {
+          if (p.difficulty !== d || !store.view(pack, p.id)) continue;
+          list.push({ id: p.id, n: list.length + 1, difficulty: d, theme: store.theme(pack, p.theme)?.name ?? p.theme });
+        }
+      }
+      paths.set(pack, list);
+    }
+    return list;
+  };
+
   app.register(
     async (api) => {
       api.setErrorHandler((err, _req, reply) => {
@@ -116,6 +133,20 @@ export function registerPocket(app: FastifyInstance, db: Db, opts: PocketOptions
       api.get<{ Params: { id: string } }>('/examples/:id', open, async (req) => {
         const ex = store.example(current(), req.params.id);
         return ex ?? fail(404, 'No such example.');
+      });
+
+      api.get('/path', open, async (): Promise<PathView> => {
+        const pack = current();
+        return { version: pack.version, boards: pathOf(pack) };
+      });
+
+      api.get<{ Params: { id: string }; Querystring: { v?: string } }>('/board/:id', open, async (req): Promise<BoardView> => {
+        const pack = req.query.v === undefined ? current() : store.get(Number(req.query.v));
+        const found = pack && ID_RE.test(req.params.id) ? store.find(pack, req.params.id) : undefined;
+        const view = pack && found?.kind === 'daily' ? store.view(pack, found.puzzle.id) : undefined;
+        const at = pack && view ? pathOf(pack).find((e) => e.id === view.id) : undefined;
+        if (!view || !at) return fail(404, 'No such puzzle.');
+        return { ...view, n: at.n };
       });
 
       api.get('/daily', open, async (): Promise<DailyView> => {
@@ -164,7 +195,7 @@ export function registerPocket(app: FastifyInstance, db: Db, opts: PocketOptions
         const pack = store.get(version);
         const found = pack && store.find(pack, id);
         if (!pack || !found || !store.view(pack, id)) return notSolved();
-        if (found.kind === 'duel' || (found.kind === 'daily' && !released(found.index))) return notSolved();
+        if (found.kind === 'duel') return notSolved();
         const accepted = new Set(store.theme(pack, found.puzzle.theme)?.accepted);
         const end = replay(startOf(found.puzzle), taps.map((t) => ({ row: t.row, col: t.col })), store.lexicon(pack));
         if (!end || !won(end.state, (w) => accepted.has(w))) return notSolved();

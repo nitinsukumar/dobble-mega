@@ -1,10 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { startOf, step, utcToday, type Tap } from '../shared/pocket.ts';
-import { dailyBoard, dailyRoute, example, lex, pack, packPresent, SKIP_REASON } from './pack.ts';
+import { startOf, step, type Tap } from '../shared/pocket.ts';
+import { example, lex, packPresent, pathBoard, pathBoards, pathRoute, SKIP_REASON } from './pack.ts';
 
 const BASE = 'http://127.0.0.1:8841/pocket';
 
@@ -31,14 +27,10 @@ async function play(page: Page, route: Tap[]) {
 }
 const rowsOf = (words: string[]) => words.join('');
 
-async function seasonDay(page: Page, base = BASE) {
-  return (await (await page.request.get(`${base}/api/season`)).json()) as { day: number; today: string; start: string };
-}
-
 test.describe('tutorial and example', () => {
   test('the bakery tutorial, tapped through to the win', async ({ page }) => {
     await fresh(page, { tutorialSeen: false });
-    await page.goto(`${BASE}/`); // not seen yet: Today sends a new player to the tutorial
+    await page.goto(`${BASE}/`); // not seen yet: the path sends a new player to the tutorial
     await expect(page).toHaveURL(/\/pocket\/learn$/);
     await expect(page.locator('.pl-theme-name')).toBeVisible();
     const solution = example('tutorial').solution;
@@ -51,9 +43,9 @@ test.describe('tutorial and example', () => {
     for (const t of solution) await tile(page, t).click();
     await expect(page.locator('.pl-win-line')).toHaveText(`You made all three fit in ${solution.length} swaps.`);
     await expect(page.locator('.pl-row.fits')).toHaveCount(3);
-    // Winning marks the tutorial as seen: Today now opens the daily.
+    // Winning marks the tutorial as seen: the front page is now the path, with Continue pointing at #1.
     await page.goto(`${BASE}/`);
-    await expect(page.locator('.pl-chip.day')).toContainText('Day');
+    await expect(page.getByRole('link', { name: 'Continue → #1' })).toBeVisible();
   });
 
   test('the animals example takes four swaps and refuses CAFL', async ({ page }) => {
@@ -107,14 +99,64 @@ test.describe('tutorial and example', () => {
   });
 });
 
-test.describe('the daily', () => {
-  test('a reload after move two restores the board', async ({ page }) => {
+const PROGRESS = 'pocket.progress.v1';
+type Stored = { solved: Record<string, { at: number; swaps: number; par: number | null; assisted: boolean }>; bestUnassisted: Record<string, number> };
+const progress = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"solved":{},"bestUnassisted":{}}') as Stored, PROGRESS);
+const chip = (page: Page) => page.locator('.pl-meta .pl-chip').first();
+const solvedHeader = (page: Page) => page.locator('.pl-prog');
+
+test.describe('the path', () => {
+  test('Continue opens #1, and solving it offers the next puzzle, which opens at once', async ({ page }) => {
     await fresh(page);
     await page.goto(`${BASE}/`);
+    await expect(solvedHeader(page)).toHaveText('0 of 600 solved · 0 perfect');
+    await page.getByRole('link', { name: 'Continue → #1' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pocket/play/${pathBoard(1).id}$`));
+    await expect(chip(page)).toHaveText('#1 · Easy');
+    await expect(page.locator('.pl-theme-name')).toBeVisible();
+    expect(await faces(page)).toBe(rowsOf(pathBoard(1).words));
+    // No daily, date or streak wording anywhere on the board page.
+    expect(await page.locator('.pl main').innerText()).not.toMatch(/daily|today|streak|\bDay \d/i);
+
+    await play(page, pathRoute(1));
+    await expect(page.locator('.pl-result')).toBeVisible();
+    const next = page.getByRole('link', { name: 'Next puzzle →' });
+    await expect(next).toBeVisible();
+    await next.click();
+    await expect(chip(page)).toHaveText('#2 · Easy', { timeout: 2000 });
+    await expect(page).toHaveURL(new RegExp(`/pocket/play/${pathBoard(2).id}$`));
+    expect(await faces(page)).toBe(rowsOf(pathBoard(2).words));
+    await expect(page.locator('.pl-count b')).toHaveText('0');
+  });
+
+  test('the path shows what is solved, and Continue moves on', async ({ page }) => {
+    await fresh(page);
+    await page.goto(`${BASE}/play/${pathBoard(1).id}`);
     await page.waitForSelector('.pl-tile');
-    const { day } = await seasonDay(page);
-    const route = dailyRoute(day);
-    expect(await faces(page)).toBe(rowsOf(dailyBoard(day).words));
+    await play(page, pathRoute(1));
+    await expect(page.locator('.pl-result')).toBeVisible();
+    await expect(page.locator('.pl-result .pl-badge.perfect:not(.pl-best-new)')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to path' }).click();
+    await expect(page).toHaveURL(/\/pocket\/$/);
+    await expect(solvedHeader(page)).toHaveText('1 of 600 solved · 1 perfect');
+    await expect(page.locator('.pl-node').first()).toHaveClass(/done/);
+    await expect(page.locator('.pl-node').first()).toHaveClass(/perfect/);
+    await expect(page.locator('.pl-node').first()).toContainText('★');
+    await expect(page.locator('.pl-node.next')).toHaveCount(1);
+    await expect(page.locator('.pl-node.next .pl-node-n')).toHaveText('2');
+    await expect(page.getByRole('link', { name: 'Continue → #2' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Easy 1\/250$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Hard 0\/100$/ })).toBeVisible();
+    // Every node is a comfortable tap target.
+    const small = await page.locator('.pl-node').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5; }).length);
+    expect(small).toBe(0);
+  });
+
+  test('a reload mid-board restores it, and it plays on to the end', async ({ page }) => {
+    await fresh(page);
+    await page.goto(`${BASE}/play/${pathBoard(1).id}`);
+    await page.waitForSelector('.pl-tile');
+    const route = pathRoute(1);
     await tile(page, route[0]).click();
     await tile(page, route[1]).click();
     await expect(page.locator('.pl-count b')).toHaveText('2');
@@ -125,44 +167,79 @@ test.describe('the daily', () => {
     expect(await faces(page)).toBe(before);
     await expect(page.locator('.pl-pocket-letter')).toHaveText(pocket);
     await expect(page.locator('.pl-count b')).toHaveText('2');
-    // ...and it plays on to the end from there.
+    // The path marks it as started.
+    await page.goto(`${BASE}/`);
+    await expect(page.locator('.pl-node.next')).toContainText('◐');
+    await page.getByRole('link', { name: 'Continue → #1' }).click();
+    await expect(page.locator('.pl-count b')).toHaveText('2');
     await play(page, route.slice(2));
     await expect(page.locator('.pl-result')).toBeVisible();
   });
 
-  test('a replay after the finish does not count a second completion', async ({ page }) => {
+  test('replaying a solved board does not change the solved count', async ({ page }) => {
     await fresh(page);
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/play/${pathBoard(1).id}`);
     await page.waitForSelector('.pl-tile');
-    const { day } = await seasonDay(page);
-    const route = dailyRoute(day);
+    const route = pathRoute(1);
     await play(page, route);
     await expect(page.locator('.pl-result')).toBeVisible();
-    const stats = () => page.evaluate(() => JSON.parse(localStorage.getItem('pocket.stats.v1') ?? '{}'));
-    const first = await stats();
-    expect(Object.keys(first.completed)).toHaveLength(1);
-    expect(first.streak.current).toBe(1);
+    const first = await progress(page);
+    expect(Object.keys(first.solved)).toEqual([pathBoard(1).id]);
     await page.getByRole('button', { name: 'Play again' }).click();
     await expect(page.locator('.pl-chip.practice')).toBeVisible();
     await play(page, route);
     await expect(page.locator('.pl-result .pl-badge', { hasText: 'Practice' })).toBeVisible();
-    expect(await stats()).toEqual(first);
-    // A reload after the finish still shows one completion.
-    await page.reload();
-    expect(Object.keys((await stats()).completed)).toHaveLength(1);
+    const again = await progress(page);
+    expect(Object.keys(again.solved)).toHaveLength(1);
+    expect(again.solved[pathBoard(1).id].at).toBe(first.solved[pathBoard(1).id].at);
+    // After a reload the board still counts once, and the path says so.
+    await page.goto(`${BASE}/`);
+    await expect(solvedHeader(page)).toContainText('1 of 600 solved');
   });
 
-  test('solo assistance: undo marks the result "Used help"', async ({ page }) => {
+  test('an undo-assisted solve is solved, not perfect', async ({ page }) => {
     await fresh(page);
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/play/${pathBoard(1).id}`);
     await page.waitForSelector('.pl-tile');
-    const { day } = await seasonDay(page);
-    const route = dailyRoute(day);
+    const route = pathRoute(1);
     await tile(page, route[0]).click();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.pl-count b')).toHaveText('0');
     await play(page, route);
     await expect(page.locator('.pl-result .pl-badge', { hasText: 'Used help' })).toBeVisible();
+    await expect(page.locator('.pl-result .pl-badge.perfect:not(.pl-best-new)')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to path' }).click();
+    await expect(solvedHeader(page)).toHaveText('1 of 600 solved · 0 perfect');
+    await expect(page.locator('.pl-node').first()).toHaveClass(/solved/);
+    await expect(page.locator('.pl-node').first()).not.toHaveClass(/perfect/);
+    await expect(page.locator('.pl-node').first()).toContainText('✓');
+  });
+
+  test('every puzzle is open: a Hard node opens, and old routes go home', async ({ page }) => {
+    await fresh(page);
+    await page.goto(`${BASE}/`);
+    await page.getByRole('button', { name: /^Hard/ }).click();
+    const first = pathBoards().filter((p) => p.difficulty === 'hard')[0];
+    expect(pathBoard(501).id).toBe(first.id);
+    await page.getByRole('link', { name: /^Puzzle 501, Hard/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/pocket/play/${first.id}$`));
+    await expect(chip(page)).toHaveText('#501 · Hard');
+    expect(await faces(page)).toBe(rowsOf(first.words));
+    // The last one too.
+    await page.goto(`${BASE}/play/${pathBoard(600).id}`);
+    await expect(chip(page)).toHaveText('#600 · Hard');
+    // The archive and dated play routes are gone: both land on the path.
+    await page.goto(`${BASE}/archive`);
+    await expect(page).toHaveURL(/\/pocket\/$/);
+    await page.goto(`${BASE}/play/2026-01-01`);
+    await expect(page).toHaveURL(/\/pocket\/$/);
+    await expect(page.getByRole('link', { name: 'Continue → #1' })).toBeVisible();
+  });
+
+  test('a duel board is not on the path', async ({ page }) => {
+    await fresh(page);
+    const r = await page.request.get(`${BASE}/api/board/DUEL-001`);
+    expect(r.status()).toBe(404);
   });
 });
 
@@ -185,60 +262,3 @@ for (const width of [320, 390, 430]) {
     }
   });
 }
-
-test.describe('UTC rollover', () => {
-  let proc: ChildProcess | null = null;
-  let dir = '';
-  test.afterEach(() => {
-    proc?.kill();
-    proc = null;
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  });
-
-  test('an attempt started before midnight stays bound to its day, and the next day shows the new board', async ({ page }) => {
-    test.setTimeout(120_000);
-    const PORT = 8843;
-    const base = `http://127.0.0.1:${PORT}/pocket`;
-    // The server believes it is 14 s before midnight UTC and the clock runs on from there; the page clock matches.
-    const midnight = (Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000;
-    const fakeStart = midnight - 14_000;
-    dir = mkdtempSync(join(tmpdir(), 'pocket-e2e-roll-'));
-    const { LOG_LEVEL: _l, ...env } = process.env;
-    proc = spawn('node', ['--disable-warning=ExperimentalWarning', 'server/index.ts'], {
-      env: { ...env, NODE_ENV: 'test', PORT: String(PORT), HOST: '127.0.0.1', DB_FILE: join(dir, 'roll.db'), PL_SEASON_START: utcToday(fakeStart), PL_FAKE_NOW: String(fakeStart) },
-      stdio: 'ignore',
-    });
-    const bootedAt = Date.now();
-    await expect.poll(async () => (await page.request.get(`${base}/api/season`).catch(() => null))?.ok() ?? false, { timeout: 20_000 }).toBe(true);
-    const fakeNow = fakeStart + (Date.now() - bootedAt);
-    expect(utcToday(fakeNow)).toBe(utcToday(fakeStart)); // still before midnight when the page opens
-
-    await fresh(page);
-    await page.clock.install({ time: new Date(fakeNow) });
-    await page.goto(`${base}/`);
-    await page.waitForSelector('.pl-tile');
-    await expect(page.locator('.pl-chip.day')).toHaveText('Day 1');
-    const route = dailyRoute(1);
-    expect(await faces(page)).toBe(rowsOf(dailyBoard(1).words));
-    await tile(page, route[0]).click();
-    await tile(page, route[1]).click();
-    await expect(page.locator('.pl-count b')).toHaveText('2');
-
-    // Cross midnight on the server without a restart.
-    await expect.poll(async () => (await seasonDay(page, base)).day, { timeout: 40_000, intervals: [500] }).toBe(2);
-
-    // The attempt that began on day 1 is still day 1's board, with its two swaps.
-    await page.reload();
-    await expect(page.locator('.pl-banner')).toContainText("You're finishing");
-    await expect(page.locator('.pl-chip.day')).toHaveText('Day 1');
-    await expect(page.locator('.pl-count b')).toHaveText('2');
-    expect(await faces(page)).not.toBe(rowsOf(dailyBoard(1).words)); // two swaps in, not a fresh board
-
-    // Choosing today's board shows the new day, untouched.
-    await page.getByRole('button', { name: "Go to today's board" }).click();
-    await expect(page.locator('.pl-chip.day')).toHaveText('Day 2');
-    await expect(page.locator('.pl-count b')).toHaveText('0');
-    expect(await faces(page)).toBe(rowsOf(dailyBoard(2).words));
-    expect(pack).not.toBeNull();
-  });
-});

@@ -19,8 +19,10 @@ export function routeOf(p: Pick<Puzzle, 'words' | 'pocket' | 'theme'>): Tap[] {
   return route;
 }
 
-export const dailyRoute = (day: number) => routeOf(pack!.daily[day - 1]);
-export const dailyBoard = (day: number) => pack!.daily[day - 1];
+/** The path as the app lays it out: Easy, Medium, Hard, each in pack order. `pathBoard(1)` is "#1". */
+export const pathBoards = (): Puzzle[] => (['easy', 'medium', 'hard'] as const).flatMap((d) => pack!.daily.filter((p) => p.difficulty === d));
+export const pathBoard = (n: number) => pathBoards()[n - 1];
+export const pathRoute = (n: number) => routeOf(pathBoard(n));
 export const example = (id: string) => pack!.examples.find((e) => e.id === id)!;
 
 /** The board as a duel page shows it: rows read off the tiles, the pocket off the pocket tile. */

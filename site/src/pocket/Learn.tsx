@@ -49,7 +49,7 @@ export function LearnPage() {
               <div className="pl-win">
                 <p className="pl-win-line">You made all three fit in {g.moves.length} swaps.</p>
                 <Link href="/" className="pl-btn primary">
-                  Play today's puzzle
+                  Start the puzzles
                 </Link>
                 <Link href="/example/animals" className="pl-btn">
                   Try the animals example
@@ -86,7 +86,7 @@ export function ExamplePage() {
                     Solved in {g.moves.length}. Par {loaded.board.par}.
                   </p>
                   <Link href="/" className="pl-btn primary">
-                    Play today's puzzle
+                    Start the puzzles
                   </Link>
                   <Link href="/help" className="pl-btn">
                     How it works

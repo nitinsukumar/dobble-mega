@@ -152,8 +152,8 @@ function Hub() {
             <div className="tile-text">
               <h2>Pocket Letter</h2>
               <p>Three words. One letter in your pocket. Make all three fit the theme.</p>
-              <p className="tile-status">A new board every day · duel a friend</p>
-              <span className="tile-go">Play today’s board</span>
+              <p className="tile-status">600 puzzles, all open. Play as many as you like · duel a friend.</p>
+              <span className="tile-go">Play</span>
             </div>
           </a>
         </div>

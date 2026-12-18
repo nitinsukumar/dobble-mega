@@ -1,6 +1,6 @@
 import { fitHash, type IsFit, type Lexicon } from '../../../shared/pocket.ts';
 import type { CreateRes, JoinRes } from '../../../shared/pocket-duel.ts';
-import type { ArchiveEntry, BoardView, DailyView, DictionaryView, ExampleView, Reveal, Season } from '../../../shared/pocket-api.ts';
+import type { BoardView, DictionaryView, ExampleView, PathView, Reveal } from '../../../shared/pocket-api.ts';
 
 export type * from '../../../shared/pocket-api.ts';
 
@@ -33,18 +33,45 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const pl = {
-  season: () => call<Season>('/season'),
   dictionary: (version?: number) => call<DictionaryView>(`/dictionary${version === undefined ? '' : `?v=${version}`}`),
   example: (id: string) => call<ExampleView>(`/examples/${encodeURIComponent(id)}`),
-  daily: () => call<DailyView>('/daily'),
-  day: (date: string, version?: number) => call<BoardView>(`/daily/${date}${version === undefined ? '' : `?v=${version}`}`),
-  archive: (difficulty?: string) => call<ArchiveEntry[]>(`/archive${difficulty ? `?difficulty=${difficulty}` : ''}`),
+  path: () => call<PathView>('/path'),
+  board: (id: string, version?: number) => call<BoardView>(`/board/${encodeURIComponent(id)}${version === undefined ? '' : `?v=${version}`}`),
   reveal: (body: { id: string; version: number; taps: { row: number; col: number }[] }) =>
     call<Reveal>('/reveal', { method: 'POST', body: JSON.stringify(body) }),
   createDuel: (name: string) => call<CreateRes>('/duel', { method: 'POST', body: JSON.stringify({ name }) }),
   joinDuel: (code: string, name: string, seatToken?: string) =>
     call<JoinRes>(`/duel/${encodeURIComponent(code)}/join`, { method: 'POST', body: JSON.stringify({ name, seatToken }) }),
 };
+
+let pathP: Promise<PathView> | undefined;
+/** The path, fetched once and kept for the session. */
+export function loadPath(): Promise<PathView> {
+  if (!pathP) {
+    pathP = pl.path();
+    pathP.catch(() => (pathP = undefined));
+  }
+  return pathP;
+}
+
+const boards = new Map<string, Promise<BoardView>>();
+/** A path board at the current pack version, fetched once; prefetch fills this so the next tap is instant. */
+export function loadBoard(id: string): Promise<BoardView> {
+  let p = boards.get(id);
+  if (!p) {
+    p = pl.board(id);
+    p.catch(() => boards.delete(id));
+    boards.set(id, p);
+  }
+  return p;
+}
+
+/** Warms a board and its dictionary in the background; failures are silent (the real load will retry). */
+export function prefetchBoard(id: string): void {
+  loadBoard(id)
+    .then((b) => loadLexicon(b.version))
+    .catch(() => {});
+}
 
 const lexicons = new Map<number, Promise<Lexicon>>();
 /** The play dictionary for a pack version, fetched once and kept for the session. */

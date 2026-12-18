@@ -1,31 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { sfx } from '../../../web/src/sound.ts';
-import { pl, type BoardView } from './api.ts';
+import { pl, prefetchBoard, type BoardView, type PathEntry } from './api.ts';
+import { LEVEL } from './Path.tsx';
 import { requestHint } from './hint.ts';
 import { PlayView } from './Play.tsx';
 import { Result, type RevealState } from './Result.tsx';
 import { appStorage, writeSave, type Opened } from './save.ts';
-import { liveStreak, loadStats, recordFinish, saveStats } from './stats.ts';
+import { loadProgress, nextUnsolved, recordFinish, recordPar, saveProgress, tally } from './progress.ts';
 import { usePocketGame } from './useGame.ts';
 
 const WIN_BEAT_MS = 900;
-const CHIP: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 type Ask = null | 'hint' | 'restart';
 
 interface RunProps {
   opened: Opened;
-  /** 'daily' is today's board from the front page; 'archive' never touches the streak */
-  kind: 'daily' | 'archive';
-  today: string;
+  /** the whole path, in order: for the board's number and for what comes next */
+  path: PathEntry[];
   onAgain(): void;
-  /** set while finishing an earlier day's board on the front page */
-  onToday?(): void;
 }
 
 /** Plays one attempt at a board: saves after every legal move, owns the hint, and shows the result after the win beat. */
-function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
+function Run({ opened, path, onAgain }: RunProps) {
   const { board, lexicon } = opened;
   const store = appStorage();
   const g = usePocketGame(board, lexicon, opened.taps);
@@ -38,8 +35,9 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
   const [hint, setHint] = useState<{ used: boolean; row: number | null; at: string; text: string }>({ used: false, row: null, at: '', text: '' });
   const [showResult, setShowResult] = useState(false);
   const [reveal, setReveal] = useState<RevealState>({ status: 'loading' });
-  const [stats, setStats] = useState(() => loadStats(store));
+  const [progress, setProgress] = useState(() => loadProgress(store));
   const [newBest, setNewBest] = useState(false);
+  const [firstSolve, setFirstSolve] = useState(false);
   const finishedAt = useRef(opened.finishedAt ?? 0);
   const timer = useRef(0);
   const tapsKey = JSON.stringify(g.taps);
@@ -54,7 +52,16 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
   const fetchReveal = (taps = g.taps) => {
     setReveal({ status: 'loading' });
     pl.reveal({ id: board.id, version: board.version, taps })
-      .then((data) => setReveal({ status: 'ok', data }))
+      .then((data) => {
+        setReveal({ status: 'ok', data });
+        // Par is known only now: keep it so the path can mark a perfect board.
+        const cur = loadProgress(store);
+        const next = recordPar(cur, board.id, data.par);
+        if (next !== cur) {
+          saveProgress(store, next);
+          setProgress(next);
+        }
+      })
       .catch(() => setReveal({ status: 'offline' }));
   };
 
@@ -64,13 +71,12 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
     if (!finishedAt.current) {
       finishedAt.current = Date.now();
       persist();
-      const next = recordFinish(stats, { id: board.id, date: board.date ?? '', swaps: g.moves.length, assisted, practice, daily: kind === 'daily', at: finishedAt.current });
-      if (next !== stats) {
-        saveStats(store, next);
-        setStats(next);
-        const before = stats.bestUnassisted[board.id];
-        setNewBest(next.bestUnassisted[board.id] !== before);
-      }
+      const cur = loadProgress(store);
+      const next = recordFinish(cur, { id: board.id, swaps: g.moves.length, assisted, at: finishedAt.current });
+      if (next !== cur) saveProgress(store, next);
+      setProgress(next);
+      setFirstSolve(!cur.solved[board.id]);
+      setNewBest(next.bestUnassisted[board.id] !== cur.bestUnassisted[board.id]);
     }
     fetchReveal();
     timer.current = window.setTimeout(() => {
@@ -123,14 +129,27 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
 
   const hintRow = hint.row !== null && hint.at === stateKey && !g.won ? hint.row : null;
   const hintText = g.won ? '' : hint.row !== null && hint.at !== stateKey ? '' : hint.text;
-  const streak = kind === 'daily' && stats.streak.lastDate ? liveStreak(stats, today) : null;
+  const here = path.find((e) => e.id === board.id);
+  const level = board.difficulty ?? here?.difficulty;
+  const number = here?.n ?? board.n;
+  // What the result offers: the next unsolved board after this one, warmed up as soon as the win is known.
+  const next = g.won ? nextUnsolved(path, progress, board.id) : null;
+  const nextId = next?.id;
+  useEffect(() => {
+    if (nextId) prefetchBoard(nextId);
+  }, [nextId]);
+  const section = level ? tally(path, progress, level) : null;
+  const total = tally(path, progress);
 
   const meta = (
     <div className="pl-meta">
-      {board.difficulty && <span className={`pl-chip ${board.difficulty}`}>{CHIP[board.difficulty]}</span>}
-      {board.day !== undefined && <span className="pl-chip day">Day {board.day}</span>}
+      {level && (
+        <span className={`pl-chip ${level}`}>
+          {number !== undefined ? `#${number} · ` : ''}
+          {LEVEL[level]}
+        </span>
+      )}
       {practice && <span className="pl-chip practice">Practice</span>}
-      {streak !== null && streak > 0 && !showResult && <span className="pl-chip day">Streak {streak}</span>}
     </div>
   );
 
@@ -213,12 +232,18 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
             rows={[g.state[0], g.state[1], g.state[2]]}
             pockets={[board.pocket, ...g.moves.map((m) => m.out)]}
             reveal={reveal}
-            streak={streak}
-            best={stats.bestUnassisted[board.id] ?? null}
+            best={progress.bestUnassisted[board.id] ?? null}
             newBest={newBest}
+            next={next}
+            celebrate={
+              firstSolve && total.total > 0 && total.solved === total.total
+                ? `All ${total.total} solved!`
+                : firstSolve && section && level && section.solved === section.total
+                  ? `${LEVEL[level]} complete!`
+                  : null
+            }
             onRetry={() => fetchReveal()}
             onAgain={onAgain}
-            onToday={onToday}
           />
         )
       }
@@ -228,13 +253,11 @@ function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
 
 export interface AttemptProps {
   opened: Opened;
-  kind: 'daily' | 'archive';
-  today: string;
-  onToday?(): void;
+  path: PathEntry[];
 }
 
 /** Wraps Run so "Play again" can start a fresh practice attempt from the original board. */
-export function Attempt({ opened, kind, today, onToday }: AttemptProps) {
+export function Attempt({ opened, path }: AttemptProps) {
   const [run, setRun] = useState({ n: 0, opened });
   const again = () => {
     const b: BoardView = run.opened.board;
@@ -244,5 +267,5 @@ export function Attempt({ opened, kind, today, onToday }: AttemptProps) {
     window.scrollTo?.({ top: 0 });
   };
   // Keyed by board id, version and run: a new board, or a replay, is a new game.
-  return <Run key={`${opened.board.id}:${opened.board.version}:${run.n}`} opened={run.opened} kind={kind} today={today} onAgain={again} onToday={onToday} />;
+  return <Run key={`${opened.board.id}:${opened.board.version}:${run.n}`} opened={run.opened} path={path} onAgain={again} />;
 }

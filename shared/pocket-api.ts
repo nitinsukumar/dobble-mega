@@ -16,6 +16,8 @@ export interface BoardView {
   day?: number;
   /** UTC date of the daily, YYYY-MM-DD */
   date?: string;
+  /** 1-based place on the path (path boards only) */
+  n?: number;
   /** Accepted words reach the client only as salted hashes: fitHash(salt, word). */
   fit: { salt: string; hashes: string[] };
 }
@@ -40,3 +42,7 @@ export interface Season { version: number; start: string; today: string; day: nu
 export interface DictionaryView { version: number; words: string[] }
 export type DailyView = BoardView | { status: 'before'; start: string } | { status: 'complete' };
 export interface ArchiveEntry { id: string; day: number; date: string; difficulty: Difficulty; theme: string }
+
+/** One stop on the path. No words, par, solution or openings: just where it sits and what it is called. */
+export interface PathEntry { id: string; n: number; difficulty: Difficulty; theme: string }
+export interface PathView { version: number; boards: PathEntry[] }

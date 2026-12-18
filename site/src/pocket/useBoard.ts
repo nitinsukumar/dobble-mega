@@ -47,5 +47,5 @@ export function useAsync<T>(load: () => Promise<T>, key: string): { data: T | nu
 
 /** Opens a board for play: restores its save, or migrates a v1 one. */
 export function openBoard(board: BoardView): Promise<Opened> {
-  return openAttempt(appStorage(), board, { loadLexicon, fetchBoard: pl.day });
+  return openAttempt(appStorage(), board, { loadLexicon, fetchBoard: pl.board });
 }

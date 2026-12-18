@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import { shareText } from '../../../shared/pocket.ts';
-import type { BoardView, Reveal } from './api.ts';
+import type { BoardView, PathEntry, Reveal } from './api.ts';
 import { copyText, shareOrCopy } from './share.ts';
 
 export type RevealState = { status: 'loading' } | { status: 'ok'; data: Reveal } | { status: 'offline' };
@@ -16,16 +16,16 @@ export interface ResultProps {
   /** the pocket's journey: the starting letter, then the letter picked up after each swap */
   pockets: string[];
   reveal: RevealState;
-  /** consecutive daily finishes; null until the first daily finish */
-  streak: number | null;
   /** your lowest unassisted swap count on this board, if any */
   best: number | null;
   /** this finish just set it */
   newBest: boolean;
+  /** the next unsolved board after this one on the path, wrapping; null when every board is solved */
+  next: PathEntry | null;
+  /** a first solve that finished a section or the whole path: "Easy complete!" */
+  celebrate: string | null;
   onRetry(): void;
   onAgain(): void;
-  /** when finishing an earlier day's board: the way on to today's */
-  onToday?(): void;
 }
 
 /** A short-lived message under the buttons. */
@@ -43,7 +43,7 @@ function useToast(): [string, (msg: string) => void] {
   ];
 }
 
-export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, streak, best, newBest, onRetry, onAgain, onToday }: ResultProps) {
+export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, best, newBest, next, celebrate, onRetry, onAgain }: ResultProps) {
   const [toast, say] = useToast();
   const [pasteText, setPasteText] = useState('');
   const [showPockets, setShowPockets] = useState(0);
@@ -72,6 +72,11 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
 
   return (
     <div className="pl-result" role="region" aria-label="Result">
+      {celebrate && (
+        <p className="pl-celebrate" role="status">
+          {celebrate}
+        </p>
+      )}
       <p className="pl-result-line" aria-live="polite">
         <span className="pl-r1">
           Solved in <b>{swaps}</b>
@@ -100,11 +105,11 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
         </p>
       )}
       <p className="pl-badges">
-        {par?.best && <span className="pl-badge perfect">Perfect</span>}
+        {par?.best && !assisted && <span className="pl-badge perfect">Perfect</span>}
         {assisted && <span className="pl-badge">Used help</span>}
         {practice && <span className="pl-badge">Practice</span>}
       </p>
-      {practice && <p className="pl-note">Practice runs don't count toward your streak.</p>}
+      {practice && <p className="pl-note">A practice run: your first solve already counts.</p>}
       {par && par.legalOpenings !== undefined && par.optimalOpenings !== undefined && (
         <p className="pl-note">
           {par.optimalOpenings} of {par.legalOpenings} opening moves keep par in reach.
@@ -116,20 +121,15 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
           {newBest && <span className="pl-badge perfect pl-best-new"> New best!</span>}
         </p>
       )}
-      {streak !== null && streak > 0 && (
-        <p className="pl-streak">
-          Streak <b>{streak}</b> {streak === 1 ? 'day' : 'days'}
-        </p>
-      )}
 
       <div className="pl-result-actions">
-        {onToday && (
-          <button type="button" className="pl-btn primary pl-wide" onClick={onToday}>
-            Play today's board
-          </button>
+        {next && (
+          <Link href={`/play/${next.id}`} className="pl-btn primary pl-wide">
+            Next puzzle →
+          </Link>
         )}
         {par && (
-          <button type="button" className={`pl-btn${onToday ? '' : ' primary'}`} onClick={share}>
+          <button type="button" className="pl-btn" onClick={share}>
             Share
           </button>
         )}
@@ -139,8 +139,8 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
         <button type="button" className="pl-btn" onClick={onAgain}>
           Play again
         </button>
-        <Link href="/archive" className="pl-btn">
-          Archive
+        <Link href="/" className={`pl-btn${next ? '' : ' primary'}`}>
+          Back to path
         </Link>
       </div>
       <p className="pl-toast" role="status">
