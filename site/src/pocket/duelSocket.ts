@@ -23,6 +23,8 @@ export interface DuelSocket {
   send(a: Action): string | null;
   /** takes the seat back after another tab took it, and reconnects */
   reconnect(): void;
+  /** a send failed: connect now rather than wait out the backoff */
+  nudge(): void;
   close(): void;
 }
 
@@ -66,13 +68,18 @@ declare global {
 const wsUrl = (code: string, token: string) =>
   `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/pocket/ws?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`;
 
-/** One room's WebSocket: reconnects with backoff, and tells the caller what it hears. */
+const PROBE_WAIT_MS = 2000;
+const WATCHDOG_MS = 25_000;
+
+/** One room's WebSocket: reconnects with backoff, notices a dead connection, and tells the caller what it hears. */
 export function openDuelSocket(o: DuelSocketOptions): DuelSocket {
   let ws: WebSocket | null = null;
   let attempt = 0;
   let timer = 0;
+  let probeTimer = 0;
   let stopped = false;
   let heard = false;
+  let lastRx = performance.now();
   /** a bid sent but not yet answered: sent again after a reconnect (the server counts an action id once) */
   let pendingBid: ClientMsg | null = null;
   const test: TestHandle | null = EXPOSE_FOR_TESTS ? { lastSent: null, raw: (m) => ws?.send(JSON.stringify(m)), drop: () => ws?.close() } : null;
@@ -84,17 +91,22 @@ export function openDuelSocket(o: DuelSocketOptions): DuelSocket {
     const sock = new WebSocket(wsUrl(o.code, o.token));
     ws = sock;
     sock.onopen = () => {
+      if (ws !== sock) return;
       attempt = 0;
+      lastRx = performance.now();
       o.onLink('open');
       if (pendingBid && sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(pendingBid));
     };
     sock.onmessage = (e) => {
+      if (ws !== sock) return;
+      lastRx = performance.now();
       let m: ServerMsg;
       try {
         m = JSON.parse(String(e.data));
       } catch {
         return;
       }
+      if (m.t === 'ping') return;
       if (m.t === 'view') heard = true;
       if ((m.t === 'ack' || m.t === 'reject' || m.t === 'error') && m.actionId && pendingBid && 'actionId' in pendingBid && m.actionId === pendingBid.actionId) pendingBid = null;
       if (m.t === 'error' && m.code === 'invalid' && !heard && !m.actionId) {
@@ -116,6 +128,45 @@ export function openDuelSocket(o: DuelSocketOptions): DuelSocket {
       timer = window.setTimeout(connect, backoffMs(attempt++));
     };
   };
+
+  /** Throws the current socket away and connects again at once. */
+  const restart = () => {
+    if (stopped) return;
+    clearTimeout(timer);
+    const old = ws;
+    ws = null;
+    old?.close();
+    attempt = 0;
+    connect();
+  };
+  /** Connects now if nothing is connected or connecting (skips the backoff wait). */
+  const nudge = () => {
+    if (stopped || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return;
+    clearTimeout(timer);
+    connect();
+  };
+  /** Back from another app: ask the server anything; no answer in two seconds means the socket is dead. */
+  const probe = () => {
+    if (stopped) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return nudge();
+    const sent = performance.now();
+    ws.send('{"t":"ping"}');
+    clearTimeout(probeTimer);
+    probeTimer = window.setTimeout(() => {
+      if (lastRx < sent) restart();
+    }, PROBE_WAIT_MS);
+  };
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') probe();
+  };
+  const onOnline = () => (ws && ws.readyState === WebSocket.OPEN ? restart() : nudge());
+  // The server pings every 10 s: silence for 25 s on an open socket means it is gone.
+  const watchdog = window.setInterval(() => {
+    if (!stopped && ws && ws.readyState === WebSocket.OPEN && performance.now() - lastRx > WATCHDOG_MS) restart();
+  }, 5000);
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onOnline);
+  window.addEventListener('pageshow', probe);
   connect();
 
   return {
@@ -128,18 +179,19 @@ export function openDuelSocket(o: DuelSocketOptions): DuelSocket {
       ws.send(JSON.stringify(msg));
       return actionId;
     },
+    nudge,
     reconnect() {
-      clearTimeout(timer);
       stopped = false;
-      attempt = 0;
-      const old = ws;
-      ws = null;
-      old?.close();
-      connect();
+      restart();
     },
     close() {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(probeTimer);
+      clearInterval(watchdog);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('pageshow', probe);
       const old = ws;
       ws = null;
       old?.close();

@@ -50,6 +50,8 @@ export interface DuelView {
   scores: [number, number];
   /** absolute ms; the client works out the time left from deadline - serverNow */
   deadline: number | null;
+  /** how long the current phase runs in all (what the ring starts from); null when there is no deadline */
+  phaseMs: number | null;
   serverNow: number;
   /** the current round's board, from bidding on */
   board: BoardView | null;
@@ -83,6 +85,9 @@ export type ClientMsg =
   | { t: 'concede'; roundId: number; actionId: string }
   | { t: 'rematch'; actionId: string };
 
+/** A liveness probe, outside the action protocol (no action id); the server answers with a ping. */
+export type ClientPing = { t: 'ping' };
+
 export type ServerMsg =
   | { t: 'view'; view: DuelView }
   | { t: 'ack'; actionId: string; duplicate?: true }
@@ -92,7 +97,9 @@ export type ServerMsg =
   | { t: 'taken' }
   | { t: 'expired' }
   /** the rematch room; your seat token works there */
-  | { t: 'rematch'; code: string };
+  | { t: 'rematch'; code: string }
+  /** keepalive, every 10 s and in answer to a client ping */
+  | { t: 'ping' };
 
 export interface CreateRes { code: string; seatToken: string }
 export interface JoinRes { seatToken: string; seat: Seat }

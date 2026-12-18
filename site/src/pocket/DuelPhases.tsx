@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { startOf } from '../../../shared/pocket.ts';
 import type { DuelView, Seat } from '../../../shared/pocket-duel.ts';
 import { MAX_BID, MIN_BID } from '../../../shared/pocket-duel.ts';
 import { sfx } from '../../../web/src/sound.ts';
 import type { BoardView } from './api.ts';
 import { Board } from './Board.tsx';
-import { BidCard, Pips, Ring, useDeadline, useTicks } from './DuelBits.tsx';
-import { fitMarks, swapsLeft } from './duelModel.ts';
+import { BidCard, Countdown, Pips, Ring } from './DuelBits.tsx';
+import { fitMarks, rebase } from './duelModel.ts';
 import type { DuelApi } from './useDuel.ts';
 
 export interface PhaseProps {
@@ -32,8 +32,10 @@ export function ThemeHead({ board }: { board: BoardView }) {
 }
 
 /** The board as dealt, with nothing marked: bidding and the reveal never show whether a row fits. */
+const NOOP = () => {};
 function UntouchedBoard({ board, label }: { board: BoardView; label: string }) {
-  return <Board state={startOf(board)} fit={NONE} onTap={() => {}} disabled quiet label={label} />;
+  const state = useMemo(() => startOf(board), [board.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Board state={state} fit={NONE} onTap={NOOP} disabled quiet label={label} />;
 }
 
 // ---------------------------------------------------------------- bidding
@@ -72,9 +74,8 @@ function Stepper({ value, onChange }: { value: number; onChange(n: number): void
 
 export function Bidding({ view, board, receivedAt, api }: PhaseProps) {
   const [pick, setPick] = useState(5);
-  const { ms, total } = useDeadline(view.deadline, view.serverNow, receivedAt);
-  useTicks(ms, view.yourBid === null);
-  const locked = view.yourBid !== null;
+  const mine = view.yourBid ?? api.state.bidPending?.n ?? null;
+  const locked = mine !== null;
   const theyLocked = view.opponentBid === 'submitted';
   const lock = () => {
     sfx.unlock();
@@ -84,7 +85,7 @@ export function Bidding({ view, board, receivedAt, api }: PhaseProps) {
   return (
     <section className="pl-play pl-compact" aria-label={`Round ${view.round + 1}: bidding`}>
       <div className="pl-duel-top">
-        <Ring ms={ms} total={total} label="Time to bid" />
+        <Ring deadline={view.deadline} serverNow={view.serverNow} receivedAt={receivedAt} phaseMs={view.phaseMs} label="Time to bid" ticks={!locked} />
         <div className="pl-duel-top-text">
           <p className="pl-kicker">Round {view.round + 1} of {view.rounds}</p>
           <p className={`pl-opp${theyLocked ? ' locked' : ''}`} role="status">
@@ -97,7 +98,7 @@ export function Bidding({ view, board, receivedAt, api }: PhaseProps) {
       {locked ? (
         <div className="pl-locked" role="status">
           <p className="pl-locked-n">
-            <span aria-hidden="true">✓</span> Locked at <b>{view.yourBid}</b>
+            <span aria-hidden="true">✓</span> Locked at <b>{mine}</b>
           </p>
           <p className="pl-muted">{theyLocked ? 'Revealing…' : `Waiting for ${oppName(view)}…`}</p>
         </div>
@@ -120,20 +121,11 @@ export function Bidding({ view, board, receivedAt, api }: PhaseProps) {
 export function Reveal({ view, board, receivedAt }: PhaseProps) {
   const rv = view.reveal!;
   const [flipped, setFlipped] = useState(false);
-  const { ms } = useDeadline(rv.startsAt, view.serverNow, receivedAt);
-  const n = ms === null ? 0 : Math.ceil(ms / 1000);
-  const heard = useRef(0);
   useEffect(() => {
     sfx.reveal();
     const id = window.setTimeout(() => setFlipped(true), 60);
     return () => clearTimeout(id);
   }, []);
-  useEffect(() => {
-    if (n >= 1 && n <= 3 && n !== heard.current) {
-      heard.current = n;
-      sfx.count(n === 1);
-    }
-  }, [n]);
   const me = view.you;
   const them = otherSeat(me);
   const mine = view.yourBid;
@@ -159,14 +151,12 @@ export function Reveal({ view, board, receivedAt }: PhaseProps) {
       <ThemeHead board={board} />
       <div className="pl-stage">
         <UntouchedBoard board={board} label={`${board.theme.name} board, about to start`} />
-        {n >= 1 && n <= 3 && (
-          <div className="pl-overlay" aria-hidden="true">
-            <p className="pl-overlay-sub">{rv.mode === 'equal' ? 'Same bid — race on your own boards!' : rv.prover === me ? 'Prove it!' : 'Get ready to watch'}</p>
-            <b key={n} className="pl-count-n">
-              {n}
-            </b>
-          </div>
-        )}
+        <Countdown
+          startsAt={rv.startsAt}
+          serverNow={view.serverNow}
+          receivedAt={receivedAt}
+          caption={rv.mode === 'equal' ? 'Same bid — race on your own boards!' : rv.prover === me ? 'Prove it!' : 'Get ready to watch'}
+        />
       </div>
     </section>
   );
@@ -190,10 +180,29 @@ function GoFlash() {
 
 function Concede({ onConcede }: { onConcede(): void }) {
   const [ask, setAsk] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  // Focus moves into the dialog when it opens and back to Concede when it closes without conceding.
+  useEffect(() => {
+    if (ask) first.current?.focus();
+    else if (was.current) opener.current?.focus();
+    was.current = ask;
+  }, [ask]);
   return ask ? (
-    <div className="pl-confirm" role="alertdialog" aria-label="Concede this round">
+    <div
+      className="pl-confirm"
+      role="alertdialog"
+      aria-label="Concede this round"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setAsk(false);
+        }
+      }}
+    >
       <p>Give this round to your friend?</p>
-      <button type="button" className="pl-btn primary" onClick={onConcede}>
+      <button type="button" ref={first} className="pl-btn primary" onClick={onConcede}>
         Yes, concede
       </button>
       <button type="button" className="pl-btn" onClick={() => setAsk(false)}>
@@ -201,52 +210,47 @@ function Concede({ onConcede }: { onConcede(): void }) {
       </button>
     </div>
   ) : (
-    <button type="button" className="pl-link pl-concede" onClick={() => setAsk(true)}>
+    <button type="button" ref={opener} className="pl-link pl-concede" onClick={() => setAsk(true)}>
       Concede
     </button>
   );
 }
 
+/** Proving opened just now by the server clock, so this is the moment (not a reload or a reconnect long after). */
+const JUST_STARTED_MS = 1500;
+
 export function Proving({ view, board, receivedAt, api }: PhaseProps) {
   const pv = view.prove!;
-  const { shake, lastMove, note } = api.state;
-  const { ms, total } = useDeadline(view.deadline, view.serverNow, receivedAt);
+  const { shake, lastMove, note, pending, lex } = api.state;
   const playing = pv.play.status === 'playing';
-  useTicks(ms, playing);
   const watcher = pv.role === 'watcher';
-  const left = swapsLeft(pv.limit, pv.play);
-  // The prove clock reads from startsAt, so a late view still shows the flash only at the very start.
-  const fresh = pv.play.swaps === 0;
+  // What the player sees: the server's attempt with their own unanswered swaps on top.
+  const shown = useMemo(() => (watcher || !lex || pending.length === 0 ? pv.play : rebase(pv.play, pending, lex, pv.limit)), [pv.play, pending, lex, watcher, pv.limit]);
+  const used = shown.moves.length;
+  const left = Math.max(0, pv.limit - used);
+  const fit = useMemo(() => fitMarks(board, shown.state), [board.id, shown.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The GoFlash and its sound belong to the start of proving only.
+  const [flash] = useState(() => used === 0 && view.phaseMs !== null && view.deadline !== null && view.serverNow - (view.deadline - view.phaseMs) < JUST_STARTED_MS);
   // A note from before this screen (a tap refused during the 3-2-1) is old news.
   const stale = useRef(note);
-  const [shown, setShown] = useState<typeof note>(null);
+  const [shown2, setShown2] = useState<typeof note>(null);
   useEffect(() => {
     if (note === stale.current) return;
-    setShown(note);
-    const id = window.setTimeout(() => setShown(null), 2200);
+    setShown2(note);
+    const id = window.setTimeout(() => setShown2(null), 2200);
     return () => clearTimeout(id);
   }, [note]);
   const opp = oppName(view);
   let status: string;
-  if (watcher) status = `${opp} has ${left} ${left === 1 ? 'swap' : 'swaps'} left`;
-  else if (pv.role === 'solo') {
-    status = !playing
-      ? pv.play.status === 'solved'
-        ? 'You solved it!'
-        : pv.play.status === 'conceded'
-          ? 'You conceded'
-          : 'Out of swaps'
-      : `${left} ${left === 1 ? 'swap' : 'swaps'} left`;
-  } else status = `${left} ${left === 1 ? 'swap' : 'swaps'} left`;
+  if (pv.role === 'solo' && !playing) status = pv.play.status === 'solved' ? 'You solved it!' : pv.play.status === 'conceded' ? 'You conceded' : 'Out of swaps';
+  else status = watcher ? `${opp} has ${left} ${left === 1 ? 'swap' : 'swaps'} left` : `${left} ${left === 1 ? 'swap' : 'swaps'} left`;
   return (
     <section className="pl-play" aria-label={watcher ? `Watching ${opp}` : 'Prove it'}>
       <div className="pl-duel-top">
-        <Ring ms={ms} total={total} label="Time to prove it" />
+        <Ring deadline={view.deadline} serverNow={view.serverNow} receivedAt={receivedAt} phaseMs={view.phaseMs} label="Time to prove it" ticks={playing} />
         <div className="pl-duel-top-text">
-          <p className="pl-kicker">
-            {watcher ? `Watching ${opp}` : pv.role === 'solo' ? 'Race! Your own board' : 'Prove it!'}
-          </p>
-          <Pips limit={pv.limit} used={pv.play.swaps} />
+          <p className="pl-kicker">{watcher ? `Watching ${opp}` : pv.role === 'solo' ? 'Race! Your own board' : 'Prove it!'}</p>
+          <Pips limit={pv.limit} used={used} />
           <p className="pl-status" role="status">
             {status}
           </p>
@@ -256,8 +260,8 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
       <div className="pl-stage">
         <Board
           key={view.round}
-          state={pv.play.state}
-          fit={fitMarks(board, pv.play.state)}
+          state={shown.state}
+          fit={fit}
           onTap={api.tap}
           disabled={watcher || !playing}
           quiet={watcher}
@@ -265,14 +269,14 @@ export function Proving({ view, board, receivedAt, api }: PhaseProps) {
           shake={watcher ? null : shake}
           label={watcher ? `${opp}'s board` : `${board.theme.name} board`}
         />
-        {fresh && !watcher && <GoFlash key={view.round} />}
+        {flash && used === 0 && !watcher && <GoFlash key={view.round} />}
       </div>
       {pv.role === 'solo' && (
         <p className={`pl-opp${pv.opponentDone ? ' locked' : ''}`} role="status">
           {pv.opponentDone ? <>{opp} finished <span aria-hidden="true">✓</span></> : <>{opp} is still playing<span className="pl-dots">…</span></>}
         </p>
       )}
-      {shown && <p className="pl-note" role="status">{shown.text}</p>}
+      {shown2 && <p className="pl-note" role="status">{shown2.text}</p>}
       {!watcher && playing && <Concede onConcede={api.concede} />}
     </section>
   );

@@ -8,7 +8,7 @@ import type { BoardView } from '../shared/pocket-api.ts';
 import { rng, shuffle } from '../shared/rng.ts';
 import {
   MAX_BID, MIN_BID, NAME_RE, ROUNDS,
-  type ClientMsg, type CreateRes, type DuelPhase, type DuelView, type JoinRes, type PlayStatus, type PlayView, type RoundResultView, type Seat, type ServerMsg,
+  type ClientMsg, type ClientPing, type CreateRes, type DuelPhase, type DuelView, type JoinRes, type PlayStatus, type PlayView, type RoundResultView, type Seat, type ServerMsg,
 } from '../shared/pocket-duel.ts';
 
 /**
@@ -60,6 +60,8 @@ export interface Room {
   phase: DuelPhase;
   round: number;
   deadline: number | null;
+  /** the length of the phase that `deadline` ends (rooms stored before this field have none) */
+  phaseMs?: number | null;
   scores: [number, number];
   rounds: Round[];
   rematch: { code: string; by: Seat } | null;
@@ -108,7 +110,7 @@ export function viewFor(room: Room, seat: Seat, now: number, boardOf: BoardOf): 
   return {
     code: room.code, you: seat, phase: room.phase, round: room.round, rounds: ROUNDS,
     names: [room.seats[0]?.name ?? null, room.seats[1]?.name ?? null],
-    scores: [...room.scores], deadline: room.deadline, serverNow: now,
+    scores: [...room.scores], deadline: room.deadline, phaseMs: room.deadline === null ? null : (room.phaseMs ?? null), serverNow: now,
     board: live ? boardOf(room, room.round) : null,
     yourBid: rd?.bids[seat] ?? null, opponentBid, reveal, prove, results, winner,
     rematch: room.rematch?.code ?? null, rematchBy: room.rematch ? room.seats[room.rematch.by]?.name ?? null : null,
@@ -124,6 +126,7 @@ const newRound = (): Round => ({ bids: [null, null], mode: null, prover: null, l
 function startBidding(room: Room, now: number, t: Timing) {
   room.phase = 'bidding';
   room.deadline = now + t.bidMs;
+  room.phaseMs = t.bidMs;
   room.rounds.push(newRound());
 }
 
@@ -134,6 +137,7 @@ function endRound(room: Room, rd: Round, scored: [number, number], reason: Round
   room.scores = [room.scores[0] + scored[0], room.scores[1] + scored[1]];
   room.phase = 'roundEnd';
   room.deadline = now + t.breakMs;
+  room.phaseMs = t.breakMs;
 }
 
 function startReveal(room: Room, rd: Round, start: State, now: number, t: Timing) {
@@ -151,6 +155,7 @@ function startReveal(room: Room, rd: Round, start: State, now: number, t: Timing
   rd.startsAt = now + t.revealMs;
   room.phase = 'reveal';
   room.deadline = rd.startsAt;
+  room.phaseMs = t.revealMs;
 }
 
 /** Closes an equal-bid round once both copies are finished. */
@@ -170,6 +175,7 @@ function advance(room: Room, now: number, t: Timing): boolean {
   } else if (room.phase === 'reveal') {
     room.phase = 'proving';
     room.deadline = rd.startsAt! + t.proveMs;
+    room.phaseMs = t.proveMs;
   } else if (room.phase === 'proving') {
     for (const p of rd.plays) if (p && p.status === 'playing') p.status = 'timeout';
     if (rd.mode === 'single') endRound(room, rd, rd.prover === 0 ? [0, 1] : [1, 0], 'timeout', now, t);
@@ -178,6 +184,7 @@ function advance(room: Room, now: number, t: Timing): boolean {
     if (room.round >= ROUNDS - 1) {
       room.phase = 'finished';
       room.deadline = null;
+      room.phaseMs = null;
       room.finishedAt = now;
       room.expiresAt = now + FINISHED_TTL;
     } else {
@@ -475,7 +482,14 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
     return NAME_RE.test(name) ? name : fail(400, 'Use 1 to 16 letters, numbers, spaces, dots, dashes or underscores.');
   };
 
+  // A phone that switched apps can hold a dead socket for minutes; a steady ping lets the client tell.
+  const pinger = setInterval(() => {
+    for (const pair of conns.values()) for (const c of pair) c?.send({ t: 'ping' });
+  }, 10_000);
+  pinger.unref();
+
   app.addHook('onClose', async () => {
+    clearInterval(pinger);
     for (const cancel of timers.values()) cancel();
     timers.clear();
     for (const pair of conns.values()) for (const c of pair) c?.close();
@@ -582,13 +596,14 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
         } else send(viewMsg(room, me));
 
         socket.on('message', (raw: Buffer) => {
-          let msg: ClientMsg;
+          let msg: ClientMsg | ClientPing;
           try {
             msg = JSON.parse(raw.toString());
           } catch {
             return;
           }
           if (conns.get(code)?.[me] !== conn) return; // a newer tab holds this seat
+          if (msg && msg.t === 'ping') return send({ t: 'ping' });
           const live = rooms.get(code);
           if (!live || !msg || typeof msg.t !== 'string') return;
           if (expired(live)) return send({ t: 'expired' });

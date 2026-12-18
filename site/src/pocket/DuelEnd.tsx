@@ -5,11 +5,12 @@ import type { PlayView, Seat } from '../../../shared/pocket-duel.ts';
 import { sfx } from '../../../web/src/sound.ts';
 import type { BoardView } from './api.ts';
 import { Board } from './Board.tsx';
-import { useDeadline } from './DuelBits.tsx';
+import { NextIn } from './DuelBits.tsx';
 import { fitMarks, outcomeOf, roundReason, routeWords, scoredBy } from './duelModel.ts';
 import { oppName, otherSeat, ThemeHead, type PhaseProps } from './DuelPhases.tsx';
 
 /** Steps through a route on a board you only watch: no sound, no haptics. */
+const NOOP = () => {};
 function RouteReplay({ board, play, restartKey }: { board: BoardView; play: PlayView; restartKey: string }) {
   const start = startOf(board);
   const [i, setI] = useState(0);
@@ -28,7 +29,7 @@ function RouteReplay({ board, play, restartKey }: { board: BoardView; play: Play
     w[m.row] = m.to;
     state = [w[0], w[1], w[2], m.out];
   }
-  return <Board state={state} fit={fitMarks(board, state)} onTap={() => {}} disabled quiet lastMove={i > 0 ? play.moves[i - 1] : null} label="Replay of the route" />;
+  return <Board state={state} fit={fitMarks(board, state)} onTap={NOOP} disabled quiet lastMove={i > 0 ? play.moves[i - 1] : null} label="Replay of the route" />;
 }
 
 function Route({ who, play }: { who: string; play: PlayView | null }) {
@@ -55,7 +56,6 @@ export function RoundEnd({ view, board, receivedAt }: PhaseProps) {
   const r = view.results.find((x) => x.round === view.round) ?? view.results[view.results.length - 1];
   const me = view.you;
   const them = otherSeat(me);
-  const { ms } = useDeadline(view.deadline, view.serverNow, receivedAt);
   const last = view.round >= view.rounds - 1;
   useEffect(() => {
     if (!r) return;
@@ -99,9 +99,7 @@ export function RoundEnd({ view, board, receivedAt }: PhaseProps) {
           </>
         ) : null}
       </ul>
-      <p className="pl-next" role="status">
-        {ms === null ? '' : last ? `Final result in ${Math.ceil(ms / 1000)}…` : `Next round in ${Math.ceil(ms / 1000)}…`}
-      </p>
+      <NextIn deadline={view.deadline} serverNow={view.serverNow} receivedAt={receivedAt} last={last} />
     </section>
   );
 }

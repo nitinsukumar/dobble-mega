@@ -1,4 +1,4 @@
-import { fits, type State } from '../../../shared/pocket.ts';
+import { fits, rejectText, step, won, type IsFit, type Lexicon, type Move, type State } from '../../../shared/pocket.ts';
 import type { DuelView, PlayView, RoundResultView, Seat } from '../../../shared/pocket-duel.ts';
 import { fitTester, type BoardView } from './api.ts';
 
@@ -48,3 +48,43 @@ export const outcomeOf = (v: Pick<DuelView, 'winner' | 'you'>): Outcome | null =
 
 /** Whether a seat scored in a round: for the round-end sound and tint. */
 export const scoredBy = (r: RoundResultView, seat: Seat): boolean => r.scored[seat] > 0;
+
+// ---- prediction: the prover's own swaps show at once and the server's views catch up ----
+
+/** A tap sent but not yet folded into a server view. `acked` taps are on the server; their view is still on the way. */
+export interface PendingTap { id: string; row: number; col: number; acked: boolean }
+export interface Attempt { state: State; moves: Move[] }
+
+/**
+ * The committed attempt with pending taps applied on top, in order. A tap that no longer applies (the
+ * state moved under it, or the limit is used up) is dropped, so a rollback is just the same call without it.
+ */
+export function rebase(committed: Attempt, pending: readonly PendingTap[], lex: Lexicon, limit: number): Attempt & { kept: PendingTap[] } {
+  if (pending.length === 0) return { ...committed, kept: [] };
+  let state = committed.state;
+  const moves = [...committed.moves];
+  const kept: PendingTap[] = [];
+  for (const p of pending) {
+    if (moves.length >= limit) break;
+    const r = step(state, p.row, p.col, lex);
+    if (!r.ok) continue;
+    state = r.state;
+    moves.push(r.move);
+    kept.push(p);
+  }
+  return { state, moves, kept };
+}
+
+export type Prediction =
+  | { ok: true; move: Move; state: State; moves: Move[] }
+  | { ok: false; reason: 'limit' | 'solved' | 'rejected'; text: string };
+
+/** What a tap does on what the player is looking at (committed plus pending). Illegal taps never leave the client. */
+export function predictTap(committed: Attempt, pending: readonly PendingTap[], row: number, col: number, lex: Lexicon, limit: number, isFit: IsFit): Prediction {
+  const base = rebase(committed, pending, lex, limit);
+  if (won(base.state, isFit)) return { ok: false, reason: 'solved', text: '' };
+  if (base.moves.length >= limit) return { ok: false, reason: 'limit', text: '' };
+  const r = step(base.state, row, col, lex);
+  if (!r.ok) return { ok: false, reason: 'rejected', text: rejectText(r) };
+  return { ok: true, move: r.move, state: r.state, moves: [...base.moves, r.move] };
+}

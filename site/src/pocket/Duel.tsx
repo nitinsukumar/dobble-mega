@@ -146,8 +146,12 @@ function JoinGate({ code, onJoined }: { code: string; onJoined(token: string): v
 }
 
 /** /duel/:code: play in a room you have a seat in, or take the free seat first. */
-export function DuelPage({ code: raw }: { code: string }) {
-  const code = raw.toLowerCase();
+export function DuelPage({ code }: { code: string }) {
+  // keyed by the code, so a new room (a rematch, another link) starts from its own stored seat
+  return <DuelSeat key={code.toLowerCase()} code={code.toLowerCase()} />;
+}
+
+function DuelSeat({ code }: { code: string }) {
   const [, go] = useLocation();
   const [token, setToken] = useState(() => readSeat(code));
   if (!token) return <JoinGate code={code} onJoined={setToken} />;

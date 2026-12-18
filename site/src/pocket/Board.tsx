@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { announce, type Move, type State } from '../../../shared/pocket.ts';
 import { sfx } from '../../../web/src/sound.ts';
 import type { Shake } from './game.ts';
@@ -45,7 +45,7 @@ interface Fly { id: number; dx: number; dy: number; letter: string }
  * Sound, haptics and every animation follow the `lastMove` and `shake` props, so a duel can render it
  * from server state and get the same feel.
  */
-export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label, quiet }: BoardProps) {
+export const Board = memo(function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label, quiet }: BoardProps) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const pocketEl = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState({ row: 0, col: 0 });
@@ -172,4 +172,4 @@ export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coac
       </div>
     </div>
   );
-}
+});

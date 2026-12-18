@@ -244,6 +244,20 @@ test('creating and joining a room', { skip }, async () => {
   }
 });
 
+test('a ping is answered with a ping, so a client can tell a dead socket', { skip }, async () => {
+  const { s } = await open();
+  try {
+    const made = await s.create('Ada');
+    const a = s.connect(made.body.code, made.body.seatToken);
+    await a.until(() => true);
+    a.send({ t: 'ping' } as unknown as ClientMsg);
+    assert.deepEqual(await a.next((m) => m.t === 'ping'), { t: 'ping' });
+    a.close();
+  } finally {
+    await s.app.close();
+  }
+});
+
 test('the lobby holds until both seats are in, then round 0 opens for bids', { skip }, async () => {
   const { s, clock } = await open();
   try {
@@ -253,6 +267,7 @@ test('the lobby holds until both seats are in, then round 0 opens for bids', { s
     assert.equal(lobby.phase, 'lobby');
     assert.equal(lobby.board, null, 'no board before bidding');
     assert.equal(lobby.deadline, null);
+    assert.equal(lobby.phaseMs, null);
     assert.equal(clock.pending, 0, 'a lobby has no deadline timer');
     const bo = await s.join(made.body.code, 'Bo');
     const wait = await a.until((x) => x.names[1] === null || x.phase === 'lobby');
@@ -263,6 +278,7 @@ test('the lobby holds until both seats are in, then round 0 opens for bids', { s
     const b = s.connect(made.body.code, bo.body.seatToken);
     const v = await a.until((x) => x.phase === 'bidding');
     assert.equal(v.deadline, T0 + BID_MS * 3 + BID_MS);
+    assert.equal(v.phaseMs, BID_MS, 'the view says how long the phase runs, for the ring');
     assert.equal(v.serverNow, T0 + BID_MS * 3);
     assert.deepEqual(v.names, ['Ada', 'Bo']);
     assert.ok(v.board);

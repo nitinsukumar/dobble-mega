@@ -34,9 +34,22 @@ export function useTicks(ms: number | null, on: boolean) {
 const R = 26;
 const C = 2 * Math.PI * R;
 
-/** The ring timer: drains as time goes, turns warm red under 10 s and pulses for the last 5. */
-export function Ring({ ms, total, label }: { ms: number | null; total: number; label: string }) {
+export interface ClockProps {
+  deadline: number | null;
+  serverNow: number;
+  receivedAt: number;
+}
+
+/**
+ * The ring timer: drains as time goes, turns warm red under 10 s and pulses for the last 5.
+ * It owns the 10 Hz clock, so the screen around it (and the board) never re-renders on a tick.
+ */
+export function Ring({ deadline, serverNow, receivedAt, phaseMs, label, ticks }: ClockProps & { phaseMs: number | null; label: string; ticks: boolean }) {
+  const { ms, total: seen } = useDeadline(deadline, serverNow, receivedAt);
+  useTicks(ms, ticks);
   if (ms === null) return null;
+  // The phase's own length, so a ring rejoined mid-phase starts part drained; else what was left when it first showed.
+  const total = phaseMs ?? seen;
   const secs = Math.ceil(ms / 1000);
   const frac = total > 0 ? Math.min(1, ms / total) : 0;
   const cls = `pl-ring${ms < 10_000 ? ' hot' : ''}${ms < 5_000 && ms > 0 ? ' tick' : ''}`;
@@ -50,6 +63,38 @@ export function Ring({ ms, total, label }: { ms: number | null; total: number; l
         {secs}
       </span>
     </div>
+  );
+}
+
+/** The 3-2-1 over the board until proving opens. */
+export function Countdown({ startsAt, serverNow, receivedAt, caption }: { startsAt: number; serverNow: number; receivedAt: number; caption: string }) {
+  const { ms } = useDeadline(startsAt, serverNow, receivedAt);
+  const n = ms === null ? 0 : Math.ceil(ms / 1000);
+  const heard = useRef(0);
+  useEffect(() => {
+    if (n >= 1 && n <= 3 && n !== heard.current) {
+      heard.current = n;
+      sfx.count(n === 1);
+    }
+  }, [n]);
+  if (n < 1 || n > 3) return null;
+  return (
+    <div className="pl-overlay" aria-hidden="true">
+      <p className="pl-overlay-sub">{caption}</p>
+      <b key={n} className="pl-count-n">
+        {n}
+      </b>
+    </div>
+  );
+}
+
+/** "Next round in 3…" */
+export function NextIn({ deadline, serverNow, receivedAt, last }: ClockProps & { last: boolean }) {
+  const { ms } = useDeadline(deadline, serverNow, receivedAt);
+  return (
+    <p className="pl-next" role="status">
+      {ms === null ? '' : last ? `Final result in ${Math.ceil(ms / 1000)}…` : `Next round in ${Math.ceil(ms / 1000)}…`}
+    </p>
   );
 }
 
