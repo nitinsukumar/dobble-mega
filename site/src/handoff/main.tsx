@@ -1,3 +1,4 @@
+import { enableOffline } from '../offline.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import { Link, Route, Router, Switch, useLocation, useParams } from 'wouter';
@@ -208,6 +209,7 @@ function DuelRoute({ onSignIn }: { onSignIn(): void }) {
   return <DuelPage key={code} code={code} onSignIn={onSignIn} />;
 }
 
+enableOffline();
 createRoot(document.getElementById('root')!).render(
   <Router base="/handoff">
     <App />

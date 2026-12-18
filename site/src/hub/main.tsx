@@ -1,3 +1,4 @@
+import { enableOffline } from '../offline.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import { useSession } from '../../../web/src/api.ts';
@@ -128,4 +129,5 @@ function Hub() {
   );
 }
 
+enableOffline();
 createRoot(document.getElementById('root')!).render(<Hub />);

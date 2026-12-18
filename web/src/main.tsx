@@ -1,3 +1,4 @@
+import { enableOffline } from '../../site/src/offline.ts';
 import { createRoot } from 'react-dom/client';
 import sprite from './generated/symbols.svg?raw';
 import { App } from './App.tsx';
@@ -28,4 +29,5 @@ document.body.insertAdjacentHTML(
   </svg>`,
 );
 
+enableOffline();
 createRoot(document.getElementById('root')!).render(<App />);

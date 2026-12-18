@@ -1,3 +1,4 @@
+import { enableOffline } from '../offline.ts';
 import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useState } from 'react';
 import { Router, Route, Switch, useLocation, useParams } from 'wouter';
@@ -179,4 +180,5 @@ function App() {
   );
 }
 
+enableOffline();
 createRoot(document.getElementById('root')!).render(<App />);
