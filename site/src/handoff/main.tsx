@@ -9,6 +9,8 @@ import { fmtDay, fmtTenths, slotName, untilLabel } from './format.ts';
 import { PuzzlePage } from './PuzzlePage.tsx';
 import { DuelPage, Duels } from './Duels.tsx';
 import { BoardsPage } from './Boards.tsx';
+import { handoffMusic } from './music.ts';
+import { MusicToggle } from '../MusicToggle.tsx';
 import '@fontsource-variable/roboto-slab';
 import '../site.css';
 import './handoff.css';
@@ -26,7 +28,10 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
         <a href="/" className="wh-site">
           nitinsugu.io
         </a>
-        <Who onSignIn={onSignIn} />
+        <span className="wh-top-end">
+          <MusicToggle music={handoffMusic} label="Ticking clock sound" />
+          <Who onSignIn={onSignIn} />
+        </span>
       </div>
       <Link href="/" className="wh-mast">
         Word Handoff

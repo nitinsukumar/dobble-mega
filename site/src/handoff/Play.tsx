@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HandoffError, newSubId, wh, type CheckResult, type RunView } from './api.ts';
 import { fmtClock } from './format.ts';
+import { handoffMusic } from './music.ts';
 
 type Tone = 'fit' | 'miss' | 'info' | 'warn';
 
@@ -63,6 +64,16 @@ export function Play({ initial, onDone, onRun }: { initial: RunView; onDone(run:
   const left = row === 0 ? run.startWord : run.path[row - 1];
   const right = run.rightClues[row];
   const playing = run.status === 'playing';
+
+  // The clock ticks while a board is being played, and stops at the result or on leaving.
+  useEffect(() => {
+    if (!playing) return;
+    handoffMusic.start();
+    return () => handoffMusic.stop();
+  }, [playing]);
+  // After a minute the ticks brighten, over about half a minute.
+  const seconds = elapsed / 1000;
+  useEffect(() => handoffMusic.setIntensity(playing ? Math.min(1, Math.max(0, (seconds - 60) / 30)) : 0), [playing, Math.floor(seconds)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Finished or given up: hand back to the page (results, or the duel's verdict).
   useEffect(() => {
@@ -132,6 +143,7 @@ export function Play({ initial, onDone, onRun }: { initial: RunView; onDone(run:
       setHint(null);
       setMsg({ tone: 'fit', text: `Both phrases fit.${roll}`, phrases: res.phrases });
       setArrived(res.run.path.length);
+      handoffMusic.stinger('correct');
       if (res.run.status === 'playing') focusInput();
     } else if (res.result === 'miss') {
       let side = '';
@@ -139,6 +151,7 @@ export function Play({ initial, onDone, onRun }: { initial: RunView; onDone(run:
         const l = left ? U(left) : '';
         side = res.leftFits && !res.rightFits ? ` ${U(res.word)} works after ${l}, but not before ${U(right)}.` : !res.leftFits && res.rightFits ? ` ${U(res.word)} works before ${U(right)}, but not after ${l}.` : ' Neither side works.';
       }
+      handoffMusic.stinger('wrong');
       setMsg({ tone: 'miss', text: `That word needs to fit on both sides.${side}${roll}` });
       focusInput();
     } else {
@@ -147,6 +160,7 @@ export function Play({ initial, onDone, onRun }: { initial: RunView; onDone(run:
         : res.reason === 'not-in-bank' ? `“${res.word.toUpperCase()}” isn’t one of this puzzle’s words. That didn’t count.`
         : res.reason === 'empty' ? run.wordBank ? 'Type a word first, or tap one from the bank.' : 'Type a word first.'
         : 'That row isn’t open.';
+      if (res.reason === 'not-in-bank') handoffMusic.stinger('wrong');
       setMsg({ tone: 'warn', text: text + roll });
       focusInput();
     }

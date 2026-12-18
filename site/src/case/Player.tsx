@@ -6,6 +6,8 @@ import { Text } from './Text.tsx';
 import { StepView } from './steps.tsx';
 import { Popup, type Pop } from './Popup.tsx';
 import { Guide, GUIDE_KEY } from './Guide.tsx';
+import { caseMusic } from './music.ts';
+import { MusicToggle } from '../MusicToggle.tsx';
 
 export interface Ctx {
   chapter: Chapter;
@@ -100,6 +102,10 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
 
   const step = chapter?.steps[Math.min(idx, (chapter?.steps.length ?? 1) - 1)];
 
+  // medium tension while reading; high on the accusation
+  const accusing = step?.kind === 'accuse';
+  useEffect(() => caseMusic.setIntensity(accusing ? 0.95 : 0.5), [accusing]);
+
   const ctx: Ctx | null = useMemo(() => {
     if (!chapter || !step) return null;
     return {
@@ -118,8 +124,14 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
         setState((s) => ({ ...s, findings: f && !s.findings.includes(f) ? [...s.findings, f] : s.findings }));
         setIdx((i) => i + 1);
       },
-      finish: () => onChapterDone(n, starsFor(state.penalty)),
+      finish: () => {
+        // the last chapter's own stinger plays when the accusation lands
+        if (n < episode.chapters.length) caseMusic.stinger('solved');
+        onChapterDone(n, starsFor(state.penalty));
+      },
       pop: (p) => {
+        if (p.tone === 'ok') caseMusic.stinger('right');
+        else if (p.tone === 'no') caseMusic.stinger('wrong');
         hadNext.current = !!document.querySelector('.cc-main .cc-next');
         setPop(p);
       },
@@ -153,6 +165,7 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
             Chapter {n} · {chapter.title}
           </span>
         </div>
+        <MusicToggle music={caseMusic} label="Background music" className="cc-music" />
         <button className="cc-help" onClick={() => setGuide(true)} aria-label="How to play">
           ?
         </button>

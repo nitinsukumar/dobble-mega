@@ -42,6 +42,9 @@ body.case {
 /* ---------- shelf ---------- */
 .cc-shelf { width: min(620px, 100%); margin: 0 auto; padding: 0 18px max(32px, env(safe-area-inset-bottom)); }
 .cc-top { display: flex; align-items: center; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 0 10px; }
+.cc-top-end { display: flex; align-items: center; gap: 8px; }
+.cc-top .music-toggle { color: var(--mist); }
+.cc-bar .music-toggle { color: var(--fg); border-color: var(--line); }
 .cc-home { color: var(--mist); text-decoration: none; font-weight: 600; font-size: 15px; }
 .who-btn { color: var(--fg); }
 
@@ -305,7 +308,7 @@ body.case {
 .cc-timeline .cc-chips { gap: 5px; margin-top: 6px; }
 
 /* ---------- header notebook, help ---------- */
-.cc-bar { grid-template-columns: 40px 1fr auto auto; }
+.cc-bar { grid-template-columns: 40px 1fr auto auto auto; }
 .cc-help {
   grid-row: 1; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: none;
   color: var(--fg); font-weight: 800; font-size: 16px; cursor: pointer;
@@ -361,8 +364,10 @@ body.case {
 .cc-main { padding-bottom: 40px; }
 .cc-back { grid-column: 1; }
 .cc-where { grid-column: 2; grid-row: 1; min-width: 0; }
-.cc-help { grid-column: 3; }
-.cc-bar .cc-nb-btn { grid-column: 4; }
-.cc-bar { gap: 0 8px; }
+.cc-bar .cc-music { grid-column: 3; grid-row: 1; }
+.cc-help { grid-column: 4; }
+.cc-bar .cc-nb-btn { grid-column: 5; }
+.cc-bar { gap: 0 4px; padding-left: 10px; padding-right: 10px; }
+@media (max-width: 400px) { .cc-bar .cc-nb-btn { gap: 5px; padding: 6px 8px 6px 9px; } .cc-bar .cc-nb-label { font-size: 12.5px; } .cc-help { width: 34px; height: 34px; } }
 /* one line each, so the header stays short on a phone */
 .cc-ep, .cc-ch { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

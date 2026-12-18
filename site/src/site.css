@@ -94,3 +94,12 @@ h2 { margin: 0; font-size: 22px; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* ---------- the ♪ music switch in a game's header ---------- */
+.music-toggle {
+  width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; position: relative; padding: 0;
+  border-radius: 50%; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer;
+}
+.music-toggle.on { border-color: currentColor; }
+.music-toggle.off { opacity: 0.6; border-style: dashed; }
+.music-toggle.off::after { content: ''; position: absolute; width: 26px; height: 2px; background: currentColor; transform: rotate(-45deg); border-radius: 1px; }

@@ -30,6 +30,8 @@ body.handoff {
 /* ---------- masthead ---------- */
 .wh-top { padding: 10px 16px 0; }
 .wh-top-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.wh-top-end { display: flex; align-items: center; gap: 6px; }
+.wh-top .music-toggle { color: var(--ink-soft); border-color: var(--line); }
 .wh-site { font-weight: 700; font-size: 14px; text-decoration: none; color: var(--ink-soft); }
 .wh-mast {
   display: block; text-align: center; text-decoration: none; padding: 6px 0 8px;
