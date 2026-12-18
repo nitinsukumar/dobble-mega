@@ -60,6 +60,33 @@ function HandoffArt() {
   );
 }
 
+function PocketArt() {
+  const rows = ['FAKE', 'LOAN', 'BUGS'];
+  const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      {rows.map((w, r) =>
+        [...w].map((ch, c) => {
+          const hot = r === 0 && c === 0;
+          return (
+            <g key={`${r}${c}`}>
+              <rect x={39 + c * 32} y={4 + r * 32} width="26" height="26" rx="6" fill={hot ? '#e2572b' : '#fffdf7'} stroke="#231f1a" strokeWidth="2.5" />
+              <text x={52 + c * 32} y={22.5 + r * 32} textAnchor="middle" fontFamily={font} fontWeight="600" fontSize="14" fill={hot ? '#fff' : '#231f1a'}>
+                {ch}
+              </text>
+            </g>
+          );
+        }),
+      )}
+      <path d="M42 6C22 30 30 84 66 104" fill="none" stroke="#e2572b" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 6" />
+      <rect x="68" y="100" width="64" height="38" rx="9" fill="#fffdf7" stroke="#e2572b" strokeWidth="3.5" strokeDasharray="7 5" />
+      <text x="100" y="128" textAnchor="middle" fontFamily={font} fontWeight="700" fontSize="22" fill="#b3400f">
+        C
+      </text>
+    </svg>
+  );
+}
+
 function caseStatus(e: EpisodeSummary | undefined): string {
   if (!e) return 'Episode 1 is open.';
   const p = e.progress;
@@ -90,7 +117,7 @@ function Hub() {
       </header>
 
       <main className="hub-main">
-        <h1>Three games, for a few friends.</h1>
+        <h1>Four games, for a few friends.</h1>
         <p className="hub-lede">One sign-in works for all of them. Your scores and saved cases follow you to any phone.</p>
 
         <div className="tiles">
@@ -118,6 +145,15 @@ function Hub() {
               <p>Put one word between two clues to make two phrases. Your word starts the next row, so one wrong turn means going back.</p>
               <p className="tile-status">Three new puzzles every day.</p>
               <span className="tile-go">Play today’s puzzles</span>
+            </div>
+          </a>
+          <a className="tile tile-pocket" href="/pocket/">
+            <PocketArt />
+            <div className="tile-text">
+              <h2>Pocket Letter</h2>
+              <p>Three words. One letter in your pocket. Make all three fit the theme.</p>
+              <p className="tile-status">A new board every day · duel a friend</p>
+              <span className="tile-go">Play today’s board</span>
             </div>
           </a>
         </div>

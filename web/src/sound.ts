@@ -64,6 +64,23 @@ export const sfx = {
   count(last: boolean) {
     tone(last ? 1046.5 : 659.3, 0, last ? 0.3 : 0.1, 'triangle', 0.12);
   },
+  /** Pocket Letter: a soft pop as a letter swaps in. */
+  swap() {
+    tone(520, 0, 0.07, 'triangle', 0.11);
+    tone(780, 0.04, 0.09, 'sine', 0.08);
+    buzz(8);
+  },
+  /** Pocket Letter: a row now fits the theme. */
+  fit() {
+    tone(784, 0, 0.1, 'triangle', 0.13);
+    tone(1175, 0.07, 0.2, 'triangle', 0.13);
+    buzz([14, 30, 14]);
+  },
+  /** Pocket Letter: a tap that is not a word. */
+  invalid() {
+    tone(110, 0, 0.16, 'sawtooth', 0.07);
+    buzz([26, 30, 26]);
+  },
   /** Browsers only allow audio after a user gesture: call from a click. */
   unlock() {
     audio();
