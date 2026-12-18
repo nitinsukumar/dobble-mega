@@ -32,7 +32,7 @@ export interface HandoffOptions {
 const DUEL_MS = 24 * 3_600_000;
 const GUEST_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const SUB_RE = /^[A-Za-z0-9_-]{6,64}$/;
-export const CODE_ALPHABET ='abcdefghjkmnpqrstuvwxyz23456789';
+export const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 interface RunRow {
   id: number;

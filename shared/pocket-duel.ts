@@ -87,7 +87,7 @@ export type ServerMsg =
   | { t: 'view'; view: DuelView }
   | { t: 'ack'; actionId: string; duplicate?: true }
   | { t: 'reject'; actionId: string; reason: 'outside' | 'unchanged' | 'not-a-word'; candidate?: string }
-  | { t: 'error'; code: 'stale' | 'not-your-turn' | 'invalid' | 'not-yet'; actionId?: string }
+  | { t: 'error'; code: 'stale' | 'not-your-turn' | 'invalid' | 'not-yet' | 'server'; actionId?: string }
   /** another tab took this seat */
   | { t: 'taken' }
   | { t: 'expired' }

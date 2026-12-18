@@ -314,8 +314,8 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
 
   const sendTo = (code: string, seat: Seat, msg: ServerMsg) => conns.get(code)?.[seat]?.send(msg);
   const viewMsg = (r: Room, seat: Seat): ServerMsg => ({ t: 'view', view: viewFor(r, seat, now(), boardOf) });
-  function broadcast(r: Room) {
-    for (const seat of [0, 1] as const) sendTo(r.code, seat, viewMsg(r, seat));
+  function broadcast(r: Room, only?: Seat) {
+    for (const seat of [0, 1] as const) if (only === undefined || only === seat) sendTo(r.code, seat, viewMsg(r, seat));
   }
 
   // ---- deadline timers: one per room ----
@@ -336,14 +336,24 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
     if (!room || expired(room)) return;
     const next = structuredClone(room);
     if (!advance(next, now(), t)) return arm(room);
-    persist([next]);
+    try {
+      persist([next]);
+    } catch (e) {
+      // the room stays as it was; try again shortly
+      app.log.error(e, 'pocket duel: could not store a deadline');
+      timers.set(code, setTimer(() => {
+        timers.delete(code);
+        fire(code);
+      }, 1000));
+      return;
+    }
     broadcast(next);
   }
 
   // ---- actions ----
 
   /** Applies one player action. Returns the reply for the actor and the rooms to broadcast. */
-  function act(code: string, seat: Seat, msg: ClientMsg): { reply: ServerMsg; changed: Room | null } {
+  function act(code: string, seat: Seat, msg: ClientMsg): { reply: ServerMsg; changed: Room | null; only?: Seat } {
     const id = msg.actionId;
     const refuse = (c: 'stale' | 'not-your-turn' | 'invalid' | 'not-yet'): { reply: ServerMsg; changed: null } => ({ reply: { t: 'error', code: c, actionId: id }, changed: null });
     let room = rooms.get(code)!;
@@ -368,7 +378,16 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
     if (msg.t === 'rematch') {
       if (next.phase !== 'finished') return refuse('stale');
       if (next.rematch) {
-        // already asked for: the asker gets a repeat, the other player is pointed at the room
+        // already asked for: the other player takes the free seat there with their own token
+        const fresh = rooms.get(next.rematch.code);
+        if (fresh && fresh.seats[seat] === null && !expired(fresh)) {
+          const joined = structuredClone(fresh);
+          joined.seats[seat] = { name: next.seats[seat]!.name, token: next.seats[seat]!.token };
+          touch(joined);
+          const res = done(joined);
+          sendTo(code, seat, { t: 'rematch', code: joined.code });
+          return res;
+        }
         sendTo(code, seat, { t: 'rematch', code: next.rematch.code });
         return { reply: { t: 'ack', actionId: id }, changed: null };
       }
@@ -416,13 +435,16 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
     play.moves.push(r.move);
     if (won(r.state, isFitFor(next, puzzle))) play.status = 'solved';
     else if (play.moves.length >= rd.limit) play.status = 'exhausted';
+    // equal bids: a swap that leaves you still playing is nobody else's business, so only you hear of it
+    const quiet = rd.mode === 'equal' && play.status === 'playing';
     if (play.status !== 'playing') {
       if (rd.mode === 'single') {
         const prover = seat;
         endRound(next, rd, (play.status === 'solved') === (prover === 0) ? [1, 0] : [0, 1], play.status === 'solved' ? 'solved' : 'exhausted', t0, t);
       } else maybeEndEqual(next, rd, t0, t);
     }
-    return done();
+    const res = done();
+    return quiet ? { ...res, only: seat } : res;
   }
 
   // ---- rooms ----
@@ -463,8 +485,13 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
   // Back after a restart: purge the old, then every room's deadline is armed again; any that passed resolve now.
   purge();
   for (const row of sql.prepare('SELECT state FROM pl_rooms').all() as { state: string }[]) {
-    const room = JSON.parse(row.state) as Room;
-    rooms.set(room.code, room);
+    try {
+      const room = JSON.parse(row.state) as Room;
+      if (typeof room.code !== 'string' || !Array.isArray(room.rounds) || !Array.isArray(room.seats)) throw new Error('not a room');
+      rooms.set(room.code, room);
+    } catch (e) {
+      app.log.error(e, 'pocket duel: skipped a room that would not load');
+    }
   }
   for (const room of [...rooms.values()]) {
     if (room.deadline !== null && !expired(room) && now() >= room.deadline) fire(room.code);
@@ -545,8 +572,13 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
           const next = structuredClone(room);
           next.seen[me] = true;
           if (next.phase === 'lobby' && next.seats[0] && next.seats[1] && next.seen[0] && next.seen[1]) startBidding(next, now(), t);
-          persist([next]);
-          broadcast(next);
+          try {
+            persist([next]);
+            broadcast(next);
+          } catch (e) {
+            app.log.error(e, 'pocket duel: could not store a connect');
+            send(viewMsg(room, me));
+          }
         } else send(viewMsg(room, me));
 
         socket.on('message', (raw: Buffer) => {
@@ -556,6 +588,7 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
           } catch {
             return;
           }
+          if (conns.get(code)?.[me] !== conn) return; // a newer tab holds this seat
           const live = rooms.get(code);
           if (!live || !msg || typeof msg.t !== 'string') return;
           if (expired(live)) return send({ t: 'expired' });
@@ -566,12 +599,20 @@ export function registerPocketDuel(app: FastifyInstance, db: Db, store: PackStor
             ((m.t === 'bid' || m.t === 'tap' || m.t === 'concede') && Number.isInteger(m.roundId)) &&
               (m.t !== 'bid' || typeof m.bid === 'number') && (m.t !== 'tap' || (typeof m.row === 'number' && typeof m.col === 'number'));
           if (!ok) return send({ t: 'error', code: 'invalid', actionId: m.actionId });
-          const { reply, changed } = act(code, me, m);
-          send(reply);
-          if (changed) broadcast(changed);
+          try {
+            const { reply, changed, only } = act(code, me, m);
+            send(reply);
+            if (changed) broadcast(changed, only);
+          } catch (e) {
+            app.log.error(e, 'pocket duel: action failed');
+            send({ t: 'error', code: 'server', actionId: m.actionId });
+          }
         });
         socket.on('close', () => {
-          if (pair[me] === conn) pair[me] = null;
+          const p = conns.get(code);
+          if (!p || p[me] !== conn) return;
+          p[me] = null;
+          if (!p[0] && !p[1]) conns.delete(code);
         });
       });
     },

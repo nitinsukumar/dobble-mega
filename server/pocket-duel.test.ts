@@ -183,7 +183,7 @@ function puzzleFor(view: DuelView) {
 const PAR = (t: Table) => t.puzzle.par;
 const solution = (t: Table) => t.puzzle.solution.map((m) => ({ row: m.row, col: m.col }));
 
-/** a legal tap that does not finish the board */
+/** the first legal tap the engine offers; with par of 3 or more it cannot finish the board */
 function legalTap(t: Table, from: State = startOf(t.puzzle)) {
   const n = [...neighbors(from, t.lex)][0];
   assert.ok(n, 'the opening board has a legal tap');
@@ -868,4 +868,91 @@ test('a restart during the reveal resumes it', { skip }, async () => {
   } finally {
     await s.app.close();
   }
+});
+
+test('equal bids: a swap that is not final is not sent to the opponent', { skip }, async () => {
+  const { s, clock } = await open();
+  try {
+    const t = await table(s, clock);
+    await bid(t.a, PAR(t));
+    await bid(t.b, PAR(t));
+    await toProving(t);
+    const before = t.b.views.length;
+    const taps = solution(t);
+    await play(t.a, taps.slice(0, 2));
+    const mine = legalTap(t);
+    assert.equal((await tap(t.b, mine.row, mine.col)).t, 'ack'); // B's own answer would arrive after any broadcast
+    await t.b.until((v) => v.prove?.play.swaps === 1);
+    assert.equal(t.b.views.length, before + 1, 'only B\'s own view arrived');
+    assert.equal(t.a.last!.prove!.play.swaps, 2, 'A still hears of its own swaps');
+    // finishing does tell the other side
+    await play(t.a, taps.slice(2));
+    await t.b.until((v) => v.prove?.opponentDone === true);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('the second player can press Rematch and use their old token in the new room', { skip }, async () => {
+  const { s, clock } = await open();
+  try {
+    const t = await table(s, clock);
+    for (let r = 0; r < 3; r++) {
+      clock.advance(BID_MS);
+      await roundEnd(t, r);
+      clock.advance(BREAK_MS);
+      if (r < 2) await settle(t, (v) => v.phase === 'bidding' && v.round === r + 1);
+    }
+    await settle(t, (v) => v.phase === 'finished');
+    assert.equal((await t.a.act({ t: 'rematch' })).t, 'ack');
+    const { code } = await t.a.next<Extract<ServerMsg, { t: 'rematch' }>>((m) => m.t === 'rematch');
+    assert.equal((await t.b.act({ t: 'rematch' })).t, 'ack');
+    assert.equal((await t.b.next<Extract<ServerMsg, { t: 'rematch' }>>((m) => m.t === 'rematch')).code, code);
+    const b2 = s.connect(code, t.tb);
+    const lobby = await b2.until(() => true);
+    assert.deepEqual([lobby.phase, lobby.you, lobby.names], ['lobby', 1, ['Ada', 'Bo']]);
+    const a2 = s.connect(code, t.ta);
+    await Promise.all([a2.until((v) => v.phase === 'bidding'), b2.until((v) => v.phase === 'bidding')]);
+    a2.close();
+    b2.close();
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a replaced tab cannot act any more', { skip }, async () => {
+  const { s, clock } = await open();
+  try {
+    const t = await table(s, clock);
+    const tab2 = s.connect(t.code, t.ta);
+    await tab2.until((v) => v.phase === 'bidding');
+    await t.a.next((m) => m.t === 'taken');
+    t.a.send({ t: 'bid', roundId: 0, actionId: 'ghost', bid: 5 });
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(t.b.last!.opponentBid, 'hidden', 'the old tab changed nothing');
+    tab2.close();
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a database failure answers with an error and changes nothing; a corrupt row is skipped at boot', { skip }, async () => {
+  const clock = fakeClock();
+  const db = new Db(':memory:');
+  let s = await boot(clock, db);
+  try {
+    const t = await table(s, clock);
+    db.sql.exec('ALTER TABLE pl_actions RENAME TO pl_actions_away');
+    assert.deepEqual(await t.a.act({ t: 'bid', roundId: 0, bid: 4, actionId: 'x1' }), { t: 'error', code: 'server', actionId: 'x1' });
+    assert.equal(t.b.last!.opponentBid, 'hidden', 'nothing was applied');
+    db.sql.exec('ALTER TABLE pl_actions_away RENAME TO pl_actions');
+    assert.equal((await t.a.act({ t: 'bid', roundId: 0, bid: 4, actionId: 'x1' })).t, 'ack', 'the same action goes through once the database is back');
+    t.a.close();
+    t.b.close();
+  } finally {
+    await s.app.close();
+  }
+  db.sql.prepare("INSERT INTO pl_rooms (code, state, version, updated_at, expires_at) VALUES ('junk1', '{nope', 1, 0, ?)").run(clock.now() + 1e9);
+  s = await boot(clock, db);
+  await s.app.close();
 });
