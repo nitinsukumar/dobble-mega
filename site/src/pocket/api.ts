@@ -1,4 +1,5 @@
 import { fitHash, type IsFit, type Lexicon } from '../../../shared/pocket.ts';
+import type { CreateRes, JoinRes } from '../../../shared/pocket-duel.ts';
 import type { ArchiveEntry, BoardView, DailyView, DictionaryView, ExampleView, Reveal, Season } from '../../../shared/pocket-api.ts';
 
 export type * from '../../../shared/pocket-api.ts';
@@ -11,6 +12,14 @@ export class PocketError extends Error {
   }
 }
 
+const DUEL_ERRORS: Record<string, string> = {
+  'no-content': 'Pocket Letter has no boards loaded yet.',
+  unavailable: 'Duels are not available right now.',
+  'not-found': 'No duel has that code.',
+  full: 'That duel already has two players.',
+  expired: 'That duel has expired.',
+};
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
@@ -19,7 +28,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new PocketError(0, 'You appear to be offline.');
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new PocketError(res.status, body.error === 'no-content' ? 'Pocket Letter has no boards loaded yet.' : (body.error ?? 'Something went wrong. Try again.'));
+  if (!res.ok) throw new PocketError(res.status, DUEL_ERRORS[body.error ?? ''] ?? body.error ?? 'Something went wrong. Try again.');
   return body as T;
 }
 
@@ -32,6 +41,9 @@ export const pl = {
   archive: (difficulty?: string) => call<ArchiveEntry[]>(`/archive${difficulty ? `?difficulty=${difficulty}` : ''}`),
   reveal: (body: { id: string; version: number; taps: { row: number; col: number }[] }) =>
     call<Reveal>('/reveal', { method: 'POST', body: JSON.stringify(body) }),
+  createDuel: (name: string) => call<CreateRes>('/duel', { method: 'POST', body: JSON.stringify({ name }) }),
+  joinDuel: (code: string, name: string, seatToken?: string) =>
+    call<JoinRes>(`/duel/${encodeURIComponent(code)}/join`, { method: 'POST', body: JSON.stringify({ name, seatToken }) }),
 };
 
 const lexicons = new Map<number, Promise<Lexicon>>();

@@ -3,12 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { Link, Route, Router, Switch, useLocation } from 'wouter';
 import { SignInDialog, Who } from '../SignIn.tsx';
+import { DuelHome, DuelPage } from './Duel.tsx';
 import { ArchivePage, PastPage } from './Archive.tsx';
 import { HelpPage } from './Help.tsx';
 import { ExamplePage, LearnPage } from './Learn.tsx';
 import { TODAY_EVENT, Today } from './Today.tsx';
 import '../site.css';
 import './pocket.css';
+import './duel.css';
 
 function Masthead({ onSignIn }: { onSignIn(): void }) {
   const [loc] = useLocation();
@@ -38,19 +40,6 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
   );
 }
 
-/** Pages Tasks 4 and 6 fill in. */
-function Soon({ title }: { title: string }) {
-  return (
-    <div className="pl-page">
-      <h1 className="pl-h1">{title}</h1>
-      <p className="pl-muted">Coming soon.</p>
-      <Link href="/" className="pl-btn">
-        Back to today
-      </Link>
-    </div>
-  );
-}
-
 function App() {
   const [signIn, setSignIn] = useState(false);
   return (
@@ -64,8 +53,8 @@ function App() {
           <Route path="/archive" component={ArchivePage} />
           <Route path="/play/:date" component={PastPage} />
           <Route path="/help" component={HelpPage} />
-          <Route path="/duel">{() => <Soon title="Duel" />}</Route>
-          <Route path="/duel/:code">{() => <Soon title="Duel" />}</Route>
+          <Route path="/duel" component={DuelHome} />
+          <Route path="/duel/:code">{(p) => <DuelPage code={p.code} />}</Route>
           <Route>
             <div className="pl-page">
               <p>Nothing here.</p>

@@ -81,6 +81,25 @@ export const sfx = {
     tone(110, 0, 0.16, 'sawtooth', 0.07);
     buzz([26, 30, 26]);
   },
+  /** Pocket Letter duels: the bid is locked in. */
+  lock() {
+    tone(330, 0, 0.07, 'square', 0.07);
+    tone(660, 0.05, 0.12, 'triangle', 0.12);
+    buzz(16);
+  },
+  /** Pocket Letter duels: the bids flip over. */
+  reveal() {
+    tone(440, 0, 0.08, 'triangle', 0.12);
+    tone(587, 0.08, 0.08, 'triangle', 0.12);
+    tone(880, 0.16, 0.22, 'triangle', 0.14);
+    buzz([10, 20, 18]);
+  },
+  /** Pocket Letter duels: the 3-2-1 is over and the clock is running. */
+  go() {
+    tone(1046.5, 0, 0.32, 'triangle', 0.14);
+    tone(1568, 0.04, 0.34, 'sine', 0.08);
+    buzz(24);
+  },
   /** Browsers only allow audio after a user gesture: call from a click. */
   unlock() {
     audio();

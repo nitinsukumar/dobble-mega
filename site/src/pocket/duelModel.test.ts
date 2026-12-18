@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { PlayView, RoundResultView } from '../../../shared/pocket-duel.ts';
+import { backoffMs } from './duelSocket.ts';
+import { msLeft, outcomeOf, roundReason, routeWords, swapsLeft } from './duelModel.ts';
+
+const play = (over: Partial<PlayView> = {}): PlayView => ({
+  state: ['CAKE', 'LOAF', 'BUNS', 'X'], swaps: 2, status: 'solved',
+  moves: [
+    { row: 0, col: 0, from: 'FAKE', to: 'CAKE', in: 'C', out: 'F' },
+    { row: 1, col: 3, from: 'LOAN', to: 'LOAF', in: 'F', out: 'N' },
+  ],
+  ...over,
+});
+const result = (over: Partial<RoundResultView>): RoundResultView => ({
+  round: 0, bids: [3, 5], mode: 'single', prover: 0, scored: [1, 0], plays: [play(), null], reason: 'solved', ...over,
+});
+
+test('time left counts from the server clock at receipt, not the local one', () => {
+  // deadline 10 s past the server's now; 2.5 s of local time have passed since the view arrived
+  assert.equal(msLeft(1_010_000, 1_000_000, 500, 3_000), 7_500);
+  assert.equal(msLeft(1_000_000, 1_000_000, 500, 500), 0);
+  assert.ok(msLeft(1_000_000, 1_000_000, 500, 900) < 0);
+});
+
+test('swaps left never go below zero', () => {
+  assert.equal(swapsLeft(3, play({ swaps: 1 })), 2);
+  assert.equal(swapsLeft(3, play({ swaps: 5 })), 0);
+});
+
+test('a route reads as word to word, one line per swap', () => {
+  assert.deepEqual(routeWords(play()), ['FAKE \u2192 CAKE', 'LOAN \u2192 LOAF']);
+});
+
+test('round reasons name the right player', () => {
+  const names: [string, string] = ['Ana', 'Bo'];
+  assert.equal(roundReason(result({}), 0, names), 'You proved it in 2');
+  assert.equal(roundReason(result({}), 1, names), 'Ana proved it in 2');
+  assert.equal(roundReason(result({ reason: 'timeout' }), 1, names), 'Out of time');
+  assert.equal(roundReason(result({ reason: 'conceded' }), 0, names), 'You conceded');
+  assert.equal(roundReason(result({ reason: 'exhausted' }), 1, names), 'Ana ran out of swaps');
+  assert.equal(roundReason(result({ reason: 'no-bids', bids: [null, null], mode: 'none' }), 0, names), 'Nobody bid in time');
+  const equal = result({ mode: 'equal', reason: 'equal', prover: null, plays: [play(), play({ status: 'timeout', swaps: 1 })], scored: [1, 0] });
+  assert.equal(roundReason(equal, 0, names), 'You solved it in 2; Bo ran out of time');
+});
+
+test('the outcome is from your seat', () => {
+  assert.equal(outcomeOf({ winner: 0, you: 0 }), 'win');
+  assert.equal(outcomeOf({ winner: 1, you: 0 }), 'lose');
+  assert.equal(outcomeOf({ winner: 'draw', you: 1 }), 'draw');
+  assert.equal(outcomeOf({ winner: null, you: 1 }), null);
+});
+
+test('reconnect backoff grows and caps', () => {
+  const at = (n: number) => backoffMs(n, 0.5);
+  assert.equal(at(0), 400);
+  assert.equal(at(1), 800);
+  assert.equal(at(3), 3200);
+  assert.equal(at(10), 8000);
+});

@@ -20,6 +20,8 @@ export interface BoardProps {
   shake?: Shake | null;
   /** accessible name for the board */
   label?: string;
+  /** no sound or haptics: a board you watch (the opponent's, a replay) */
+  quiet?: boolean;
 }
 
 const ROWS = [0, 1, 2];
@@ -43,7 +45,7 @@ interface Fly { id: number; dx: number; dy: number; letter: string }
  * Sound, haptics and every animation follow the `lastMove` and `shake` props, so a duel can render it
  * from server state and get the same feel.
  */
-export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label }: BoardProps) {
+export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coach, lastMove, shake, label, quiet }: BoardProps) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const pocketEl = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState({ row: 0, col: 0 });
@@ -62,11 +64,13 @@ export function Board({ state, fit, onTap, disabled, highlightRow, hintRow, coac
       if (from && to) {
         setFly({ id: moveId(lastMove), letter: lastMove.out, dx: to.left + to.width / 2 - (from.left + from.width / 2), dy: to.top + to.height / 2 - (from.top + from.height / 2) });
       }
-      if (won) sfx.streak();
+      if (quiet) {
+        /* watched, not played: no sound or haptics */
+      } else if (won) sfx.streak();
       else if (fit[lastMove.row]) sfx.fit();
       else sfx.swap();
     }
-    if (shake && shake !== seen.current.shake) sfx.invalid();
+    if (shake && shake !== seen.current.shake && !quiet) sfx.invalid();
     if (!lastMove) setFly(null);
     seen.current = { move: lastMove ?? null, shake: shake ?? null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
