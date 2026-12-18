@@ -84,3 +84,32 @@ npm run handoff:check -- data/glint.db         # the same, against a real databa
 - **Ranked.** Timing, attempts and validation happen on the server. Solutions, dead ends, future boards and the phrase table never reach the browser before a run is finished. Each Check carries a submission id (retries are free) and the run's revision (a stale tab gets a 409).
 - **Guests** can play the tutorial and the Catalog under a random key kept on their device. Ranked dailies, duels, friends and leaderboards need a circle account.
 - Code: `shared/handoff.ts` (rules, solver, scoring), `server/handoff.ts` (API under `/handoff/api`), `server/handoff-content.ts` (import), `site/src/handoff/` (app).
+
+## Pocket Letter (`/pocket/`)
+
+A word puzzle on a 3 x 4 board of letters plus one spare letter in your pocket. Tap a tile to drop the pocket letter into it; the letter it replaces goes into your pocket. A swap only counts if it makes a real word and changes the word. Make all three rows fit the day's theme (say, "At the bakery") in as few swaps as you can. One puzzle a day (days roll over at midnight UTC), an archive of past days, a tutorial and an example, and head-to-head duels: both players bid how few swaps they need, the lowest bid has to prove it against the clock, three rounds, best score wins. No sign-in needed; a signed-in name is just the default duel name.
+
+The puzzle pack contains every answer and route, so it is **not in this repo**. Put the two supplied files in `server/pocket-data/` (ignored by git, but copied into the Docker image like `handoff-data`): `pocket_letter_puzzles.json` and `pocket_letter_check.py`. The server reads every pack file in that folder on start. Without it, `/pocket/` still loads but has no boards.
+
+```sh
+npm install && npm run build && npm start      # everything on http://localhost:8787/pocket/
+npm test                                       # unit tests, including the API and duels over real sockets
+npm run e2e                                    # Playwright: builds, then runs Chromium and WebKit at 390 x 844
+python3 server/pocket-data/pocket_letter_check.py   # the reference checker, against the pack
+```
+
+- **Season start.** Day 1 is `PL_SEASON_START` (YYYY-MM-DD, UTC). If it isn't set, the first start stores that day's UTC date as day 1 in the database and keeps it across restarts. On the VPS set `PL_SEASON_START` in `deploy/.env`; `deploy/compose.yaml` passes it through. After the last day the home page says the season is complete and everything is in the archive.
+- **Spoilers.** Before a finish the browser never gets a puzzle's par, route or the real theme answers, and never a future day. The accepted words reach the browser only as salted hashes.
+- **Content versions.** To change the pack, add a new file with `"version": 3` next to the old one; don't edit the old one. Games and saved attempts stay pinned to the version they started on, so older boards keep working while new days use the newest version.
+- **Extending a season.** Append a verified batch of days to the newest pack file (never reorder or edit days already published), then run `python3 server/pocket-data/pocket_letter_check.py` and `npm test`. Both must pass before you deploy.
+- **Browser tests.** `npm run e2e` reads its routes from the pack on disk at run time, so it needs `server/pocket-data/` and skips with a message if it's missing. It starts its own servers on ports 8841 and 8842 (and 8843 for the rollover test) with throwaway databases. It runs `node server/index.ts` directly, because `npm start` sets `NODE_ENV=production`, which switches off the test-only settings below; it also unsets `LOG_LEVEL`, which stops the server booting if it holds a non-pino value.
+- **Test-only settings** (ignored when `NODE_ENV=production`): `PL_DUEL_BID_MS`, `PL_DUEL_PROVE_MS`, `PL_DUEL_BREAK_MS` and `PL_DUEL_REVEAL_MS` shorten the duel phases. `PL_FAKE_NOW` is the time in milliseconds since the epoch the server believes it is at boot; the clock then runs at normal speed from there. The rollover test starts a server 14 seconds before midnight UTC and watches the day change with no restart. The page's own clock is set the same way with Playwright's `page.clock`.
+- **Code.** `shared/pocket.ts` (rules, solver, day maths), `server/pocket.ts` (API under `/pocket/api`), `server/pocket-duel.ts` (duels over WebSockets at `/pocket/ws`), `site/src/pocket/` (app), `e2e/` (browser tests).
+
+### Known limitations
+
+- **Answers can be brute-forced.** The accepted words for a theme reach the browser as salted hashes so the page can show a row fits. A determined player can hash every word of the public dictionary against them and recover the list. This keeps casual peeking out, not a determined cheat. A fully hidden check would need a server round trip on every tap, which would cost the instant feel.
+- **Streaks and stats live in the browser.** Clear the site's storage, or switch device, and they start over. There are no accounts or leaderboards for the daily.
+- **Duels are in memory with a database backup.** A room lasts a couple of hours; a restart restores live rooms but an in-flight round's clocks are re-armed from their stored deadlines.
+- **Both duel players need to be online.** A short disconnect is covered (the app reconnects and a repeated action counts once), but a player gone for a whole phase loses that phase.
+- **Duels need `server/pocket-data/` to hold at least the duel boards.** Without them, creating a duel says duels aren't available.

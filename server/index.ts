@@ -63,6 +63,19 @@ function duelTimersFromEnv(): PocketDuelOptions {
   return { bidMs: ms('PL_DUEL_BID_MS'), proveMs: ms('PL_DUEL_PROVE_MS'), breakMs: ms('PL_DUEL_BREAK_MS'), revealMs: ms('PL_DUEL_REVEAL_MS') };
 }
 
+/**
+ * A clock for the browser tests: PL_FAKE_NOW is the time (ms since the epoch) the server believes it is at
+ * boot, and it then runs at normal speed from there. Start a few seconds before 00:00 UTC to watch a day roll over.
+ * Never read in production.
+ */
+function fakeClockFromEnv(): (() => number) | undefined {
+  if (process.env.NODE_ENV === 'production') return undefined;
+  const start = Number(process.env.PL_FAKE_NOW);
+  if (!process.env.PL_FAKE_NOW || !Number.isFinite(start)) return undefined;
+  const offset = start - Date.now();
+  return () => Date.now() + offset;
+}
+
 /** Turn a Google first name into something that passes the name rules, if possible. */
 function suggestName(given: string): string {
   const s = given.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 20);
@@ -389,8 +402,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
 
   registerCase(app, db, opts.episodes ?? loadEpisodes());
   registerHandoff(app, db, opts.handoff);
-  const pocketPacks = registerPocket(app, db, opts.pocket);
-  registerPocketDuel(app, db, pocketPacks, { ...duelTimersFromEnv(), ...opts.pocketDuel });
+  const fakeNow = fakeClockFromEnv();
+  const pocketPacks = registerPocket(app, db, { ...(fakeNow && { now: fakeNow }), ...opts.pocket });
+  registerPocketDuel(app, db, pocketPacks, { ...(fakeNow && { now: fakeNow }), ...duelTimersFromEnv(), ...opts.pocketDuel });
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {

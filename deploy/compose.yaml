@@ -18,6 +18,7 @@ services:
       SEED_RECOVERY_CODE: ${GLINT_SEED_RECOVERY_CODE:-}
       GOOGLE_CLIENT_ID: ${GLINT_GOOGLE_CLIENT_ID:-}
       ADMIN_EMAIL: ${GLINT_ADMIN_EMAIL:-}
+      PL_SEASON_START: ${PL_SEASON_START:-}
     volumes:
       - glint_data:/data
 
