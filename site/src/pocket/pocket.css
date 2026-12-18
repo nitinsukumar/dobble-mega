@@ -205,15 +205,16 @@ body.pocket {
 .pl-path { display: grid; gap: 10px; padding: 6px 0 10px; }
 .pl-path-row { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 3% 0 9%; }
 .pl-path-row.back { direction: rtl; padding: 0 9% 0 3%; }
-.pl-path-row::before { content: ''; position: absolute; left: 9%; right: 9%; top: 50%; border-top: 3px dashed rgba(226, 87, 43, 0.4); }
+.pl-path-row::before { content: ''; position: absolute; left: 9%; right: 9%; top: 50%; margin-top: -2px; border-top: 4px dashed rgba(226, 87, 43, 0.35); }
 .pl-node {
-  position: relative; direction: ltr; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; direction: ltr; z-index: 1; display: grid; place-items: center;
   aspect-ratio: 1; min-width: 44px; min-height: 44px; border-radius: 50%; border: 2px solid var(--pl-ink); background: var(--pl-sheet); color: var(--pl-ink);
   text-decoration: none; font-family: var(--display); font-weight: 700; line-height: 1; transition: transform 90ms ease;
 }
 .pl-node:active { transform: scale(0.93); }
-.pl-node-n { font-size: 15px; }
-.pl-node-g { font-size: 12px; min-height: 12px; margin-top: 2px; }
+.pl-node-n { font-size: 15px; line-height: 1; }
+.pl-node-g { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 11px; line-height: 1; }
+.pl-node.done .pl-node-n, .pl-node.progress .pl-node-n { transform: translateY(-3px); }
 .pl-node.progress { background: var(--pl-tint); }
 .pl-node.solved { background: var(--pl-ink); color: #fff; }
 .pl-node.perfect { background: var(--pl-accent); border-color: var(--pl-accent-ink); color: #fff; }
@@ -232,7 +233,7 @@ body.pocket {
   .pl *, .pl *::before, .pl *::after { animation: none !important; transition: none !important; }
   .pl-fly, .pl-burst { display: none; }
   .pl-row.hint { outline-offset: 4px; }
-  .pl-tile:active, .pl-btn:active { transform: none; }
+  .pl-tile:active, .pl-btn:active, .pl-node:active { transform: none; }
   .pl-node.next { box-shadow: 0 0 0 5px rgba(226, 87, 43, 0.45); }
   .pl-tile.coach { box-shadow: 0 3px 0 var(--pl-ink), 0 0 0 5px rgba(226, 87, 43, 0.6); }
 }

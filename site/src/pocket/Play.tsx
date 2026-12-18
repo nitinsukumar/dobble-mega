@@ -19,13 +19,13 @@ export interface PlayProps {
   below?(g: PocketHook): ReactNode;
   /** once, when the third row fits */
   onWin?(g: PocketHook): void;
-  /** right under the theme: difficulty chip, day, streak */
+  /** right under the theme: the board's number and level, practice flag */
   meta?: ReactNode;
   /** replaces the swap counter, undo and start-over row */
   tools?(g: PocketHook): ReactNode;
 }
 
-/** The board page for a game whose state the caller already holds (the daily flow keeps its own to save it). */
+/** The board page for a game whose state the caller already holds (the path's attempt keeps its own so it can save it). */
 export function PlayView({ g, board, coach, highlightRow, hintRow, above, below, onWin, meta, tools }: PlayProps & { g: PocketHook }) {
   useEffect(() => {
     if (g.won) onWin?.(g);
@@ -74,7 +74,7 @@ export function PlayView({ g, board, coach, highlightRow, hintRow, above, below,
 
 /**
  * One solo board with its theme line, swap counter and undo. The tutorial and the animals example render
- * this; the daily and archive pages render PlayView with their own game. Callers key it by board id so
+ * this; a path board renders PlayView with their own game. Callers key it by board id so
  * a new board starts a new game.
  */
 export function Play(props: PlayProps) {

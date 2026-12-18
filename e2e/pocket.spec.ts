@@ -122,8 +122,18 @@ test.describe('the path', () => {
     await expect(page.locator('.pl-result')).toBeVisible();
     const next = page.getByRole('link', { name: 'Next puzzle →' });
     await expect(next).toBeVisible();
+    // The next board was prefetched: tapping Next must show it on the first frame, never a "Loading…" line.
+    await page.evaluate(() => {
+      const w = window as unknown as { __sawLoading: boolean };
+      w.__sawLoading = false;
+      new MutationObserver(() => {
+        if (document.body.innerText.includes('Loading')) w.__sawLoading = true;
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
     await next.click();
     await expect(chip(page)).toHaveText('#2 · Easy', { timeout: 2000 });
+    expect(await page.evaluate(() => (window as unknown as { __sawLoading: boolean }).__sawLoading)).toBe(false);
+    await expect(page.locator('.pl-tile').first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/pocket/play/${pathBoard(2).id}$`));
     expect(await faces(page)).toBe(rowsOf(pathBoard(2).words));
     await expect(page.locator('.pl-count b')).toHaveText('0');

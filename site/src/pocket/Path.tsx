@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Redirect } from 'wouter';
 import type { PathEntry } from '../../../shared/pocket-api.ts';
-import { loadPath, prefetchBoard } from './api.ts';
+import { loadPath, peekPath, prefetchBoard } from './api.ts';
 import { loadProgress, nextUnsolved, nodeState, perfectCount, tally, type NodeState } from './progress.ts';
 import { tutorialSeen } from './prefs.ts';
 import { appStorage, inProgress } from './save.ts';
@@ -21,7 +21,7 @@ export function PathPage() {
 }
 
 function PathLoader() {
-  const { data, error, retry } = useAsync(() => loadPath(), 'path');
+  const { data, error, retry } = useAsync(() => loadPath(), 'path', peekPath);
   return (
     <div className="pl-page">
       {error && (
@@ -40,8 +40,16 @@ function PathLoader() {
 
 function PathBody({ boards }: { boards: PathEntry[] }) {
   const store = appStorage();
-  const progress = useMemo(() => loadProgress(store), [store]);
-  const saved = useMemo(() => new Set(boards.filter((b) => inProgress(store, b.id)).map((b) => b.id)), [boards, store]);
+  // Another tab finishing a board changes storage; reread so this path is not stale.
+  const [stamp, setStamp] = useState(0);
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith('pocket.')) setStamp((n) => n + 1);
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
+  const progress = useMemo(() => loadProgress(store), [store, stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = useMemo(() => nextUnsolved(boards, progress), [boards, progress]);
   const [section, setSection] = useState<string>(next?.difficulty ?? 'easy');
   const total = boards.length;
@@ -68,6 +76,8 @@ function PathBody({ boards }: { boards: PathEntry[] }) {
   }, [next]);
 
   const list = boards.filter((b) => b.difficulty === section);
+  // Only the visible section's saves are read.
+  const saved = useMemo(() => new Set(list.filter((b) => inProgress(store, b.id)).map((b) => b.id)), [boards, section, store, stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: PathEntry[][] = [];
   for (let i = 0; i < list.length; i += PER_ROW) rows.push(list.slice(i, i + PER_ROW));
 

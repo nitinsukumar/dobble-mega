@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Link, Redirect, useParams } from 'wouter';
-import { loadBoard, loadPath } from './api.ts';
+import { loadBoard, loadPath, peekPath } from './api.ts';
 import { Attempt } from './Attempt.tsx';
-import { openBoard, useAsync } from './useBoard.ts';
+import { openBoard, openBoardNow, useAsync } from './useBoard.ts';
 
 const DATE_LIKE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -14,10 +14,18 @@ export function PlayPage() {
 }
 
 function PlayLoader({ id }: { id: string }) {
-  const { data, error, retry } = useAsync(async () => {
-    const [path, board] = await Promise.all([loadPath(), loadBoard(id)]);
-    return { path: path.boards, opened: await openBoard(board) };
-  }, `play:${id}`);
+  const { data, error, retry } = useAsync(
+    async () => {
+      const [path, board] = await Promise.all([loadPath(), loadBoard(id)]);
+      return { path: path.boards, opened: await openBoard(board) };
+    },
+    `play:${id}`,
+    () => {
+      const path = peekPath();
+      const opened = path && openBoardNow(id);
+      return path && opened ? { path: path.boards, opened } : null;
+    },
+  );
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
   }, [id]);

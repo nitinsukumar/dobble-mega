@@ -83,8 +83,17 @@ export function migrate(store: StorageLike): Progress {
 }
 
 export function loadProgress(store: StorageLike): Progress {
-  const have = parseProgress(store.getItem(PROGRESS_KEY));
+  const raw = store.getItem(PROGRESS_KEY);
+  const have = parseProgress(raw);
   if (have) return have;
+  if (raw !== null) {
+    // Present but unreadable: keep the bytes for rescue before rebuilding from saves.
+    try {
+      store.setItem(`${PROGRESS_KEY}.bad`, raw);
+    } catch {
+      /* nowhere to keep it */
+    }
+  }
   const p = migrate(store);
   saveProgress(store, p);
   return p;

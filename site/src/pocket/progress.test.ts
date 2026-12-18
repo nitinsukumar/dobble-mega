@@ -85,7 +85,19 @@ test('progress round-trips through storage and survives junk', () => {
   assert.deepEqual(loadProgress(store), p);
   store.setItem(PROGRESS_KEY, '{"solved":3}');
   assert.deepEqual(loadProgress(store), emptyProgress(), 'junk falls back to a migration of an empty store');
+  assert.equal(store.getItem(`${PROGRESS_KEY}.bad`), '{"solved":3}', 'the unreadable bytes are kept');
 });
+
+test('a corrupt progress key is copied aside before rebuilding; an absent one is not', () => {
+  const store = memoryStorage();
+  loadProgress(store);
+  assert.equal(store.getItem(`${PROGRESS_KEY}.bad`), null, 'nothing to rescue when the key was absent');
+  store.setItem(PROGRESS_KEY, 'not json');
+  loadProgress(store);
+  assert.equal(store.getItem(`${PROGRESS_KEY}.bad`), 'not json');
+  assert.ok(parse(store.getItem(PROGRESS_KEY)), 'a fresh, valid progress is stored');
+});
+const parse = (raw: string | null) => (raw ? (JSON.parse(raw) as unknown) : null);
 
 test('migration: finished saves become solved, old best scores carry over, old keys stay', () => {
   const store = memoryStorage();

@@ -151,6 +151,19 @@ export async function openAttempt(store: StorageLike, current: BoardView, deps: 
   return { board, lexicon, taps: save.taps, assisted, practice: save.practice, ...(finishedAt ? { finishedAt } : {}) };
 }
 
+/**
+ * openAttempt for the common case, with no waiting: the board and dictionary are already loaded and the save (if any)
+ * is on the same pack version. Returns null when the full async path is needed (a v1 save, an older version, a save
+ * that no longer replays).
+ */
+export function openAttemptNow(store: StorageLike, board: BoardView, lexicon: Lexicon): Opened | null {
+  const save = readSave(store, board.id);
+  if (!save) return readLegacy(store, board.id) ? null : { board, lexicon, taps: [], assisted: false, practice: false };
+  if (save.version !== board.version) return null;
+  if (!replay(startOf(board), save.taps, lexicon)) return null;
+  return { board, lexicon, taps: save.taps, assisted: save.assisted, practice: save.practice, ...(save.finishedAt ? { finishedAt: save.finishedAt } : {}) };
+}
+
 /** In-memory fallback for browsers that block localStorage. */
 export function memoryStorage(): StorageLike {
   const m = new Map<string, string>();

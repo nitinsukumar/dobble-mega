@@ -44,12 +44,20 @@ export const pl = {
     call<JoinRes>(`/duel/${encodeURIComponent(code)}/join`, { method: 'POST', body: JSON.stringify({ name, seatToken }) }),
 };
 
+// Resolved values sit next to the promises, so a screen can render on its first frame when it was prefetched.
+let pathDone: PathView | undefined;
+const boardsDone = new Map<string, BoardView>();
+const lexiconsDone = new Map<number, Lexicon>();
+export const peekPath = (): PathView | undefined => pathDone;
+export const peekBoard = (id: string): BoardView | undefined => boardsDone.get(id);
+export const peekLexicon = (version: number): Lexicon | undefined => lexiconsDone.get(version);
+
 let pathP: Promise<PathView> | undefined;
 /** The path, fetched once and kept for the session. */
 export function loadPath(): Promise<PathView> {
   if (!pathP) {
     pathP = pl.path();
-    pathP.catch(() => (pathP = undefined));
+    pathP.then((v) => (pathDone = v), () => (pathP = undefined));
   }
   return pathP;
 }
@@ -60,7 +68,7 @@ export function loadBoard(id: string): Promise<BoardView> {
   let p = boards.get(id);
   if (!p) {
     p = pl.board(id);
-    p.catch(() => boards.delete(id));
+    p.then((b) => boardsDone.set(id, b), () => boards.delete(id));
     boards.set(id, p);
   }
   return p;
@@ -79,7 +87,7 @@ export function loadLexicon(version: number): Promise<Lexicon> {
   let p = lexicons.get(version);
   if (!p) {
     p = pl.dictionary(version).then((d) => new Set(d.words));
-    p.catch(() => lexicons.delete(version));
+    p.then((l) => lexiconsDone.set(version, l), () => lexicons.delete(version));
     lexicons.set(version, p);
   }
   return p;
