@@ -4,7 +4,6 @@
  * the look-ahead scheduler and the rules (unlock on a real gesture, tab visibility, the saved
  * switch, the Glint mute). A score (see music-scores.ts) only decides which sounds to schedule.
  */
-import { isMuted } from '../../web/src/sound.ts';
 import { loadToggle, makeImpulse, mulberry32, saveToggle, type KV } from './music-core.ts';
 
 type Src = OscillatorNode | AudioBufferSourceNode;
@@ -203,9 +202,9 @@ const GESTURES = ['pointerup', 'click', 'touchend', 'keydown'] as const;
 
 const muted = () => {
   try {
-    return isMuted() || localStorage.getItem('glint.muted') === '1';
+    return localStorage.getItem('glint.muted') === '1';
   } catch {
-    return isMuted();
+    return false;
   }
 };
 
@@ -349,7 +348,11 @@ export function createMusic<N extends string>(score: Score<N>, opts: MusicOption
       hidden = document.visibilityState === 'hidden';
       if (!ac) return;
       if (hidden) void ac.suspend().catch(() => {});
-      else if (session || armed) void ac.resume().catch(() => {});
+      else if (session || armed || !running()) {
+        void ac.resume().catch(() => {});
+        // a lock screen can leave iOS refusing the resume: wait for the next tap
+        if (!running()) arm();
+      }
     });
     // the Glint mute, or this game's switch, can change in another tab
     window.addEventListener('storage', (e) => {
