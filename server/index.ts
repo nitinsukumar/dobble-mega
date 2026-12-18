@@ -9,6 +9,7 @@ import { Rooms, type Conn } from './rooms.ts';
 import { loadEpisodes, registerCase } from './case.ts';
 import { registerHandoff, type HandoffOptions } from './handoff.ts';
 import { registerPocket, type PocketOptions } from './pocket.ts';
+import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import type { Episode } from '../shared/case.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
@@ -48,6 +49,18 @@ export interface ServerOptions {
   handoff?: HandoffOptions;
   /** Pocket Letter: clock, season start and puzzle packs (tests pass their own) */
   pocket?: PocketOptions;
+  /** Pocket Letter duels: clock, timers and phase lengths (tests pass their own) */
+  pocketDuel?: PocketDuelOptions;
+}
+
+/** Shorter duel phases for the browser tests; never read in production. */
+function duelTimersFromEnv(): PocketDuelOptions {
+  if (process.env.NODE_ENV === 'production') return {};
+  const ms = (name: string) => {
+    const n = Number(process.env[name]);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  return { bidMs: ms('PL_DUEL_BID_MS'), proveMs: ms('PL_DUEL_PROVE_MS'), breakMs: ms('PL_DUEL_BREAK_MS') };
 }
 
 /** Turn a Google first name into something that passes the name rules, if possible. */
@@ -376,7 +389,8 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
 
   registerCase(app, db, opts.episodes ?? loadEpisodes());
   registerHandoff(app, db, opts.handoff);
-  registerPocket(app, db, opts.pocket);
+  const pocketPacks = registerPocket(app, db, opts.pocket);
+  registerPocketDuel(app, db, pocketPacks, { ...duelTimersFromEnv(), ...opts.pocketDuel });
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
