@@ -40,7 +40,8 @@ export function TopBar({ bare }: { bare?: boolean }) {
       </Link>
       {!bare && (
         <nav>
-          <NavLink href="/">Home</NavLink>
+          {/* Home is the games site, outside Glint; the Glint wordmark goes to Glint's own start page. */}
+          <a href="/" className="navlink">Home</a>
           <span className="hide-sm">
             <NavLink href="/solo">Solo</NavLink>
           </span>

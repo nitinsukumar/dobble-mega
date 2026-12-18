@@ -103,7 +103,14 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   const google =
     opts.google !== undefined ? opts.google : GOOGLE_CLIENT_ID ? { clientId: GOOGLE_CLIENT_ID, verify: googleVerifier(GOOGLE_CLIENT_ID) } : null;
   const adminEmail = opts.adminEmail !== undefined ? opts.adminEmail : ADMIN_EMAIL;
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, trustProxy: true });
+  const app = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      // The game socket signs in with ?token=…, so keep tokens out of the logs.
+      serializers: { req: (req) => ({ method: req.method, url: req.url.replace(/([?&]token=)[^&]*/, '$1[hidden]'), remoteAddress: req.ip }) },
+    },
+    trustProxy: true,
+  });
   const rooms = new Rooms(db);
   app.addHook('onClose', async () => rooms.stop());
   const allow = limiter(30, 10 * 60_000);

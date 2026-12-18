@@ -1,6 +1,15 @@
 {$SITE_DOMAIN:nitinsugu.io}, www.{$SITE_DOMAIN:nitinsugu.io} {
 	encode zstd gzip
 
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
 	# One app serves everything: the home page at /, Glint at /glint
 	# (WebSockets pass straight through) and Case Closed? at /case.
 	handle {
