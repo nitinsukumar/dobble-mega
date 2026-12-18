@@ -20,10 +20,12 @@ interface RunProps {
   kind: 'daily' | 'archive';
   today: string;
   onAgain(): void;
+  /** set while finishing an earlier day's board on the front page */
+  onToday?(): void;
 }
 
 /** Plays one attempt at a board: saves after every legal move, owns the hint, and shows the result after the win beat. */
-function Run({ opened, kind, today, onAgain }: RunProps) {
+function Run({ opened, kind, today, onAgain, onToday }: RunProps) {
   const { board, lexicon } = opened;
   const store = appStorage();
   const g = usePocketGame(board, lexicon, opened.taps);
@@ -106,12 +108,13 @@ function Run({ opened, kind, today, onAgain }: RunProps) {
 
   const runHint = async () => {
     setAsk(null);
-    setAssisted(true);
     setHint({ used: true, row: null, at: '', text: 'Looking…' });
     try {
       const r = await requestHint(g.state, lexicon, board.fit);
-      if (r.kind === 'row') setHint({ used: true, row: r.row, at: stateKey, text: `Try row ${r.row + 1}.` });
-      else setHint({ used: true, row: null, at: '', text: 'No hint needed' });
+      if (r.kind === 'row') {
+        setAssisted(true); // only a row actually marked counts as help
+        setHint({ used: true, row: r.row, at: stateKey, text: `Try row ${r.row + 1}.` });
+      } else setHint({ used: true, row: null, at: '', text: 'No hint needed' });
     } catch {
       setHint({ used: true, row: null, at: '', text: "Couldn't work out a hint here." });
     }
@@ -212,6 +215,7 @@ function Run({ opened, kind, today, onAgain }: RunProps) {
             streak={streak}
             onRetry={() => fetchReveal()}
             onAgain={onAgain}
+            onToday={onToday}
           />
         )
       }
@@ -223,10 +227,11 @@ export interface AttemptProps {
   opened: Opened;
   kind: 'daily' | 'archive';
   today: string;
+  onToday?(): void;
 }
 
 /** Wraps Run so "Play again" can start a fresh practice attempt from the original board. */
-export function Attempt({ opened, kind, today }: AttemptProps) {
+export function Attempt({ opened, kind, today, onToday }: AttemptProps) {
   const [run, setRun] = useState({ n: 0, opened });
   const again = () => {
     const b: BoardView = run.opened.board;
@@ -236,5 +241,5 @@ export function Attempt({ opened, kind, today }: AttemptProps) {
     window.scrollTo?.({ top: 0 });
   };
   // Keyed by board id, version and run: a new board, or a replay, is a new game.
-  return <Run key={`${opened.board.id}:${opened.board.version}:${run.n}`} opened={run.opened} kind={kind} today={today} onAgain={again} />;
+  return <Run key={`${opened.board.id}:${opened.board.version}:${run.n}`} opened={run.opened} kind={kind} today={today} onAgain={again} onToday={onToday} />;
 }

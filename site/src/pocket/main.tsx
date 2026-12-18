@@ -6,14 +6,14 @@ import { SignInDialog, Who } from '../SignIn.tsx';
 import { ArchivePage, PastPage } from './Archive.tsx';
 import { HelpPage } from './Help.tsx';
 import { ExamplePage, LearnPage } from './Learn.tsx';
-import { Today } from './Today.tsx';
+import { TODAY_EVENT, Today } from './Today.tsx';
 import '../site.css';
 import './pocket.css';
 
 function Masthead({ onSignIn }: { onSignIn(): void }) {
   const [loc] = useLocation();
   const tab = (href: string, label: string) => (
-    <Link href={href} className={`pl-nav-link${(href === '/' ? loc === '/' : loc.startsWith(href)) ? ' on' : ''}`}>
+    <Link href={href} onClick={() => href === '/' && loc === '/' && window.dispatchEvent(new Event(TODAY_EVENT))} className={`pl-nav-link${(href === '/' ? loc === '/' : loc.startsWith(href)) ? ' on' : ''}`}>
       {label}
     </Link>
   );
@@ -25,7 +25,7 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
         </a>
         <Who onSignIn={onSignIn} />
       </div>
-      <Link href="/" className="pl-mast">
+      <Link href="/" onClick={() => loc === '/' && window.dispatchEvent(new Event(TODAY_EVENT))} className="pl-mast">
         Pocket Letter
       </Link>
       <nav className="pl-nav" aria-label="Pocket Letter">

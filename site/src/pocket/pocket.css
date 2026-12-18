@@ -177,6 +177,9 @@ body.pocket {
 .pl-streak b { font-family: var(--display); color: var(--pl-accent-ink); }
 .pl-result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .pl-result-actions .pl-btn { min-height: 48px; padding: 0 10px; }
+.pl-wide { grid-column: 1 / -1; }
+.pl-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; border: 2px dashed var(--pl-accent); border-radius: 12px; font-weight: 600; }
+.pl-banner .pl-btn { min-height: 44px; padding: 0 16px; font-size: 15px; }
 .pl-toast { min-height: 1.6em; margin: 8px 0 0; font-weight: 700; color: var(--pl-accent-ink); }
 .pl-paste { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px; font: inherit; border: 2px solid var(--pl-ink); border-radius: 10px; background: var(--pl-paper); resize: none; }
 .pl-pockets { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0; margin: 8px 0; }

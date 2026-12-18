@@ -24,22 +24,25 @@ export function useExample(id: string): { loaded: Loaded<ExampleView> | null; er
   return { loaded, error };
 }
 
-/** Runs an async loader on mount and whenever `key` changes; errors become text. */
-export function useAsync<T>(load: () => Promise<T>, key: string): { data: T | null; error: string } {
+/** Runs an async loader on mount and whenever `key` changes; errors become text, and `retry` runs it again. */
+export function useAsync<T>(load: () => Promise<T>, key: string): { data: T | null; error: string; retry(): void } {
   const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key, data: null, error: '' });
+  const [nonce, setNonce] = useState(0);
+  const id = `${key}#${nonce}`;
   useEffect(() => {
     let live = true;
-    setState({ key, data: null, error: '' });
+    setState({ key: id, data: null, error: '' });
     load().then(
-      (data) => live && setState({ key, data, error: '' }),
-      (e: Error) => live && setState({ key, data: null, error: e.message }),
+      (data) => live && setState({ key: id, data, error: '' }),
+      (e: Error) => live && setState({ key: id, data: null, error: e.message }),
     );
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return state.key === key ? { data: state.data, error: state.error } : { data: null, error: '' };
+  }, [id]);
+  const retry = () => setNonce((n) => n + 1);
+  return state.key === id ? { data: state.data, error: state.error, retry } : { data: null, error: '', retry };
 }
 
 /** Opens a board for play: restores its save, or migrates a v1 one. */

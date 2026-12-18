@@ -20,6 +20,8 @@ export interface ResultProps {
   streak: number | null;
   onRetry(): void;
   onAgain(): void;
+  /** when finishing an earlier day's board: the way on to today's */
+  onToday?(): void;
 }
 
 /** A short-lived message under the buttons. */
@@ -37,7 +39,7 @@ function useToast(): [string, (msg: string) => void] {
   ];
 }
 
-export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, streak, onRetry, onAgain }: ResultProps) {
+export function Result({ board, swaps, assisted, practice, rows, pockets, reveal, streak, onRetry, onAgain, onToday }: ResultProps) {
   const [toast, say] = useToast();
   const [pasteText, setPasteText] = useState('');
   const [showPockets, setShowPockets] = useState(0);
@@ -111,8 +113,13 @@ export function Result({ board, swaps, assisted, practice, rows, pockets, reveal
       )}
 
       <div className="pl-result-actions">
+        {onToday && (
+          <button type="button" className="pl-btn primary pl-wide" onClick={onToday}>
+            Play today's board
+          </button>
+        )}
         {par && (
-          <button type="button" className="pl-btn primary" onClick={share}>
+          <button type="button" className={`pl-btn${onToday ? '' : ' primary'}`} onClick={share}>
             Share
           </button>
         )}

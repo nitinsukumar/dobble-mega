@@ -1,6 +1,8 @@
 // Saved attempts. Pure: every function takes a Storage-like object, so `node --test` runs them with no DOM.
-import { replay, startOf, type Lexicon, type Tap } from '../../../shared/pocket.ts';
+import { replay, startOf, won, type Lexicon, type Tap } from '../../../shared/pocket.ts';
 import type { BoardView } from '../../../shared/pocket-api.ts';
+import { fitTester } from './api.ts';
+import { loadStats, recordFinish, saveStats } from './stats.ts';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -86,6 +88,8 @@ export interface Opened {
   notice?: string;
 }
 
+export const LOAD_FAILED = "Couldn't load your game. Retry";
+
 export interface OpenDeps {
   loadLexicon(version: number): Promise<Lexicon>;
   fetchBoard(date: string, version: number): Promise<BoardView>;
@@ -112,21 +116,39 @@ export async function openAttempt(store: StorageLike, current: BoardView, deps: 
     board: current, lexicon: await deps.loadLexicon(current.version), taps: [], assisted: false, practice: false, ...(notice ? { notice } : {}),
   });
   if (!save) return fresh();
-
-  try {
-    const board = save.version === current.version ? current : await deps.fetchBoard(date, save.version);
-    const lexicon = await deps.loadLexicon(board.version);
-    if (board.id !== save.id || board.version !== save.version || !replay(startOf(board), save.taps, lexicon)) throw new Error('stale save');
-    if (legacy) {
-      writeSave(store, save);
-      store.removeItem(legacyKey(save.id));
-    }
-    return { board, lexicon, taps: save.taps, assisted: save.assisted, practice: save.practice, ...(save.finishedAt ? { finishedAt: save.finishedAt } : {}) };
-  } catch {
+  const discard = () => {
     clearSave(store, current.id);
     if (legacy) store.removeItem(legacyKey(current.id));
     return fresh(LOST_SAVE);
+  };
+
+  let board = current;
+  let lexicon: Lexicon;
+  try {
+    if (save.version !== current.version) board = await deps.fetchBoard(date, save.version);
+    lexicon = await deps.loadLexicon(board.version);
+  } catch (e) {
+    // The server saying the version or date is gone ends the save; a network or server failure keeps it for a retry.
+    const status = (e as { status?: number }).status;
+    if (status !== 404 && status !== 410) throw new Error(LOAD_FAILED);
+    return discard();
   }
+  const end = board.id === save.id && board.version === save.version ? replay(startOf(board), save.taps, lexicon) : null;
+  if (!end) return discard();
+  let { assisted, finishedAt } = save;
+  if (legacy) {
+    // A v1 save that is already won: v1 undo use is unknown, so it counts as assisted, once, for its own date.
+    if (won(end.state, fitTester(board.fit))) {
+      assisted = true;
+      finishedAt = Date.now();
+      const stats = loadStats(store);
+      const next = recordFinish(stats, { id: board.id, date, swaps: save.taps.length, assisted, practice: false, daily: false, at: finishedAt });
+      if (next !== stats) saveStats(store, next);
+    }
+    writeSave(store, { ...save, assisted, ...(finishedAt ? { finishedAt } : {}) });
+    store.removeItem(legacyKey(save.id));
+  }
+  return { board, lexicon, taps: save.taps, assisted, practice: save.practice, ...(finishedAt ? { finishedAt } : {}) };
 }
 
 /** In-memory fallback for browsers that block localStorage. */

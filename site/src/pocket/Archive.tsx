@@ -17,7 +17,7 @@ const LEVEL: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'H
 /** Released boards, newest first, with a difficulty filter and a mark for what you have finished. */
 export function ArchivePage() {
   const [filter, setFilter] = useState('');
-  const { data, error } = useAsync<ArchiveEntry[]>(() => pl.archive(filter || undefined), `archive:${filter}`);
+  const { data, error, retry } = useAsync<ArchiveEntry[]>(() => pl.archive(filter || undefined), `archive:${filter}`);
   const store = appStorage();
   const stats = loadStats(store);
   return (
@@ -30,7 +30,14 @@ export function ArchivePage() {
           </button>
         ))}
       </div>
-      {error && <p className="pl-error">{error}</p>}
+      {error && (
+        <p className="pl-error">
+          {error}{' '}
+          <button type="button" className="pl-link" onClick={retry}>
+            Retry
+          </button>
+        </p>
+      )}
       {!data && !error && <p className="pl-muted">Loading…</p>}
       {data && data.length === 0 && <p className="pl-muted">Nothing here yet.</p>}
       {data && (
@@ -70,7 +77,7 @@ export function ArchivePage() {
 /** /play/:date: an archive board with the same flow as today's. */
 export function PastPage() {
   const { date } = useParams<{ date: string }>();
-  const { data, error } = useAsync(async () => {
+  const { data, error, retry } = useAsync(async () => {
     const [season, board] = await Promise.all([pl.season(), pl.day(date)]);
     return { today: season.today, opened: await openBoard(board) };
   }, `play:${date}`);
@@ -80,6 +87,9 @@ export function PastPage() {
       {error && (
         <>
           <p className="pl-error">{error}</p>
+          <button type="button" className="pl-btn primary" onClick={retry}>
+            Retry
+          </button>{' '}
           <Link href="/archive" className="pl-btn">
             Archive
           </Link>

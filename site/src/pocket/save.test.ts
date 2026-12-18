@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Lexicon } from '../../../shared/pocket.ts';
 import type { BoardView } from '../../../shared/pocket-api.ts';
-import { LOST_SAVE, legacyKey, memoryStorage, openAttempt, progressOf, readSave, saveKey, writeSave, type OpenDeps, type Save } from './save.ts';
+import { LOAD_FAILED, LOST_SAVE, legacyKey, memoryStorage, openAttempt, progressOf, readSave, saveKey, writeSave, type OpenDeps, type Save } from './save.ts';
+import { fitHash } from '../../../shared/pocket.ts';
 import { emptyStats, liveStreak, loadStats, recordFinish, saveStats, type Finish } from './stats.ts';
 
 // The public tutorial board: FAKE LOAN BUGS with C in the pocket. Three taps win it.
@@ -57,11 +58,15 @@ test('a save from an older pack version replays on that version of the board', a
   assert.equal(o.taps.length, 2);
 });
 
-test('an older version that cannot be fetched or has a different start is discarded', async () => {
+test('a network failure keeps the save; a 404 or a changed start discards it', async () => {
   const store = memoryStorage();
   writeSave(store, save({ version: 1 }));
-  const gone = await openAttempt(store, board(), deps({ fetchBoard: async () => { throw new Error('404'); } }));
+  await assert.rejects(openAttempt(store, board(), deps({ fetchBoard: async () => { throw Object.assign(new Error('offline'), { status: 0 }); } })), { message: LOAD_FAILED });
+  await assert.rejects(openAttempt(store, board(), deps({ fetchBoard: async () => board({ version: 1 }), loadLexicon: async () => { throw Object.assign(new Error('503'), { status: 503 }); } })), { message: LOAD_FAILED });
+  assert.deepEqual(readSave(store, 'PL-007'), save({ version: 1 }));
+  const gone = await openAttempt(store, board(), deps({ fetchBoard: async () => { throw Object.assign(new Error('404'), { status: 404 }); } }));
   assert.equal(gone.notice, LOST_SAVE);
+  assert.equal(readSave(store, 'PL-007'), null);
   writeSave(store, save({ version: 1 }));
   const moved = await openAttempt(store, board(), deps({ fetchBoard: async () => board({ version: 1, words: ['LOAN', 'FAKE', 'BUGS'] }) }));
   assert.equal(moved.notice, LOST_SAVE); // the start differs, so the taps no longer replay
@@ -75,6 +80,28 @@ test('a v1 save is migrated to v2 when it replays', async () => {
   assert.equal(o.notice, undefined);
   assert.deepEqual(readSave(store, 'PL-007'), save());
   assert.equal(store.getItem(legacyKey('PL-007')), null);
+});
+
+test('a migrated v1 save that is already won counts once, as assisted, for its own date', async () => {
+  const salt = 's';
+  const won = board({ fit: { salt, hashes: ['CAKE', 'LOAF', 'BUNS'].map((w) => fitHash(salt, w)) } });
+  const store = memoryStorage();
+  store.setItem(legacyKey('PL-007'), JSON.stringify({ moves: ROUTE }));
+  const o = await openAttempt(store, won, deps());
+  assert.equal(o.assisted, true);
+  assert.ok(o.finishedAt);
+  const stats = loadStats(store);
+  assert.equal(stats.completed['2026-01-07'].assisted, true);
+  assert.deepEqual(stats.bestUnassisted, {});
+  assert.equal(stats.streak.lastDate, null); // never touches the streak
+  assert.equal(readSave(store, 'PL-007')?.finishedAt, o.finishedAt);
+  // an existing completion for that date is never overwritten
+  const first = recordFinish(emptyStats(), { id: 'PL-007', date: '2026-01-07', swaps: 3, assisted: false, practice: false, daily: true, at: 7 });
+  saveStats(store, first);
+  store.setItem(legacyKey('PL-007'), JSON.stringify({ moves: ROUTE }));
+  store.removeItem(saveKey('PL-007'));
+  await openAttempt(store, won, deps());
+  assert.deepEqual(loadStats(store), first);
 });
 
 test('a v1 save that does not replay is dropped', async () => {
