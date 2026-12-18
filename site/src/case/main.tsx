@@ -6,6 +6,8 @@ import { useSession } from '../../../web/src/api.ts';
 import { SignInDialog, Who } from '../SignIn.tsx';
 import { caseApi, type EpisodeSummary } from './api.ts';
 import { Player } from './Player.tsx';
+import { caseMusic } from './music.ts';
+import { MusicToggle } from '../MusicToggle.tsx';
 import '../site.css';
 import './case.css';
 
@@ -15,7 +17,10 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
       <a href="/" className="cc-home">
         nitinsugu.io
       </a>
-      <Who onSignIn={onSignIn} />
+      <span className="cc-top-end">
+        <MusicToggle music={caseMusic} label="Background music" />
+        <Who onSignIn={onSignIn} />
+      </span>
     </header>
   );
 }
@@ -36,6 +41,8 @@ function Shelf() {
   const [eps, setEps] = useState<EpisodeSummary[] | null>(null);
   const [board, setBoard] = useState<Awaited<ReturnType<typeof caseApi.board>>>([]);
   const [error, setError] = useState('');
+  // the file is closed: the bed stays low
+  useEffect(() => caseMusic.setIntensity(0.15), []);
 
   useEffect(() => {
     if (!session) return;
@@ -170,6 +177,11 @@ function Play() {
 }
 
 function App() {
+  // the eerie bed runs everywhere in /case/, after the first tap
+  useEffect(() => {
+    caseMusic.start();
+    return () => caseMusic.stop();
+  }, []);
   return (
     <Router base="/case">
       <Switch>

@@ -20,6 +20,7 @@ import { Text } from './Text.tsx';
 import { CardView } from './CardView.tsx';
 import { Scene } from './scenes/index.tsx';
 import { caseApi } from './api.ts';
+import { caseMusic } from './music.ts';
 
 export function StepView({ step, ctx }: { step: Step; ctx: Ctx }) {
   switch (step.kind) {
@@ -748,6 +749,7 @@ function AccuseView({ step, ctx }: { step: AccuseStep; ctx: Ctx }) {
               const out = await caseApi.accuse(ctx.episode.id, { suspect, opportunity: opp, proof, motive: motive || undefined });
               setRes(out);
               if (!out.correct) ctx.pop({ text: out.feedback, tone: 'no' });
+              else caseMusic.stinger('solved');
             } catch (e) {
               setErr((e as Error).message);
             } finally {
