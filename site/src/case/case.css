@@ -367,6 +367,7 @@ body.case {
 .cc-bar .cc-music { grid-column: 3; grid-row: 1; }
 .cc-help { grid-column: 4; }
 .cc-bar .cc-nb-btn { grid-column: 5; }
-.cc-bar { gap: 0 8px; }
+.cc-bar { gap: 0 4px; padding-left: 10px; padding-right: 10px; }
+@media (max-width: 400px) { .cc-bar .cc-nb-btn { gap: 5px; padding: 6px 8px 6px 9px; } .cc-bar .cc-nb-label { font-size: 12.5px; } .cc-help { width: 34px; height: 34px; } }
 /* one line each, so the header stays short on a phone */
 .cc-ep, .cc-ch { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,6 +1,6 @@
 /** The two scores. Everything here is synthesised from oscillators and filtered noise. */
 import type { Env, Instance, Score } from './music.ts';
-import { BOX_SETS, beatsDue, between, gapFor, makePhrase, pick, runScheduler } from './music-core.ts';
+import { BOX_SETS, beatsDue, between, gapFor, makeMotif, makePhrase, motifPhrase, pick, runScheduler, varyMotif } from './music-core.ts';
 
 /** 0 -> peak -> 0 over `dur`, linear in and out (a swell). */
 function swell(g: AudioParam, t: number, peak: number, attack: number, dur: number, release = attack) {
@@ -62,7 +62,7 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
   function drone(t: number): number {
     const dur = between(rng, 30, 42);
     const fade = 8;
-    const lp = filter(env, 'lowpass', 150 + 150 * env.intensity(), 0.8);
+    const lp = filter(env, 'lowpass', 300 + 120 * env.intensity(), 0.8);
     const out = ac.createGain();
     swell(out.gain, t, 1, fade, dur, fade);
     lp.connect(out).connect(env.bed);
@@ -74,13 +74,22 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
       g.gain.value = 0.2;
       o.connect(g).connect(lp);
       env.run(o, t, dur);
+      env.free(t + dur, g);
     });
+    // an octave up on the first voice (110 to 147 Hz), so a phone speaker has something to play
+    const up = osc(env, 'triangle', roots[0]! * 2, between(rng, -6, 6));
+    const upg = ac.createGain();
+    upg.gain.value = 0.06;
+    up.connect(upg).connect(lp);
+    env.run(up, t, dur);
+    env.free(t + dur, upg);
     // the filter breathes: a slow LFO, 20 to 40 seconds a cycle
     const lfo = osc(env, 'sine', 1 / between(rng, 20, 40));
     const depth = ac.createGain();
-    depth.gain.value = 90;
+    depth.gain.value = 130;
     lfo.connect(depth).connect(lp.frequency);
     env.run(lfo, t, dur);
+    env.free(t + dur, lp, out, depth);
     return t + dur - fade;
   }
 
@@ -107,6 +116,7 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
     swell(ng.gain, t, 0.05 * (1 + 0.8 * env.intensity()), dur * 0.5, dur, dur * 0.4);
     n.connect(bp).connect(ng).connect(padBus);
     env.run(n, t, dur);
+    env.free(t + dur, lp, g, bp, ng);
     return t + dur * between(rng, 0.62, 0.82);
   }
 
@@ -119,14 +129,25 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
     const o2 = osc(env, 'sine', freq * 4.01);
     o.connect(dry);
     o2.connect(tine).connect(dry);
-    env.pan(dry, boxBus, p);
-    env.send(dry, 0.9);
+    const pn = env.pan(dry, boxBus, p);
+    const sd = env.send(dry, 0.9);
     env.run(o, t, 3.5);
     env.run(o2, t, 3.5);
+    env.free(t + 3.6, dry, tine, pn, sd);
   }
+  // a short motif returns now and then, moved or with a note changed, so the phrases feel like they belong together
+  const motif = makeMotif(rng);
+  let phrases = 0;
+  let motifDue = 3 + Math.floor(rng() * 3);
   function box(t: number): number {
     const set = pick(rng, [BOX_SETS.minor, BOX_SETS.wholeTone]);
-    const phrase = makePhrase(rng, set);
+    phrases++;
+    let phrase;
+    if (phrases >= motifDue) {
+      phrase = motifPhrase(phrases === motifDue && rng() < 0.4 ? motif : varyMotif(rng, motif));
+      phrases = 0;
+      motifDue = 3 + Math.floor(rng() * 3);
+    } else phrase = makePhrase(rng, set);
     const p = between(rng, -0.6, 0.6);
     for (const n of phrase) boxNote(t + n.at, n.freq, n.vel, p);
     return t + phrase[phrase.length - 1]!.at + gapFor(rng, 4, 12, env.intensity(), 0.9);
@@ -149,21 +170,29 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
     const g = ac.createGain();
     swell(g.gain, t, 0.22, dur * 0.35, dur, dur * 0.5);
     n.connect(bp).connect(chop).connect(g);
-    env.pan(g, env.bed, between(rng, -0.8, 0.8));
-    env.send(g, 0.5);
+    const pn = env.pan(g, env.bed, between(rng, -0.8, 0.8));
+    const sd = env.send(g, 0.5);
     env.run(n, t, dur);
     env.run(lfo, t, dur);
+    env.free(t + dur, bp, chop, depth, g, pn, sd);
     return t + gapFor(rng, 30, 90, env.intensity(), 1);
   }
 
   function thump(t: number, level: number) {
-    const o = osc(env, 'sine', 72);
-    o.frequency.setValueAtTime(72, t);
-    o.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+    // a body that falls from 90 Hz, and a short 110 Hz click on top so a phone speaker can show it
+    const o = osc(env, 'sine', 90);
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.14);
     const g = ac.createGain();
     strike(g.gain, t, level, 0.28, 0.008);
     o.connect(g).connect(env.bed);
     env.run(o, t, 0.3);
+    const c = osc(env, 'triangle', 110);
+    const cg = ac.createGain();
+    strike(cg.gain, t, level * 0.6, 0.06, 0.003);
+    c.connect(cg).connect(env.bed);
+    env.run(c, t, 0.08);
+    env.free(t + 0.35, g, cg);
   }
   function beat(t: number): number {
     const i = env.intensity();
@@ -173,21 +202,22 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
       thump(t + 0.27, 0.24);
       return t + 1.15;
     }
-    const pairs = i < 0.5 ? 1 : 3 + Math.floor(i * 4);
+    const pairs = i < 0.6 ? 1 : 3 + Math.floor((i - 0.6) * 6);
     for (let k = 0; k < pairs; k++) {
       thump(t + k * 1.1, 0.36);
       thump(t + k * 1.1 + 0.27, 0.26);
     }
-    return t + pairs * 1.1 + gapFor(rng, 30, 90, i, 2);
+    // genuinely rare at low and medium tension; closer together only as the accusation nears
+    return t + pairs * 1.1 + gapFor(rng, 30, 90, i, i < 0.6 ? 0 : 1.5);
   }
 
   return {
-    tick(_now, to) {
-      nextDrone = runScheduler(nextDrone, to, drone);
-      nextPad = runScheduler(nextPad, to, pad);
-      nextBox = runScheduler(nextBox, to, box);
-      nextCreak = runScheduler(nextCreak, to, creak);
-      nextBeat = runScheduler(nextBeat, to, beat);
+    tick(now, to) {
+      nextDrone = runScheduler(nextDrone, to, drone, now);
+      nextPad = runScheduler(nextPad, to, pad, now);
+      nextBox = runScheduler(nextBox, to, box, now);
+      nextCreak = runScheduler(nextCreak, to, creak, now);
+      nextBeat = runScheduler(nextBeat, to, beat, now);
     },
     onIntensity(i) {
       padBus.frequency.setTargetAtTime(bright(i), ac.currentTime, 1.5);
@@ -203,7 +233,7 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
         lp.frequency.exponentialRampToValueAtTime(1100, t + 0.9);
         lp.frequency.exponentialRampToValueAtTime(250, t + 2.4);
         const g = ac.createGain();
-        swell(g.gain, t, 0.2, 0.8, 2.4, 1.5);
+        swell(g.gain, t, 0.4, 0.8, 2.4, 1.5);
         lp.connect(g).connect(env.stingers);
         env.send(g, 0.4, 'sting');
         for (const f of [110, 116.5, 155.6, 58]) {
@@ -211,11 +241,12 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
           o.connect(lp);
           env.run(o, t, 2.4);
         }
+        env.free(t + 2.5, lp, g);
       } else if (name === 'right') {
         // stacked fourths climbing, left hanging
         [220, 293.7, 392, 523.3].forEach((f, i) => {
           const g = ac.createGain();
-          strike(g.gain, t + i * 0.11, 0.1, 1.9, 0.02);
+          strike(g.gain, t + i * 0.11, 0.3, 1.9, 0.02);
           const o = osc(env, 'sine', f);
           const o2 = osc(env, 'triangle', f * 2);
           const g2 = ac.createGain();
@@ -223,9 +254,10 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
           o.connect(g);
           o2.connect(g2).connect(g);
           g.connect(env.stingers);
-          env.send(g, 0.8, 'sting');
+          const sd = env.send(g, 0.8, 'sting');
           env.run(o, t + i * 0.11, 1.95);
           env.run(o2, t + i * 0.11, 1.95);
+          env.free(t + i * 0.11 + 2, g, g2, sd);
         });
       } else {
         // a tritone gives way to A minor, and the bed thins
@@ -236,12 +268,13 @@ export const eerie: Score<EerieName> = (env): Instance<EerieName> => {
             const o = osc(env, 'triangle', f, between(rng, -4, 4));
             const lp = filter(env, 'lowpass', 1800, 0.5);
             o.connect(lp).connect(g).connect(env.stingers);
-            env.send(g, 0.8, 'sting');
+            const sd = env.send(g, 0.8, 'sting');
             env.run(o, t + at, dur);
+            env.free(t + at + dur + 0.1, lp, g, sd);
           }
         };
-        chord([233.1, 329.6], 0, 0.7, 0.07);
-        chord([110, 220, 261.6, 329.6, 440], 0.6, 5, 0.075);
+        chord([233.1, 329.6], 0, 0.7, 0.15);
+        chord([110, 220, 261.6, 329.6, 440], 0.6, 5, 0.165);
         env.duck(0.3, 5.5, 3);
       }
     },
@@ -262,7 +295,7 @@ export const clock: Score<ClockName> = (env): Instance<ClockName> => {
   const mix = ac.createGain();
   mix.connect(env.bed);
 
-  function wood(t: number, freq: number, level: number, p: number, bright: number, dur = 0.075) {
+  function wood(t: number, freq: number, level: number, p: number, bright: number, dur = 0.055) {
     const g = ac.createGain();
     strike(g.gain, t, level, dur, 0.002);
     const o = osc(env, 'sine', freq);
@@ -271,13 +304,14 @@ export const clock: Score<ClockName> = (env): Instance<ClockName> => {
     o.connect(g);
     // a short burst of noise gives the click its wood
     const n = noiseSrc(env);
-    const bp = filter(env, 'bandpass', 2600 + 1800 * bright, 1.6);
+    const bp = filter(env, 'lowpass', 3600 + 1400 * bright, 0.7);
     const ng = ac.createGain();
     strike(ng.gain, t, level * 0.55, 0.022, 0.001);
     n.connect(bp).connect(ng).connect(g);
-    env.pan(g, mix, p);
+    const pn = env.pan(g, mix, p);
     env.run(o, t, dur);
     env.run(n, t, 0.03);
+    env.free(t + dur + 0.1, g, bp, ng, pn);
   }
   function pulse(t: number, level: number) {
     const o = osc(env, 'sine', 55);
@@ -285,6 +319,7 @@ export const clock: Score<ClockName> = (env): Instance<ClockName> => {
     strike(g.gain, t, level, 0.75, 0.02);
     o.connect(g).connect(mix);
     env.run(o, t, 0.8);
+    env.free(t + 0.9, g);
   }
   function tone(t: number): number {
     const dur = between(rng, 16, 24);
@@ -296,29 +331,32 @@ export const clock: Score<ClockName> = (env): Instance<ClockName> => {
       o.connect(g);
       env.run(o, t, dur);
     }
+    env.free(t + dur, g);
     return t + dur - 5;
   }
 
   return {
-    tick(_now, to) {
-      const due = beatsDue(anchor, 1, nextIndex, to);
+    tick(now, to) {
+      const due = beatsDue(anchor, 1, nextIndex, to, now);
       nextIndex = due.nextIndex;
       const i = env.intensity();
       for (const b of due.beats) {
         const tock = b.index % 2 === 1;
-        wood(b.time, tock ? 1300 : 1800, 0.42 + 0.14 * i, tock ? 0.18 : -0.18, i);
+        // a hand-wound clock is never exact: a hair of timing and level jitter on every tick
+        const jt = between(rng, -0.008, 0.008), jl = 1 + between(rng, -0.03, 0.03);
+        wood(Math.max(now, b.time + jt), tock ? 1100 : 1500, (0.42 + 0.14 * i) * jl, tock ? 0.18 : -0.18, i);
         if (b.index % 4 === 0) pulse(b.time, 0.2 + 0.1 * i);
         // after a minute: a faint second tick on the off-beat
         if (i > 0.05) wood(b.time + 0.5, tock ? 2300 : 2700, 0.12 * i, 0, 1, 0.04);
       }
-      nextTone = runScheduler(nextTone, to, tone);
+      nextTone = runScheduler(nextTone, to, tone, now);
     },
     stinger(name, t) {
       if (name === 'correct') {
         // a ding that resolves: the seventh falls onto the tonic
         [[987.8, 0], [1318.5, 0.13]].forEach(([f, at]) => {
           const g = ac.createGain();
-          strike(g.gain, t + at!, 0.2, at ? 0.9 : 0.35, 0.004);
+          strike(g.gain, t + at!, 0.4, at ? 0.9 : 0.35, 0.004);
           const o = osc(env, 'sine', f!);
           const o2 = osc(env, 'sine', f! * 2.76);
           const g2 = ac.createGain();

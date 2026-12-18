@@ -72,8 +72,8 @@ export function Play({ initial, onDone, onRun }: { initial: RunView; onDone(run:
     return () => handoffMusic.stop();
   }, [playing]);
   // After a minute the ticks brighten, over about half a minute.
-  const minutes = elapsed / 1000;
-  useEffect(() => handoffMusic.setIntensity(playing ? Math.min(1, Math.max(0, (minutes - 60) / 30)) : 0), [playing, Math.floor(minutes)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seconds = elapsed / 1000;
+  useEffect(() => handoffMusic.setIntensity(playing ? Math.min(1, Math.max(0, (seconds - 60) / 30)) : 0), [playing, Math.floor(seconds)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Finished or given up: hand back to the page (results, or the duel's verdict).
   useEffect(() => {

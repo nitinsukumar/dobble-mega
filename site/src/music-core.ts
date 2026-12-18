@@ -59,7 +59,9 @@ export function gapFor(rng: () => number, lo: number, hi: number, intensity: num
  * Run a look-ahead scheduler: fire every event due before `horizon`.
  * `fire(t)` schedules the event at time t and returns when the next one is due.
  */
-export function runScheduler(next: number, horizon: number, fire: (t: number) => number): number {
+export function runScheduler(next: number, horizon: number, fire: (t: number) => number, now = -Infinity): number {
+  // after a stall (a throttled tab), don't fire a backlog: pick the schedule up from now
+  if (next < now - 0.05) next = now;
   let guard = 0;
   while (next < horizon && guard++ < 64) {
     const after = fire(next);
@@ -69,9 +71,11 @@ export function runScheduler(next: number, horizon: number, fire: (t: number) =>
 }
 
 /** The beats of a steady pulse (anchored at `anchor`) that start before `horizon`, from beat index `nextIndex`. */
-export function beatsDue(anchor: number, period: number, nextIndex: number, horizon: number): { beats: { index: number; time: number }[]; nextIndex: number } {
+export function beatsDue(anchor: number, period: number, nextIndex: number, horizon: number, now = -Infinity): { beats: { index: number; time: number }[]; nextIndex: number } {
   const beats: { index: number; time: number }[] = [];
   let i = nextIndex;
+  // beats that are already more than 50 ms past are skipped, but the index still moves on (so tick and tock stay in step)
+  if (anchor + i * period < now - 0.05) i = Math.ceil((now - 0.05 - anchor) / period);
   while (anchor + i * period < horizon && beats.length < 64) {
     beats.push({ index: i, time: anchor + i * period });
     i++;
@@ -113,4 +117,26 @@ export function saveToggle(store: KV | null | undefined, key: string, on: boolea
   } catch {
     /* private mode: the switch just won't persist */
   }
+}
+
+/** A three-note motif that comes back through the score: semitones above A5, from the dark set. */
+export function makeMotif(rng: () => number): number[] {
+  const set = BOX_SETS.minor;
+  const first = Math.floor(rng() * 4);
+  return [set[first]!, set[Math.min(set.length - 1, first + 1 + Math.floor(rng() * 2))]!, set[Math.floor(rng() * 4)]!];
+}
+/** The motif again: moved up or down a little, or with one note changed. Always three notes, never far from the original. */
+export function varyMotif(rng: () => number, motif: readonly number[]): number[] {
+  if (rng() < 0.5) {
+    const by = pick(rng, [-5, -2, 3, 5, 7]);
+    return motif.map((m) => m + by);
+  }
+  const out = [...motif];
+  const k = Math.floor(rng() * 3);
+  out[k] = out[k]! + pick(rng, [-2, -1, 1, 2]);
+  return out;
+}
+/** Turn motif semitones into a played phrase (a little slower and plainer than a wandering phrase). */
+export function motifPhrase(semis: readonly number[], base = 880): PhraseNote[] {
+  return semis.map((m, i) => ({ at: [0, 0.8, 1.7][i]!, freq: base * 2 ** (m / 12), vel: [1, 0.85, 0.95][i]! }));
 }
