@@ -8,9 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
 // ambient non-pino value (e.g. "debug" from another tool) stops the server booting.
 const utcToday = new Date().toISOString().slice(0, 10);
 const db = (name: string) => join(tmpdir(), `pocket-e2e-${name}.db`);
-const server = (name: string, port: number, env: Record<string, string>) => ({
+const server = (name: string, port: number, env: Record<string, string>, ready = '/pocket/api/season') => ({
   command: `rm -f ${db(name)}* && env -u LOG_LEVEL NODE_ENV=test PORT=${port} HOST=127.0.0.1 DB_FILE=${db(name)} PL_SEASON_START=${utcToday} ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')} node --disable-warning=ExperimentalWarning server/index.ts`,
-  url: `http://127.0.0.1:${port}/pocket/api/season`,
+  url: `http://127.0.0.1:${port}${ready}`,
   reuseExistingServer: false,
   timeout: 30_000,
 });
@@ -32,5 +32,7 @@ export default defineConfig({
     server('main', 8841, { PL_DUEL_REVEAL_MS: '1500', PL_DUEL_BREAK_MS: '1500' }),
     // The timeout test: short bid and prove phases, honoured only outside production.
     server('short', 8842, { PL_DUEL_BID_MS: '6000', PL_DUEL_PROVE_MS: '4000', PL_DUEL_BREAK_MS: '1500', PL_DUEL_REVEAL_MS: '1500' }),
+    // Last Call: production timing (4 s letters, 250 ms grace); there is no knob to shorten it.
+    server('lastcall', 8843, {}, '/lastcall/api/health'),
   ],
 });

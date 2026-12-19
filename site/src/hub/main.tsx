@@ -76,6 +76,26 @@ function HandoffArt() {
   );
 }
 
+function LastCallArt() {
+  const letters = 'HSTAR';
+  const font = "'Roboto Slab Variable', Georgia, serif";
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      {[...letters].map((ch, i) => (
+        <g key={i}>
+          <rect x={8 + i * 32} y={44} width="27" height="32" rx="5" fill={i === 0 ? '#c2361b' : '#fbf4e6'} stroke={i === 0 ? '#c2361b' : '#231a12'} strokeWidth="2.5" />
+          <text x={21.5 + i * 32} y={66.5} textAnchor="middle" fontFamily={font} fontWeight="800" fontSize="17" fill={i === 0 ? '#fff' : '#231a12'}>
+            {ch}
+          </text>
+        </g>
+      ))}
+      <rect x={170} y={54} width="18" height="21" rx="4" fill="none" stroke="#231a12" strokeWidth="2" strokeDasharray="4 3" />
+      <text x={179} y={69} textAnchor="middle" fontFamily={font} fontWeight="800" fontSize="11" fill="#231a12">E</text>
+      <path d="M22 92h-12m0 0 5-4m-5 4 5 4" fill="none" stroke="#c2361b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -178,6 +198,15 @@ function Hub() {
               <h2>Bellwether</h2>
               <p>Slide a trolley with one thumb, let the brass ball swing, and ring three bells in the right order.</p>
               <p className="tile-status">600 towers · a daily · race a friend.</p>
+              <span className="tile-go">Play</span>
+            </div>
+          </a>
+          <a className="tile tile-lastcall" href="/lastcall/">
+            <LastCallArt />
+            <div className="tile-text">
+              <h2>Last Call</h2>
+              <p>Five letters on a moving rail. Make a word before the left one leaves, every four seconds, for a minute.</p>
+              <p className="tile-status">A new Daily every day, practice runs, and live versus.</p>
               <span className="tile-go">Play</span>
             </div>
           </a>

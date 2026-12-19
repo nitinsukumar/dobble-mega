@@ -134,3 +134,54 @@ cd bellwether-kit && python3 -m http.server 8000   # the reference demo, untouch
 
 - **One engine.** `shared/bellwether-physics.ts` is a line-for-line port of `reference/physics.js` (a test checks it bit for bit against the reference module). `shared/bellwether.ts` is the attempt reducer that solo, the hint, the tests and the Versus server all run. Physics changes must bump `PHYSICS_VERSION` and pass the whole pack again; Versus refuses a room on a different physics or pack version.
 - **Code.** `shared/bellwether*.ts` (engine, rules, daily, protocol), `server/bellwether.ts` (Versus at `/bellwether/ws`), `site/src/bellwether/` (app), `e2e/bellwether.spec.ts`. Test results and limitations: `docs/bellwether-testing.md`.
+
+## Last Call (`/lastcall/`)
+
+Five letters sit on a rail above the keyboard. Every 4 seconds the left one leaves and the small "next" letter slides in. Make one word of 3–5 letters from the rail before each letter leaves. A word scores its length, plus 2 if it uses the leaving letter (a *rescue*). A run is 15 letters, about one minute. Modes: a **Daily** (the same run for everyone on a UTC date), **Practice** (Easy, Medium, Hard), an untimed two-letter **rehearsal**, and **Live Versus** for two phones. No sign-in.
+
+The content kit is committed as supplied in `lastcall-kit/` (pack `lc-en-v1`: 600 runs, `words.txt` is the whole accepted vocabulary, `familiar.txt` a subset). It has no hidden answers. The browser bundles it, so Solo works offline and without the server. Last Call uses a built-in English word list.
+
+```sh
+npm install
+npm run lastcall:verify      # python3 lastcall-kit/qa/verify.py: independent solver over every beat, plus the scoring cases
+npm test                     # rules, the 20 duel scenarios (fake clock), the room server over real sockets, client helpers
+npm run typecheck
+npm run build && npm start   # everything on http://localhost:8787/lastcall/
+npm run e2e:lastcall         # build, then Playwright (Chromium + WebKit, 390 x 844) at the real 4-second cadence
+npm run test:e2e             # every browser test (same as npm run e2e)
+npm run dev                  # API :8787, Glint :5173/glint/, the site incl. Last Call on :5174/lastcall/
+```
+
+If your shell sets `LOG_LEVEL` to something pino doesn't know, run these as `env -u LOG_LEVEL npm test` (and the same for `npm start`).
+
+**Play from a second phone on the same Wi-Fi.**
+1. Find the computer's LAN address. On a Mac: `ipconfig getifaddr en0` (for example `192.168.1.20`).
+2. Run `npm run dev` and open `http://192.168.1.20:5174/lastcall/` on both phones. Or use the built app: `npm run build && HOST=0.0.0.0 npm start`, then `http://192.168.1.20:8787/lastcall/` (`HOST` already defaults to `0.0.0.0`).
+3. On the first phone: **Live Versus → Make a room**. Send the five-letter code or the invite link (`/lastcall/r/CODE`). The second phone joins by code (any case, spaces are fine) or by opening the link. Both tap **I'm ready**.
+4. If the computer asks whether Node may accept incoming connections, allow it. Plain-HTTP LAN pages can't use the Clipboard API, so **Copy link** falls back to selecting the text.
+
+**How Versus works.**
+- **Server-owned clock.** The server owns the clock (`performance.now()`), word checking, each player's used words, speed points and reveals. Clients estimate the server's time from a few pings, only to draw the rail.
+- **Speed points.** Beats settle 250 ms after each bell. The first accepted word on a beat earns +1, unless the two words arrived within 100 ms of each other.
+- **What clients send.** Every submit carries the match ID, the beat and an attempt ID. A retried attempt gets its original answer, so a flaky connection can't score twice. Snapshots carry an increasing revision, and clients drop stale ones.
+- **Grace.** If your latest draft for a beat reached the server before its bell, and it is at least two letters you could spell on that board, you get 250 ms after the bell to finish that same word. Starting a word on the new board, clearing the field, or reconnecting gives that up.
+- **Reconnects.** A refresh keeps your seat through a token in `sessionStorage`. The clock keeps running through a disconnect, and a missed beat scores 0. Leaving on purpose clears the token.
+- **Rematch.** Both players must agree. A rematch gets a new match ID, a different run in the same tier, and fresh word lists.
+- **Rooms are in memory: restarting the server closes live rooms.** A lobby or finished room expires after 30 minutes idle. Its code then says "expired" for 6 hours.
+
+**Code.**
+- `shared/lastcall.ts`: rules, scoring, tile allocation, Daily calendar, best missed word.
+- `shared/lastcall-match.ts`: the beat, bell, grace, lock, speed and settle reducer, used by Solo and by the server.
+- `shared/lastcall-proto.ts`: the socket messages.
+- `server/lastcall.ts`: rooms over `/lastcall/ws`.
+- `site/src/lastcall/`: the app.
+- `e2e/lastcall.spec.ts`: browser tests.
+
+**Daily calendar.** Pinned to v1. Each tier is sorted by ID, then dealt into 50 blocks of `E M E M H E M E M H E M`. Day *n* after 2026-12-19 (UTC) plays `cycle[n mod 600]`. The date, run and pack version are fixed when the Daily page opens, so a game that crosses midnight keeps its run. The first finished Daily per date and the best score per tier are kept in `localStorage` (`lastcall.v1`). Replays are labelled and not recorded.
+
+### Known limitations
+
+- The tier labels describe content density, the number of familiar words on each board. They are not measured difficulty yet; collect playtest feedback before treating them that way.
+- Results stay in the browser. There are no accounts or leaderboards for Last Call.
+- Versus needs both players online at the start. There are no bots, by design.
+- No sound in v1.

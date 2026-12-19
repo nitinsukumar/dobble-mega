@@ -14,14 +14,17 @@
     "symbols": "node scripts/build-symbols.mjs",
     "symbols:measure": "node scripts/measure-symbols.mjs",
     "start": "NODE_ENV=production node server/index.ts",
-    "test": "node --test 'shared/**/*.test.ts' 'server/**/*.test.ts' 'site/src/pocket/**/*.test.ts' 'site/src/music*.test.ts' 'site/src/bellwether/**/*.test.ts'",
+    "test": "node --test 'shared/**/*.test.ts' 'server/**/*.test.ts' 'site/src/pocket/**/*.test.ts' 'site/src/music*.test.ts' 'site/src/bellwether/**/*.test.ts' 'site/src/lastcall/**/*.test.ts'",
     "e2e": "npm run build && playwright test",
     "e2e:bellwether": "npm run build && playwright test -c playwright.bw.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:site": "vite build -c vite.site.config.ts",
     "dev:site": "vite -c vite.site.config.ts",
     "bellwether:verify": "node bellwether-kit/tools/verify.mjs",
-    "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts"
+    "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts",
+    "lastcall:verify": "python3 lastcall-kit/qa/verify.py",
+    "test:e2e": "npm run e2e",
+    "e2e:lastcall": "npm run build && playwright test e2e/lastcall.spec.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

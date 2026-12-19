@@ -11,7 +11,7 @@ const VERSION = 'v1';
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const API = `api-${VERSION}`;
-const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/'];
+const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [

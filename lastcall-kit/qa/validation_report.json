@@ -1,0 +1,66 @@
+{
+  "version": "lc-en-v1",
+  "runs": 600,
+  "beatsChecked": 9000,
+  "acceptedWords": 6070,
+  "familiarWords": 2413,
+  "tiers": {
+    "easy": {
+      "runs": 250,
+      "beats": 3750,
+      "legalWordsMinMax": [
+        9,
+        36
+      ],
+      "familiarWordsMinMax": [
+        9,
+        32
+      ],
+      "familiarWordsMean": 11.28,
+      "freshFamiliarRescuesMin": 1,
+      "previewExtensionsPerRunMinMax": [
+        9,
+        14
+      ]
+    },
+    "medium": {
+      "runs": 250,
+      "beats": 3750,
+      "legalWordsMinMax": [
+        5,
+        16
+      ],
+      "familiarWordsMinMax": [
+        5,
+        8
+      ],
+      "familiarWordsMean": 6.25,
+      "freshFamiliarRescuesMin": 1,
+      "previewExtensionsPerRunMinMax": [
+        3,
+        13
+      ]
+    },
+    "hard": {
+      "runs": 100,
+      "beats": 1500,
+      "legalWordsMinMax": [
+        2,
+        11
+      ],
+      "familiarWordsMinMax": [
+        2,
+        4
+      ],
+      "familiarWordsMean": 3.16,
+      "freshFamiliarRescuesMin": 1,
+      "previewExtensionsPerRunMinMax": [
+        3,
+        9
+      ]
+    }
+  },
+  "distinctUnorderedHands": 7125,
+  "scoringCasesPassed": 19,
+  "invalidPacksRejected": 8
+}

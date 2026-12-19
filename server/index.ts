@@ -11,6 +11,7 @@ import { registerHandoff, type HandoffOptions } from './handoff.ts';
 import { registerPocket, type PocketOptions } from './pocket.ts';
 import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
+import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
@@ -54,6 +55,7 @@ export interface ServerOptions {
   pocketDuel?: PocketDuelOptions;
   /** Bellwether Versus rooms: clock and timers (tests pass their own) */
   bellwether?: BellwetherOptions;
+  lastCall?: LastCallOptions;
 }
 
 /** Shorter duel phases for the browser tests; never read in production. */
@@ -409,6 +411,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   const pocketPacks = registerPocket(app, db, { ...(fakeNow && { now: fakeNow }), ...opts.pocket });
   registerPocketDuel(app, db, pocketPacks, { ...(fakeNow && { now: fakeNow }), ...duelTimersFromEnv(), ...opts.pocketDuel });
   registerBellwether(app, opts.bellwether);
+  registerLastCall(app, opts.lastCall);
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
@@ -451,6 +454,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/bellwether/') && !path.startsWith('/bellwether/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('bellwether/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/lastcall/') && !path.startsWith('/lastcall/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('lastcall/index.html', DIST_SITE);
+      }
       reply.code(404).send({ error: 'Not found' });
     });
   }
@@ -460,6 +466,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/handoff', (_req, reply) => reply.redirect('/handoff/'));
     app.get('/pocket', (_req, reply) => reply.redirect('/pocket/'));
     app.get('/bellwether', (_req, reply) => reply.redirect('/bellwether/'));
+    app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
 
