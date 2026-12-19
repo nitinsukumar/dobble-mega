@@ -11,7 +11,7 @@ const VERSION = 'v1';
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const API = `api-${VERSION}`;
-const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/'];
+const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [
@@ -160,7 +160,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
-  const isApi = /^\/(glint|case|handoff|pocket)\/api\//.test(path);
+  const isApi = /^\/(glint|case|handoff|pocket|bellwether)\/api\//.test(path);
   if (path === '/glint/api/ws' || path.endsWith('/health') || path === '/sw.js') return;
 
   if (isApi && req.method !== 'GET') {
@@ -223,7 +223,7 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate') {
     // Each game is a single-page app: any route inside it falls back to its start page.
-    const shell = path.startsWith('/glint') ? '/glint/' : path.startsWith('/case') ? '/case/' : path.startsWith('/handoff') ? '/handoff/' : path.startsWith('/pocket') ? '/pocket/' : '/';
+    const shell = path.startsWith('/glint') ? '/glint/' : path.startsWith('/case') ? '/case/' : path.startsWith('/handoff') ? '/handoff/' : path.startsWith('/pocket') ? '/pocket/' : path.startsWith('/bellwether') ? '/bellwether/' : '/';
     e.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);

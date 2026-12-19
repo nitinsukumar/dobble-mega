@@ -13,11 +13,13 @@
     "build": "node scripts/build-symbols.mjs && vite build && vite build -c vite.site.config.ts",
     "symbols": "node scripts/build-symbols.mjs",
     "start": "NODE_ENV=production node server/index.ts",
-    "test": "node --test 'shared/**/*.test.ts' 'server/**/*.test.ts' 'site/src/pocket/**/*.test.ts' 'site/src/music*.test.ts'",
+    "test": "node --test 'shared/**/*.test.ts' 'server/**/*.test.ts' 'site/src/pocket/**/*.test.ts' 'site/src/music*.test.ts' 'site/src/bellwether/**/*.test.ts'",
     "e2e": "npm run build && playwright test",
+    "e2e:bellwether": "npm run build && playwright test -c playwright.bw.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:site": "vite build -c vite.site.config.ts",
     "dev:site": "vite -c vite.site.config.ts",
+    "bellwether:verify": "node bellwether-kit/tools/verify.mjs",
     "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts"
   },
   "dependencies": {

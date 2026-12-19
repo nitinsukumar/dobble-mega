@@ -9,9 +9,10 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["shared", "server", "web/src", "site/src", "vite.config.ts", "vite.site.config.ts", "playwright.config.ts", "e2e"]
+  "include": ["shared", "server", "web/src", "site/src", "vite.config.ts", "vite.site.config.ts", "playwright.config.ts", "playwright.bw.config.ts", "e2e"]
 }

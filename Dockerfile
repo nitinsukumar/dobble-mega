@@ -16,6 +16,7 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-site ./dist-site
 COPY server ./server
 COPY shared ./shared
+COPY bellwether-kit/puzzles ./bellwether-kit/puzzles
 VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8787/glint/api/health || exit 1

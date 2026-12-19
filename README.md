@@ -114,3 +114,23 @@ python3 server/pocket-data/pocket_letter_check.py   # the reference checker, aga
 - **Duels are in memory with a database backup.** A room lasts a couple of hours; a restart restores live rooms but an in-flight round's clocks are re-armed from their stored deadlines.
 - **Both duel players need to be online.** A short disconnect is covered (the app reconnects and a repeated action counts once), but a player gone for a whole phase loses that phase.
 - **Duels need `server/pocket-data/` to hold at least the duel boards.** Without them, creating a duel says duels aren't available.
+
+## Bellwether (`/bellwether/`)
+
+A phone-first physics game for one thumb. The thumb slides a trolley along a rail; a brass ball hangs from it and swings into three bells (C, E, G). Ring the bells in the order the tower asks for, with one slide. Built from the kit in `bellwether-kit/` (committed unchanged; the brief is `bellwether-kit/BUILD_BELLWETHER.md`, the scoring rules `bellwether-kit/ENGINEERING.md`).
+
+- **Opening.** A first visit lands straight in the original tower with one instruction, "Slide right, lift, and let it swing." A quick full slide rings E then G; the same tower slid evenly over about a second rings G on the way out and E coming back.
+- **Solo.** All 600 towers of `bellwether-kit/puzzles/towers.json`, open by tier (Easy 250, Medium 250, Hard 100), with Continue, Replay and Next. Hints come in order: the distance (a mark on the rail), the duration, then "Show me", which feeds the reference swipe to the same engine. Progress is kept in this browser as `bellwether.progress.v1`, keyed by pack version and puzzle ID (★ unassisted, ✓ with a hint). Free play keeps the reference demo's original tower.
+- **Daily.** The same tower for everyone on a UTC date: day 0 is 2026-12-19, day *n* is entry *n* mod 598 of a fixed shuffle of the pack without the two tutorial towers. Pack version 1 and that order are frozen (`shared/bellwether.test.ts` pins them). Retries are free; the share text holds the date, puzzle ID, attempts and simulated swing time, nothing that gives the swing away.
+- **Versus.** A private room with a five-letter code or link, for two phones. Both get the same puzzle, physics version, rest state and countdown; the round runs on one shared 180 Hz tick clock. Each phone streams its tick-indexed slider inputs to the server, which replays any claimed solve through the shared engine. The earliest solve tick wins (it waits 1.5 s for an equal or earlier one; equal ticks tie). The opponent shows as a ghost ball with a softer chime you can switch off. Rooms are in memory; a player gone 30 s mid-round forfeits; idle rooms expire after 30 minutes; rematch deals a new tower.
+
+```sh
+npm run build && npm start                     # http://localhost:8787/bellwether/
+npm run bellwether:verify                      # the kit's verifier, unchanged, against the bundled bank
+npm test                                       # includes shared/bellwether.test.ts (all 600 recipes through the production engine) and server/bellwether.test.ts (rooms over real sockets)
+npm run e2e:bellwether                         # Playwright on its own port (8851): Chromium, WebKit, Pixel 7 and iPhone 14 emulation
+cd bellwether-kit && python3 -m http.server 8000   # the reference demo, untouched, at http://localhost:8000/reference/
+```
+
+- **One engine.** `shared/bellwether-physics.ts` is a line-for-line port of `reference/physics.js` (a test checks it bit for bit against the reference module). `shared/bellwether.ts` is the attempt reducer that solo, the hint, the tests and the Versus server all run. Physics changes must bump `PHYSICS_VERSION` and pass the whole pack again; Versus refuses a room on a different physics or pack version.
+- **Code.** `shared/bellwether*.ts` (engine, rules, daily, protocol), `server/bellwether.ts` (Versus at `/bellwether/ws`), `site/src/bellwether/` (app), `e2e/bellwether.spec.ts`. Test results and limitations: `docs/bellwether-testing.md`.

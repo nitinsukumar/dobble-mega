@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// @ts-expect-error The kit's reference engine is plain JavaScript, kept unchanged.
 import * as ref from '../bellwether-kit/reference/physics.js';
 import { newGame, startingState, step, PHYSICS_VERSION, type State } from './bellwether-physics.ts';
 import {

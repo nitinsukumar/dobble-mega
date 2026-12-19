@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
-// The home page (/), Case Closed? (/case/), Word Handoff (/handoff/), Pocket Letter (/pocket/) and the host's admin page (/admin/). Glint keeps its own build (vite.config.ts).
+// The home page (/), Case Closed? (/case/), Word Handoff (/handoff/), Pocket Letter (/pocket/), Bellwether (/bellwether/) and the host's admin page (/admin/). Glint keeps its own build (vite.config.ts).
 // Sign-in goes through Glint's API, so __BASE__ stays /glint for the shared session code.
 const API = process.env.API_ORIGIN ?? 'http://localhost:8787';
 
@@ -15,11 +15,11 @@ export default defineConfig({
     outDir: '../dist-site',
     emptyOutDir: true,
     target: 'es2022',
-    rollupOptions: { input: { main: resolve('site/index.html'), case: resolve('site/case/index.html'), admin: resolve('site/admin/index.html'), handoff: resolve('site/handoff/index.html'), pocket: resolve('site/pocket/index.html') } },
+    rollupOptions: { input: { main: resolve('site/index.html'), case: resolve('site/case/index.html'), admin: resolve('site/admin/index.html'), handoff: resolve('site/handoff/index.html'), pocket: resolve('site/pocket/index.html'), bellwether: resolve('site/bellwether/index.html') } },
   },
   server: {
     port: 5174,
     host: true,
-    proxy: { '/glint/api': { target: API }, '/case/api': { target: API }, '/handoff/api': { target: API }, '/pocket/api': { target: API }, '/pocket/ws': { target: API, ws: true } },
+    proxy: { '/glint/api': { target: API }, '/case/api': { target: API }, '/handoff/api': { target: API }, '/pocket/api': { target: API }, '/pocket/ws': { target: API, ws: true }, '/bellwether/api': { target: API }, '/bellwether/ws': { target: API, ws: true } },
   },
 });

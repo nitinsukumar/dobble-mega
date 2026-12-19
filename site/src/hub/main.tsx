@@ -45,6 +45,22 @@ function CaseArt() {
   );
 }
 
+function BellwetherArt() {
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect x="0" y="0" width="200" height="140" rx="12" fill="#1d3a3c" />
+      <path d="M52 30h96" stroke="#d8af73" strokeWidth="5" />
+      <rect x="86" y="24" width="22" height="12" rx="4" fill="#85cbb0" />
+      <path d="M97 36 136 96" stroke="#f3dbac" strokeWidth="2" />
+      <circle cx="136" cy="96" r="10" fill="#efc782" stroke="#fff2c4" strokeWidth="1.5" />
+      <path d="M28 12V70M100 12V58M168 12V74" stroke="#768b7f" />
+      {[[28, 70], [100, 58], [168, 74]].map(([x, y]) => (
+        <path key={x} d={`M${x - 13} ${y + 35}q5-4 5-11q0-8 8-8t8 8q0 7 5 11v2q-13 3-26 0z`} fill="#d8af73" stroke="#ffdb95" strokeWidth="1" />
+      ))}
+    </svg>
+  );
+}
+
 function HandoffArt() {
   return (
     <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
@@ -153,6 +169,15 @@ function Hub() {
               <h2>Pocket Letter</h2>
               <p>Three words. One letter in your pocket. Make all three fit the theme.</p>
               <p className="tile-status">600 puzzles, all open. Play as many as you like · duel a friend.</p>
+              <span className="tile-go">Play</span>
+            </div>
+          </a>
+          <a className="tile tile-bellwether" href="/bellwether/">
+            <BellwetherArt />
+            <div className="tile-text">
+              <h2>Bellwether</h2>
+              <p>Slide a trolley with one thumb, let the brass ball swing, and ring three bells in the right order.</p>
+              <p className="tile-status">600 towers · a daily · race a friend.</p>
               <span className="tile-go">Play</span>
             </div>
           </a>

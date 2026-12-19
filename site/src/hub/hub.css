@@ -60,6 +60,12 @@ body { --bg: #eef1ee; --fg: #1b2224; background: var(--bg); }
 .tile-pocket .tile-status { color: #b3400f; font-weight: 700; }
 .tile-pocket .tile-go { background: #b3400f; color: #fff; }
 
+.tile-bellwether { background: #142c30; color: #fff3dc; border: 2px solid #0c1c20; }
+.tile-bellwether h2 { font-family: Georgia, serif; font-weight: normal; }
+.tile-bellwether p { color: #c0d2ce; }
+.tile-bellwether .tile-status { color: #edbe78; font-weight: 700; }
+.tile-bellwether .tile-go { background: #2f6a5c; color: #f2fff7; }
+
 .hub-foot { padding: 18px clamp(18px, 5vw, 56px) max(22px, env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 
 @media (max-width: 520px) { .tile { min-height: 0; } }
