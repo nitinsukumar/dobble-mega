@@ -1,0 +1,601 @@
+ID,Tier,Goal,Swipe from,Swipe to,Lift at (seconds),First strikes (seconds from start)
+E001,Easy,E then G,0%,100%,0.50,E out 0.78s / G out 1.32s
+E002,Easy,E then G,0%,95%,0.40,E out 0.85s / G out 1.10s
+E003,Easy,E then C,100%,0%,1.00,E out 1.02s / C out 1.35s
+E004,Easy,C then E,0%,75%,0.90,C out 0.63s / E out 1.16s
+E005,Easy,G then C,100%,20%,0.90,G out 0.87s / C out 1.45s
+E006,Easy,C then E,0%,95%,0.60,C out 0.39s / E out 0.92s
+E007,Easy,E then G,0%,95%,0.80,E out 1.03s / G out 1.29s
+E008,Easy,C then G,0%,85%,0.40,C out 0.48s / G out 1.31s
+E009,Easy,E then C,100%,10%,0.90,E out 0.69s / C out 1.04s
+E010,Easy,G then E,100%,10%,0.60,G out 0.54s / E out 0.98s
+E011,Easy,C then G,0%,100%,0.90,C out 0.46s / G out 1.56s
+E012,Easy,E then C,100%,10%,1.10,E out 1.10s / C out 1.47s
+E013,Easy,E then C,100%,20%,0.80,E out 0.91s / C out 1.28s
+E014,Easy,G then E,100%,20%,0.60,G out 0.43s / E out 0.98s
+E015,Easy,E then C,100%,20%,1.20,E out 0.63s / C out 1.31s
+E016,Easy,E then C,100%,30%,0.50,E out 0.58s / C out 1.28s
+E017,Easy,C then E,0%,85%,0.80,C out 0.48s / E out 1.11s
+E018,Easy,C then E,0%,95%,0.50,C out 0.64s / E out 0.91s
+E019,Easy,C then G,0%,85%,0.80,C out 0.91s / G out 1.48s
+E020,Easy,C then E,0%,100%,1.10,C out 0.74s / E out 1.06s
+E021,Easy,C then E,0%,80%,0.70,C out 0.53s / E out 0.84s
+E022,Easy,G then C,100%,25%,1.30,G out 0.73s / C out 1.66s
+E023,Easy,E then G,0%,70%,0.80,E out 0.60s / G out 1.03s
+E024,Easy,E then G,0%,85%,0.70,E out 0.96s / G out 1.46s
+E025,Easy,C then E,0%,100%,0.40,C out 0.33s / E out 0.87s
+E026,Easy,C then G,0%,90%,1.00,C out 0.76s / G out 1.43s
+E027,Easy,G then C,100%,15%,0.90,G out 0.72s / C out 1.34s
+E028,Easy,E then C,100%,15%,1.30,E out 0.84s / C out 1.20s
+E029,Easy,C then E,0%,85%,0.80,C out 0.54s / E out 0.92s
+E030,Easy,G then C,100%,10%,0.70,G out 0.67s / C out 1.18s
+E031,Easy,E then G,0%,75%,0.90,E out 0.88s / G out 1.54s
+E032,Easy,C then G,0%,80%,1.30,C out 1.00s / G out 1.67s
+E033,Easy,E then G,0%,75%,1.10,E out 1.27s / G out 1.63s
+E034,Easy,E then G,0%,95%,0.50,E out 0.56s / G out 0.87s
+E035,Easy,E then G,0%,70%,1.00,E out 0.85s / G out 1.65s
+E036,Easy,C then G,0%,90%,0.40,C out 0.62s / G out 1.42s
+E037,Easy,G then E,100%,0%,0.80,G out 0.82s / E out 1.13s
+E038,Easy,G then C,100%,20%,0.40,G out 0.48s / C out 1.38s
+E039,Easy,G then C,100%,0%,1.00,G out 0.46s / C out 1.12s
+E040,Easy,E then G,0%,65%,0.60,E out 1.00s / G out 1.43s
+E041,Easy,C then E,0%,75%,1.10,C out 0.67s / E out 1.01s
+E042,Easy,C then E,0%,85%,1.10,C out 0.57s / E out 1.09s
+E043,Easy,C then E,0%,70%,0.40,C out 0.46s / E out 1.00s
+E044,Easy,E then G,0%,75%,0.40,E out 0.76s / G out 1.40s
+E045,Easy,E then G,0%,95%,1.30,E out 0.73s / G out 1.67s
+E046,Easy,G then E,100%,5%,0.90,G out 0.61s / E out 0.94s
+E047,Easy,G then E,100%,30%,0.90,G out 1.03s / E out 1.67s
+E048,Easy,C then E,0%,90%,0.70,C out 0.72s / E out 1.00s
+E049,Easy,G then E,100%,20%,0.50,G out 0.58s / E out 1.12s
+E050,Easy,E then C,100%,20%,1.00,E out 0.96s / C out 1.50s
+E051,Easy,C then E,0%,100%,0.80,C out 0.76s / E out 1.31s
+E052,Easy,G then E,100%,15%,0.50,G out 0.82s / E out 1.07s
+E053,Easy,C then G,0%,100%,0.90,C out 0.77s / G out 1.49s
+E054,Easy,E then C,100%,35%,1.10,E out 0.69s / C out 1.69s
+E055,Easy,C then E,0%,90%,0.80,C out 0.71s / E out 1.02s
+E056,Easy,E then C,100%,20%,0.40,E out 0.49s / C out 0.94s
+E057,Easy,E then G,0%,100%,1.20,E out 1.09s / G out 1.52s
+E058,Easy,C then E,0%,85%,0.80,C out 0.51s / E out 0.95s
+E059,Easy,E then G,0%,65%,1.10,E out 0.92s / G out 1.48s
+E060,Easy,E then C,100%,30%,1.00,E out 0.84s / C out 1.33s
+E061,Easy,E then C,100%,30%,0.80,E out 0.84s / C out 1.22s
+E062,Easy,G then E,100%,0%,1.30,G out 0.69s / E out 1.14s
+E063,Easy,C then E,0%,75%,0.60,C out 0.62s / E out 0.98s
+E064,Easy,G then C,100%,15%,0.60,G out 0.39s / C out 1.11s
+E065,Easy,G then C,100%,15%,0.70,G out 0.77s / C out 1.32s
+E066,Easy,G then E,100%,20%,0.40,G out 0.40s / E out 0.92s
+E067,Easy,E then G,0%,100%,1.00,E out 1.02s / G out 1.36s
+E068,Easy,E then C,100%,15%,1.30,E out 0.65s / C out 1.29s
+E069,Easy,E then G,0%,80%,0.80,E out 0.76s / G out 1.40s
+E070,Easy,C then E,0%,75%,0.50,C out 0.47s / E out 0.99s
+E071,Easy,E then G,0%,85%,1.30,E out 1.07s / G out 1.43s
+E072,Easy,E then G,0%,95%,0.70,E out 1.07s / G out 1.56s
+E073,Easy,C then E,0%,90%,0.40,C out 0.43s / E out 0.81s
+E074,Easy,G then C,100%,0%,0.90,G out 0.53s / C out 1.31s
+E075,Easy,C then E,0%,95%,0.90,C out 0.55s / E out 0.96s
+E076,Easy,E then C,100%,10%,0.50,E out 0.79s / C out 1.72s
+E077,Easy,C then G,0%,70%,1.10,C out 0.58s / G out 1.72s
+E078,Easy,E then G,0%,85%,0.60,E out 0.56s / G out 0.87s
+E079,Easy,E then C,100%,30%,1.10,E out 0.86s / C out 1.52s
+E080,Easy,E then G,0%,95%,0.60,E out 0.54s / G out 1.13s
+E081,Easy,G then E,100%,10%,0.60,G out 0.84s / E out 1.14s
+E082,Easy,G then E,100%,20%,0.40,G out 0.37s / E out 0.62s
+E083,Easy,G then E,100%,35%,0.40,G out 0.54s / E out 0.97s
+E084,Easy,C then E,0%,90%,0.70,C out 0.74s / E out 1.00s
+E085,Easy,E then C,100%,5%,1.20,E out 1.31s / C out 1.64s
+E086,Easy,E then G,0%,95%,1.00,E out 1.01s / G out 1.23s
+E087,Easy,E then G,0%,75%,0.60,E out 0.65s / G out 1.03s
+E088,Easy,G then C,100%,10%,0.40,G out 0.37s / C out 1.16s
+E089,Easy,G then E,100%,10%,0.60,G out 0.64s / E out 1.08s
+E090,Easy,C then E,0%,100%,0.40,C out 0.43s / E out 0.72s
+E091,Easy,C then E,0%,95%,0.80,C out 0.55s / E out 0.98s
+E092,Easy,G then C,100%,15%,0.90,G out 0.73s / C out 1.48s
+E093,Easy,G then E,100%,30%,1.00,G out 0.73s / E out 1.11s
+E094,Easy,C then G,0%,85%,0.40,C out 0.36s / G out 1.04s
+E095,Easy,E then G,0%,85%,0.50,E out 0.73s / G out 1.20s
+E096,Easy,G then C,100%,5%,0.60,G out 0.55s / C out 1.09s
+E097,Easy,E then G,0%,70%,0.50,E out 0.98s / G out 1.42s
+E098,Easy,E then G,0%,100%,1.30,E out 1.33s / G out 1.68s
+E099,Easy,G then E,100%,35%,1.00,G out 0.63s / E out 1.29s
+E100,Easy,C then E,0%,100%,0.60,C out 0.45s / E out 0.98s
+E101,Easy,C then E,0%,90%,0.70,C out 0.57s / E out 1.08s
+E102,Easy,C then G,0%,100%,0.70,C out 0.45s / G out 1.38s
+E103,Easy,C then E,0%,90%,1.20,C out 0.53s / E out 1.17s
+E104,Easy,C then E,0%,90%,0.70,C out 0.66s / E out 1.16s
+E105,Easy,C then E,0%,95%,0.90,C out 0.87s / E out 1.14s
+E106,Easy,C then E,0%,90%,0.70,C out 0.66s / E out 0.94s
+E107,Easy,E then G,0%,90%,0.80,E out 0.78s / G out 1.03s
+E108,Easy,E then G,0%,65%,1.20,E out 0.71s / G out 1.70s
+E109,Easy,E then C,100%,5%,0.70,E out 0.94s / C out 1.34s
+E110,Easy,E then C,100%,5%,0.60,E out 1.00s / C out 1.32s
+E111,Easy,G then C,100%,15%,0.70,G out 0.76s / C out 1.34s
+E112,Easy,G then E,100%,15%,0.50,G out 0.73s / E out 0.97s
+E113,Easy,G then E,100%,15%,1.30,G out 1.02s / E out 1.43s
+E114,Easy,E then C,100%,5%,1.20,E out 0.94s / C out 1.61s
+E115,Easy,E then G,0%,80%,1.20,E out 1.13s / G out 1.67s
+E116,Easy,E then C,100%,5%,0.80,E out 0.43s / C out 1.12s
+E117,Easy,C then E,0%,95%,0.90,C out 0.81s / E out 1.07s
+E118,Easy,G then E,100%,20%,1.30,G out 0.68s / E out 1.19s
+E119,Easy,C then E,0%,90%,0.60,C out 0.76s / E out 1.27s
+E120,Easy,E then C,100%,35%,1.10,E out 1.07s / C out 1.62s
+E121,Easy,E then G,0%,100%,1.30,E out 1.08s / G out 1.38s
+E122,Easy,C then E,0%,80%,1.00,C out 0.95s / E out 1.32s
+E123,Easy,G then E,100%,25%,0.40,G out 0.61s / E out 1.07s
+E124,Easy,E then C,100%,25%,0.90,E out 0.72s / C out 1.28s
+E125,Easy,C then G,0%,70%,1.00,C out 0.64s / G out 1.64s
+E126,Easy,G then E,100%,15%,0.40,G out 0.41s / E out 0.74s
+E127,Easy,E then G,0%,90%,0.80,E out 0.92s / G out 1.49s
+E128,Easy,E then C,100%,30%,0.80,E out 0.71s / C out 1.48s
+E129,Easy,C then G,0%,90%,0.40,C out 0.70s / G out 1.27s
+E130,Easy,C then E,0%,100%,1.20,C out 0.52s / E out 1.05s
+E131,Easy,C then E,0%,100%,0.40,C out 0.32s / E out 0.54s
+E132,Easy,G then E,100%,10%,1.30,G out 0.98s / E out 1.24s
+E133,Easy,C then E,0%,70%,0.60,C out 0.68s / E out 0.96s
+E134,Easy,G then C,100%,0%,1.20,G out 0.90s / C out 1.48s
+E135,Easy,G then E,100%,10%,0.50,G out 0.65s / E out 0.89s
+E136,Easy,E then C,100%,5%,1.00,E out 1.17s / C out 1.41s
+E137,Easy,G then C,100%,5%,1.30,G out 0.95s / C out 1.58s
+E138,Easy,G then E,100%,10%,1.00,G out 0.48s / E out 1.07s
+E139,Easy,C then E,0%,95%,0.80,C out 0.54s / E out 0.87s
+E140,Easy,E then C,100%,20%,1.00,E out 0.88s / C out 1.21s
+E141,Easy,E then C,100%,0%,0.70,E out 0.88s / C out 1.22s
+E142,Easy,E then G,0%,95%,0.60,E out 0.42s / G out 1.19s
+E143,Easy,E then G,0%,80%,0.40,E out 0.92s / G out 1.22s
+E144,Easy,E then C,100%,35%,1.00,E out 0.76s / C out 1.66s
+E145,Easy,G then E,100%,20%,0.50,G out 0.79s / E out 1.06s
+E146,Easy,E then G,0%,70%,1.30,E out 0.58s / G out 1.62s
+E147,Easy,E then G,0%,100%,0.80,E out 1.02s / G out 1.39s
+E148,Easy,G then C,100%,10%,0.40,G out 0.42s / C out 1.26s
+E149,Easy,E then G,0%,80%,0.60,E out 0.59s / G out 1.06s
+E150,Easy,E then C,100%,0%,0.70,E out 0.39s / C out 1.16s
+E151,Easy,C then G,0%,90%,0.70,C out 0.48s / G out 1.32s
+E152,Easy,C then G,0%,100%,0.80,C out 0.83s / G out 1.41s
+E153,Easy,E then C,100%,35%,0.40,E out 0.67s / C out 1.08s
+E154,Easy,G then C,100%,20%,0.60,G out 0.87s / C out 1.53s
+E155,Easy,C then G,0%,90%,0.80,C out 0.73s / G out 1.36s
+E156,Easy,G then C,100%,5%,1.20,G out 0.75s / C out 1.63s
+E157,Easy,C then G,0%,70%,0.70,C out 0.61s / G out 1.47s
+E158,Easy,E then C,100%,0%,0.80,E out 0.79s / C out 1.08s
+E159,Easy,E then G,0%,80%,0.90,E out 1.01s / G out 1.58s
+E160,Easy,E then G,0%,70%,0.80,E out 0.79s / G out 1.18s
+E161,Easy,C then E,0%,90%,1.00,C out 0.57s / E out 0.81s
+E162,Easy,E then G,0%,65%,0.80,E out 1.11s / G out 1.44s
+E163,Easy,C then G,0%,90%,1.20,C out 0.71s / G out 1.53s
+E164,Easy,E then G,0%,85%,0.70,E out 0.64s / G out 1.02s
+E165,Easy,C then E,0%,95%,1.10,C out 0.92s / E out 1.27s
+E166,Easy,C then G,0%,90%,0.90,C out 0.99s / G out 1.58s
+E167,Easy,C then G,0%,80%,1.10,C out 0.56s / G out 1.56s
+E168,Easy,E then G,0%,80%,0.70,E out 0.97s / G out 1.19s
+E169,Easy,C then G,0%,80%,0.70,C out 0.61s / G out 1.41s
+E170,Easy,C then E,0%,95%,0.50,C out 0.64s / E out 1.00s
+E171,Easy,G then E,100%,25%,0.60,G out 0.68s / E out 1.01s
+E172,Easy,G then C,100%,20%,1.00,G out 0.72s / C out 1.39s
+E173,Easy,E then G,0%,90%,1.20,E out 1.02s / G out 1.72s
+E174,Easy,E then G,0%,80%,1.00,E out 1.09s / G out 1.37s
+E175,Easy,E then G,0%,95%,0.50,E out 0.98s / G out 1.49s
+E176,Easy,C then G,0%,90%,0.40,C out 0.74s / G out 1.23s
+E177,Easy,E then G,0%,85%,0.40,E out 0.89s / G out 1.22s
+E178,Easy,G then E,100%,20%,0.60,G out 0.66s / E out 1.07s
+E179,Easy,E then G,0%,70%,1.20,E out 0.66s / G out 1.43s
+E180,Easy,E then C,100%,15%,1.10,E out 0.77s / C out 1.60s
+E181,Easy,G then E,100%,0%,0.50,G out 0.59s / E out 0.88s
+E182,Easy,C then E,0%,75%,1.10,C out 0.91s / E out 1.26s
+E183,Easy,E then G,0%,90%,0.60,E out 1.01s / G out 1.32s
+E184,Easy,E then C,100%,10%,1.30,E out 0.74s / C out 1.48s
+E185,Easy,C then G,0%,65%,1.10,C out 0.66s / G out 1.63s
+E186,Easy,C then E,0%,100%,1.00,C out 0.82s / E out 1.12s
+E187,Easy,E then G,0%,90%,0.60,E out 0.52s / G out 1.40s
+E188,Easy,C then E,0%,90%,1.10,C out 1.01s / E out 1.43s
+E189,Easy,C then G,0%,90%,1.00,C out 0.47s / G out 1.64s
+E190,Easy,E then C,100%,25%,0.60,E out 0.98s / C out 1.36s
+E191,Easy,E then C,100%,10%,0.70,E out 0.54s / C out 1.04s
+E192,Easy,G then C,100%,25%,1.00,G out 0.63s / C out 1.47s
+E193,Easy,E then C,100%,10%,0.40,E out 0.74s / C out 1.39s
+E194,Easy,C then E,0%,95%,0.40,C out 0.44s / E out 1.06s
+E195,Easy,G then E,100%,10%,0.40,G out 0.62s / E out 0.97s
+E196,Easy,C then G,0%,95%,0.60,C out 0.61s / G out 1.34s
+E197,Easy,E then G,0%,70%,0.50,E out 1.01s / G out 1.36s
+E198,Easy,C then E,0%,85%,0.70,C out 0.51s / E out 0.91s
+E199,Easy,C then E,0%,95%,1.20,C out 0.64s / E out 1.33s
+E200,Easy,C then E,0%,90%,0.90,C out 0.76s / E out 1.14s
+E201,Easy,C then E,0%,95%,0.50,C out 0.56s / E out 0.94s
+E202,Easy,C then E,0%,100%,0.70,C out 0.68s / E out 1.20s
+E203,Easy,C then E,0%,95%,0.60,C out 0.83s / E out 1.05s
+E204,Easy,C then E,0%,90%,1.10,C out 0.63s / E out 1.26s
+E205,Easy,E then G,0%,75%,0.50,E out 0.73s / G out 1.38s
+E206,Easy,C then E,0%,80%,0.90,C out 0.73s / E out 1.06s
+E207,Easy,E then G,0%,90%,0.40,E out 0.94s / G out 1.43s
+E208,Easy,C then G,0%,85%,0.50,C out 0.76s / G out 1.19s
+E209,Easy,E then C,100%,35%,1.30,E out 0.72s / C out 1.67s
+E210,Easy,E then G,0%,100%,0.40,E out 0.66s / G out 1.11s
+E211,Easy,C then G,0%,95%,0.80,C out 0.42s / G out 1.28s
+E212,Easy,G then E,100%,25%,1.30,G out 0.61s / E out 1.19s
+E213,Easy,E then G,0%,80%,1.10,E out 1.01s / G out 1.34s
+E214,Easy,E then C,100%,0%,1.20,E out 0.91s / C out 1.49s
+E215,Easy,E then G,0%,100%,1.00,E out 0.49s / G out 1.10s
+E216,Easy,E then C,100%,0%,1.20,E out 1.06s / C out 1.42s
+E217,Easy,C then E,0%,65%,0.60,C out 0.61s / E out 0.91s
+E218,Easy,E then G,0%,90%,1.30,E out 0.85s / G out 1.43s
+E219,Easy,G then C,100%,5%,0.50,G out 0.41s / C out 1.19s
+E220,Easy,E then G,0%,85%,0.60,E out 1.08s / G out 1.43s
+E221,Easy,E then G,0%,80%,0.70,E out 0.88s / G out 1.19s
+E222,Easy,G then E,100%,10%,0.40,G out 0.33s / E out 0.79s
+E223,Easy,E then G,0%,80%,0.90,E out 1.05s / G out 1.46s
+E224,Easy,E then G,0%,100%,0.40,E out 0.93s / G out 1.43s
+E225,Easy,E then C,100%,10%,1.00,E out 0.84s / C out 1.48s
+E226,Easy,G then E,100%,5%,1.00,G out 0.59s / E out 1.17s
+E227,Easy,C then G,0%,100%,0.60,C out 0.39s / G out 1.26s
+E228,Easy,G then E,100%,5%,0.40,G out 0.42s / E out 0.83s
+E229,Easy,G then E,100%,5%,1.00,G out 0.48s / E out 1.20s
+E230,Easy,C then G,0%,100%,0.80,C out 0.63s / G out 1.44s
+E231,Easy,E then G,0%,85%,0.80,E out 0.74s / G out 1.48s
+E232,Easy,E then C,100%,0%,0.80,E out 0.54s / C out 1.21s
+E233,Easy,E then C,100%,10%,1.20,E out 1.20s / C out 1.52s
+E234,Easy,G then E,100%,25%,0.50,G out 0.42s / E out 0.83s
+E235,Easy,E then G,0%,75%,0.50,E out 0.76s / G out 1.29s
+E236,Easy,E then G,0%,100%,0.80,E out 0.96s / G out 1.41s
+E237,Easy,G then E,100%,10%,0.40,G out 0.47s / E out 0.94s
+E238,Easy,G then C,100%,0%,0.50,G out 0.73s / C out 1.55s
+E239,Easy,E then C,100%,10%,1.10,E out 0.91s / C out 1.19s
+E240,Easy,C then G,0%,95%,0.40,C out 0.48s / G out 1.41s
+E241,Easy,G then C,100%,20%,0.60,G out 0.59s / C out 1.18s
+E242,Easy,G then E,100%,0%,0.70,G out 0.64s / E out 1.08s
+E243,Easy,E then G,0%,75%,1.00,E out 1.06s / G out 1.56s
+E244,Easy,C then G,0%,80%,0.40,C out 0.41s / G out 0.69s
+E245,Easy,E then C,100%,0%,1.20,E out 0.74s / C out 1.43s
+E246,Easy,C then E,0%,95%,0.40,C out 0.59s / E out 0.93s
+E247,Easy,E then C,100%,10%,0.90,E out 0.89s / C out 1.46s
+E248,Easy,E then C,100%,0%,0.60,E out 0.81s / C out 1.26s
+E249,Easy,E then C,100%,15%,0.80,E out 0.91s / C out 1.38s
+E250,Easy,C then E,0%,85%,0.70,C out 0.88s / E out 1.21s
+M001,Medium,G out then E back,0%,100%,1.10,G out 1.60s / E back 2.78s
+M002,Medium,G out then C back,0%,65%,1.20,G out 1.65s / C back 2.88s
+M003,Medium,G out then C back,0%,75%,1.00,G out 1.59s / C back 2.79s
+M004,Medium,C out then E back,100%,30%,1.30,C out 1.57s / E back 2.78s
+M005,Medium,C out then E back,0%,100%,0.40,C out 0.31s / E back 2.42s
+M006,Medium,G out then E back,0%,100%,1.30,G out 1.53s / E back 2.83s
+M007,Medium,E out then G back,0%,100%,1.00,E out 0.62s / G back 2.78s
+M008,Medium,G out then E back,100%,20%,1.10,G out 0.54s / E back 2.72s
+M009,Medium,C out then E back,0%,95%,1.20,C out 0.52s / E back 2.71s
+M010,Medium,G out then E back,0%,95%,1.10,G out 1.57s / E back 2.80s
+M011,Medium,G out then E back,0%,80%,1.00,G out 1.56s / E back 2.50s
+M012,Medium,C out then E back,0%,90%,0.90,C out 0.49s / E back 2.86s
+M013,Medium,G out then C back,0%,85%,1.10,G out 1.56s / C back 2.87s
+M014,Medium,C out then E back,100%,15%,1.10,C out 1.34s / E back 2.82s
+M015,Medium,G out then E back,0%,75%,1.30,G out 1.72s / E back 2.86s
+M016,Medium,C out then G back,100%,25%,1.20,C out 1.64s / G back 2.77s
+M017,Medium,G out then E back,0%,100%,1.00,G out 1.32s / E back 2.71s
+M018,Medium,C out then G back,100%,20%,1.10,C out 1.52s / G back 2.70s
+M019,Medium,C out then G back,100%,30%,0.80,C out 1.40s / G back 2.78s
+M020,Medium,C out then E back,100%,0%,1.00,C out 1.34s / E back 2.67s
+M021,Medium,C out then E back,100%,5%,1.30,C out 1.73s / E back 2.65s
+M022,Medium,G out then E back,0%,95%,1.00,G out 1.42s / E back 2.83s
+M023,Medium,G out then E back,0%,95%,1.30,G out 1.72s / E back 2.73s
+M024,Medium,G out then E back,100%,15%,1.10,G out 0.52s / E back 2.81s
+M025,Medium,G out then E back,0%,90%,1.30,G out 1.61s / E back 2.72s
+M026,Medium,C out then E back,100%,25%,1.20,C out 1.62s / E back 2.88s
+M027,Medium,C out then E back,0%,100%,1.20,C out 0.61s / E back 2.92s
+M028,Medium,C out then E back,0%,100%,0.50,C out 0.36s / E back 2.18s
+M029,Medium,C out then E back,0%,100%,1.30,C out 0.64s / E back 3.04s
+M030,Medium,G out then E back,0%,85%,1.00,G out 1.44s / E back 2.79s
+M031,Medium,G out then E back,0%,100%,0.90,G out 1.31s / E back 2.71s
+M032,Medium,G out then C back,0%,100%,1.20,G out 1.69s / C back 2.95s
+M033,Medium,G out then E back,0%,70%,1.20,G out 1.51s / E back 2.75s
+M034,Medium,G out then E back,0%,75%,1.10,G out 1.58s / E back 2.74s
+M035,Medium,C out then E back,100%,20%,0.90,C out 1.59s / E back 2.46s
+M036,Medium,C out then G back,100%,0%,1.00,C out 1.36s / G back 2.76s
+M037,Medium,E out then G back,0%,90%,0.40,E out 0.41s / G back 2.20s
+M038,Medium,C out then E back,100%,35%,1.10,C out 1.51s / E back 2.76s
+M039,Medium,G out then E back,0%,85%,0.80,G out 1.36s / E back 2.71s
+M040,Medium,G out then C back,0%,70%,1.30,G out 1.71s / C back 2.82s
+M041,Medium,C out then E back,0%,75%,1.00,C out 0.54s / E back 2.78s
+M042,Medium,C out then G back,100%,25%,1.10,C out 1.48s / G back 2.65s
+M043,Medium,C out then E back,100%,5%,1.30,C out 1.41s / E back 2.88s
+M044,Medium,G out then E back,0%,100%,1.20,G out 1.66s / E back 2.73s
+M045,Medium,C out then G back,100%,15%,1.10,C out 1.59s / G back 2.82s
+M046,Medium,G out then C back,0%,90%,1.10,G out 1.63s / C back 2.81s
+M047,Medium,G out then E back,0%,95%,1.10,G out 1.43s / E back 2.72s
+M048,Medium,C out then E back,0%,100%,0.50,C out 0.42s / E back 2.28s
+M049,Medium,G out then C back,0%,100%,1.00,G out 1.51s / C back 2.81s
+M050,Medium,G out then E back,0%,100%,1.10,G out 1.64s / E back 2.67s
+M051,Medium,G out then E back,0%,85%,1.20,G out 1.57s / E back 2.86s
+M052,Medium,G out then E back,0%,100%,1.30,G out 1.63s / E back 2.88s
+M053,Medium,G out then E back,100%,15%,1.20,G out 0.54s / E back 2.84s
+M054,Medium,G out then E back,0%,100%,1.10,G out 1.72s / E back 2.74s
+M055,Medium,G out then E back,0%,95%,1.20,G out 1.63s / E back 2.79s
+M056,Medium,C out then E back,100%,30%,1.30,C out 1.73s / E back 2.79s
+M057,Medium,C out then E back,0%,95%,1.10,C out 0.64s / E back 2.83s
+M058,Medium,C out then G back,100%,15%,1.10,C out 1.65s / G back 2.84s
+M059,Medium,C out then E back,100%,15%,1.00,C out 1.45s / E back 2.78s
+M060,Medium,G out then E back,0%,70%,1.20,G out 1.52s / E back 2.75s
+M061,Medium,C out then E back,0%,90%,1.10,C out 0.53s / E back 2.79s
+M062,Medium,G out then E back,100%,15%,1.30,G out 0.56s / E back 2.96s
+M063,Medium,G out then E back,0%,80%,1.30,G out 1.69s / E back 2.89s
+M064,Medium,G out then C back,0%,95%,1.10,G out 1.59s / C back 2.83s
+M065,Medium,G out then E back,0%,90%,0.90,G out 1.39s / E back 2.74s
+M066,Medium,G out then C back,0%,85%,1.10,G out 1.59s / C back 2.85s
+M067,Medium,C out then E back,100%,15%,1.20,C out 1.68s / E back 2.66s
+M068,Medium,C out then E back,100%,10%,1.20,C out 1.51s / E back 2.65s
+M069,Medium,G out then E back,0%,90%,0.90,G out 1.42s / E back 3.13s
+M070,Medium,G out then E back,0%,80%,1.20,G out 1.53s / E back 2.83s
+M071,Medium,G out then C back,0%,100%,1.30,G out 1.72s / C back 2.93s
+M072,Medium,E out then C back,100%,10%,1.30,E out 0.64s / C back 3.01s
+M073,Medium,C out then E back,0%,100%,1.10,C out 0.62s / E back 2.78s
+M074,Medium,E out then G back,0%,100%,1.00,E out 0.61s / G back 2.87s
+M075,Medium,C out then E back,100%,0%,1.10,C out 1.31s / E back 2.76s
+M076,Medium,G out then E back,0%,85%,1.30,G out 1.50s / E back 2.82s
+M077,Medium,G out then E back,0%,95%,1.10,G out 1.57s / E back 2.83s
+M078,Medium,G out then E back,0%,100%,1.00,G out 1.36s / E back 2.70s
+M079,Medium,C out then G back,100%,10%,1.10,C out 1.63s / G back 2.72s
+M080,Medium,G out then C back,0%,70%,0.80,G out 1.47s / C back 2.75s
+M081,Medium,C out then E back,100%,5%,1.10,C out 1.53s / E back 2.64s
+M082,Medium,G out then E back,0%,90%,1.10,G out 1.41s / E back 2.76s
+M083,Medium,C out then E back,100%,5%,1.20,C out 1.44s / E back 2.74s
+M084,Medium,G out then C back,0%,100%,1.00,G out 1.60s / C back 2.67s
+M085,Medium,C out then E back,100%,15%,1.00,C out 1.46s / E back 2.68s
+M086,Medium,G out then E back,0%,75%,1.00,G out 1.54s / E back 2.73s
+M087,Medium,G out then C back,0%,80%,0.70,G out 1.46s / C back 2.48s
+M088,Medium,C out then E back,100%,15%,1.30,C out 1.66s / E back 2.87s
+M089,Medium,G out then E back,0%,90%,0.80,G out 1.38s / E back 2.63s
+M090,Medium,C out then E back,100%,25%,1.10,C out 1.45s / E back 2.65s
+M091,Medium,G out then E back,0%,95%,0.90,G out 1.49s / E back 2.52s
+M092,Medium,G out then C back,0%,95%,1.20,G out 1.61s / C back 2.80s
+M093,Medium,C out then E back,0%,100%,1.20,C out 0.76s / E back 2.89s
+M094,Medium,C out then E back,0%,85%,1.00,C out 0.48s / E back 2.75s
+M095,Medium,C out then E back,0%,90%,1.20,C out 0.72s / E back 2.86s
+M096,Medium,C out then E back,0%,95%,0.50,C out 0.42s / E back 2.34s
+M097,Medium,G out then E back,0%,90%,1.10,G out 1.47s / E back 2.77s
+M098,Medium,G out then C back,0%,85%,1.20,G out 1.55s / C back 2.81s
+M099,Medium,C out then G back,100%,25%,0.80,C out 1.54s / G back 2.58s
+M100,Medium,C out then E back,0%,100%,0.40,C out 0.29s / E back 2.21s
+M101,Medium,G out then E back,0%,100%,1.10,G out 1.41s / E back 2.78s
+M102,Medium,G out then E back,0%,100%,1.10,G out 1.56s / E back 2.84s
+M103,Medium,C out then E back,0%,90%,1.20,C out 0.63s / E back 2.92s
+M104,Medium,C out then G back,100%,20%,1.10,C out 1.57s / G back 2.87s
+M105,Medium,C out then E back,0%,95%,1.20,C out 0.60s / E back 2.91s
+M106,Medium,C out then E back,0%,100%,0.90,C out 0.60s / E back 2.83s
+M107,Medium,G out then C back,0%,80%,0.80,G out 1.34s / C back 2.68s
+M108,Medium,G out then C back,0%,75%,0.90,G out 1.53s / C back 2.79s
+M109,Medium,G out then E back,0%,90%,0.90,G out 1.26s / E back 2.76s
+M110,Medium,C out then E back,100%,30%,1.10,C out 1.61s / E back 2.69s
+M111,Medium,C out then E back,100%,30%,0.90,C out 1.56s / E back 2.64s
+M112,Medium,G out then E back,0%,100%,1.20,G out 1.66s / E back 2.77s
+M113,Medium,G out then E back,0%,90%,0.90,G out 1.48s / E back 2.78s
+M114,Medium,E out then C back,100%,20%,1.20,E out 0.67s / C back 2.88s
+M115,Medium,G out then C back,0%,95%,1.10,G out 1.64s / C back 2.77s
+M116,Medium,C out then E back,100%,15%,1.30,C out 1.77s / E back 2.83s
+M117,Medium,E out then G back,0%,100%,0.40,E out 0.46s / G back 2.33s
+M118,Medium,C out then E back,100%,0%,1.30,C out 1.59s / E back 2.89s
+M119,Medium,G out then E back,0%,95%,1.10,G out 1.35s / E back 2.71s
+M120,Medium,G out then C back,0%,90%,1.00,G out 1.48s / C back 2.78s
+M121,Medium,G out then C back,0%,65%,1.00,G out 1.61s / C back 2.79s
+M122,Medium,G out then E back,0%,100%,0.80,G out 1.38s / E back 2.81s
+M123,Medium,C out then G back,100%,10%,1.20,C out 1.61s / G back 2.97s
+M124,Medium,G out then E back,0%,70%,0.70,G out 1.44s / E back 2.67s
+M125,Medium,C out then E back,100%,0%,1.10,C out 1.39s / E back 2.63s
+M126,Medium,G out then C back,0%,100%,1.10,G out 1.45s / C back 2.76s
+M127,Medium,C out then E back,100%,35%,1.20,C out 1.50s / E back 2.79s
+M128,Medium,C out then E back,100%,5%,1.20,C out 1.52s / E back 2.74s
+M129,Medium,G out then C back,0%,70%,0.80,G out 1.51s / C back 2.82s
+M130,Medium,C out then E back,0%,100%,0.50,C out 0.35s / E back 2.19s
+M131,Medium,C out then E back,100%,25%,1.10,C out 1.52s / E back 2.78s
+M132,Medium,G out then E back,100%,25%,1.20,G out 0.59s / E back 2.82s
+M133,Medium,G out then E back,0%,75%,1.30,G out 1.55s / E back 2.81s
+M134,Medium,C out then G back,100%,20%,1.10,C out 1.61s / G back 2.82s
+M135,Medium,G out then E back,0%,75%,1.10,G out 1.51s / E back 2.76s
+M136,Medium,E out then C back,100%,15%,1.00,E out 0.53s / C back 2.85s
+M137,Medium,C out then E back,0%,85%,0.60,C out 0.42s / E back 2.41s
+M138,Medium,C out then E back,100%,5%,1.20,C out 1.36s / E back 2.89s
+M139,Medium,C out then G back,100%,30%,0.80,C out 1.54s / G back 2.53s
+M140,Medium,G out then E back,0%,85%,1.20,G out 1.71s / E back 2.89s
+M141,Medium,E out then G back,100%,20%,1.20,E out 1.36s / G back 2.90s
+M142,Medium,G out then E back,0%,100%,1.30,G out 1.64s / E back 2.78s
+M143,Medium,C out then E back,100%,0%,1.10,C out 1.34s / E back 2.81s
+M144,Medium,G out then E back,0%,75%,0.80,G out 1.58s / E back 2.60s
+M145,Medium,C out then E back,100%,20%,0.90,C out 1.48s / E back 2.69s
+M146,Medium,E out then G back,100%,15%,1.30,E out 1.42s / G back 2.89s
+M147,Medium,G out then E back,0%,75%,1.30,G out 1.60s / E back 2.81s
+M148,Medium,C out then E back,0%,90%,1.00,C out 0.58s / E back 2.83s
+M149,Medium,G out then C back,0%,100%,0.80,G out 1.32s / C back 2.74s
+M150,Medium,C out then E back,100%,10%,0.70,C out 1.31s / E back 2.70s
+M151,Medium,C out then E back,0%,95%,1.30,C out 0.86s / E back 2.84s
+M152,Medium,G out then E back,0%,100%,1.30,G out 1.52s / E back 2.86s
+M153,Medium,C out then E back,0%,85%,1.30,C out 0.55s / E back 2.86s
+M154,Medium,C out then E back,0%,100%,0.50,C out 0.37s / E back 2.27s
+M155,Medium,E out then C back,100%,10%,1.10,E out 0.56s / C back 2.82s
+M156,Medium,G out then E back,0%,100%,1.30,G out 1.52s / E back 2.74s
+M157,Medium,C out then G back,100%,20%,1.10,C out 1.63s / G back 2.83s
+M158,Medium,G out then E back,0%,100%,1.30,G out 1.58s / E back 2.71s
+M159,Medium,C out then E back,100%,20%,1.10,C out 1.42s / E back 2.76s
+M160,Medium,C out then E back,100%,30%,1.10,C out 1.55s / E back 2.78s
+M161,Medium,C out then E back,0%,90%,1.30,C out 0.62s / E back 3.02s
+M162,Medium,C out then E back,100%,10%,1.00,C out 1.43s / E back 2.77s
+M163,Medium,G out then C back,0%,85%,1.00,G out 1.55s / C back 2.84s
+M164,Medium,G out then E back,0%,80%,1.00,G out 1.43s / E back 2.78s
+M165,Medium,G out then E back,0%,85%,1.00,G out 1.41s / E back 2.66s
+M166,Medium,G out then C back,0%,95%,0.90,G out 1.43s / C back 2.75s
+M167,Medium,C out then E back,0%,95%,0.90,C out 0.49s / E back 2.83s
+M168,Medium,G out then E back,0%,80%,0.90,G out 1.40s / E back 2.69s
+M169,Medium,G out then E back,100%,10%,1.20,G out 0.57s / E back 2.78s
+M170,Medium,E out then G back,0%,100%,1.30,E out 0.84s / G back 2.94s
+M171,Medium,G out then E back,0%,90%,1.00,G out 1.48s / E back 2.85s
+M172,Medium,C out then E back,100%,30%,1.10,C out 1.64s / E back 2.79s
+M173,Medium,C out then E back,0%,90%,0.40,C out 0.36s / E back 2.22s
+M174,Medium,G out then C back,0%,75%,0.90,G out 1.42s / C back 2.74s
+M175,Medium,E out then G back,0%,95%,1.00,E out 0.67s / G back 2.74s
+M176,Medium,G out then C back,0%,90%,1.20,G out 1.62s / C back 2.85s
+M177,Medium,C out then E back,100%,5%,1.10,C out 1.38s / E back 2.66s
+M178,Medium,C out then E back,0%,100%,1.00,C out 0.43s / E back 2.94s
+M179,Medium,C out then E back,0%,100%,1.10,C out 0.63s / E back 2.87s
+M180,Medium,G out then E back,0%,95%,1.10,G out 1.49s / E back 2.69s
+M181,Medium,C out then G back,100%,0%,1.00,C out 1.39s / G back 2.77s
+M182,Medium,G out then E back,0%,90%,1.20,G out 1.41s / E back 2.62s
+M183,Medium,G out then C back,0%,100%,0.90,G out 1.42s / C back 2.65s
+M184,Medium,G out then E back,0%,100%,1.20,G out 1.28s / E back 2.97s
+M185,Medium,G out then E back,0%,85%,1.00,G out 1.48s / E back 2.82s
+M186,Medium,C out then G back,100%,25%,1.00,C out 1.53s / G back 2.74s
+M187,Medium,G out then E back,0%,95%,1.30,G out 1.57s / E back 2.82s
+M188,Medium,C out then G back,100%,35%,1.00,C out 1.48s / G back 2.78s
+M189,Medium,G out then E back,0%,90%,1.20,G out 1.43s / E back 2.81s
+M190,Medium,G out then C back,0%,80%,1.30,G out 1.72s / C back 2.88s
+M191,Medium,C out then E back,0%,90%,1.20,C out 0.68s / E back 2.82s
+M192,Medium,G out then E back,0%,90%,1.30,G out 1.56s / E back 2.70s
+M193,Medium,G out then E back,0%,85%,0.80,G out 1.36s / E back 2.59s
+M194,Medium,C out then E back,0%,90%,0.50,C out 0.34s / E back 2.45s
+M195,Medium,C out then E back,100%,20%,1.00,C out 1.46s / E back 2.74s
+M196,Medium,G out then C back,0%,65%,0.90,G out 1.53s / C back 2.78s
+M197,Medium,C out then E back,0%,80%,1.30,C out 0.64s / E back 2.84s
+M198,Medium,G out then E back,0%,100%,1.20,G out 1.48s / E back 2.91s
+M199,Medium,C out then E back,0%,95%,0.70,C out 0.44s / E back 2.50s
+M200,Medium,G out then E back,0%,100%,1.30,G out 1.71s / E back 2.93s
+M201,Medium,C out then E back,100%,25%,1.20,C out 1.33s / E back 2.85s
+M202,Medium,C out then E back,100%,20%,1.00,C out 1.53s / E back 2.84s
+M203,Medium,C out then E back,100%,0%,1.30,C out 1.54s / E back 2.91s
+M204,Medium,G out then C back,0%,100%,1.20,G out 1.58s / C back 2.79s
+M205,Medium,G out then E back,0%,90%,1.20,G out 1.61s / E back 2.91s
+M206,Medium,E out then G back,0%,95%,1.10,E out 0.76s / G back 2.79s
+M207,Medium,G out then E back,0%,85%,1.00,G out 1.48s / E back 2.71s
+M208,Medium,G out then C back,0%,75%,1.10,G out 1.49s / C back 2.80s
+M209,Medium,C out then E back,0%,70%,0.50,C out 0.47s / E back 2.18s
+M210,Medium,G out then E back,0%,75%,1.10,G out 1.49s / E back 2.78s
+M211,Medium,C out then E back,100%,20%,1.10,C out 1.63s / E back 2.74s
+M212,Medium,G out then E back,100%,10%,1.30,G out 0.59s / E back 3.02s
+M213,Medium,E out then G back,0%,90%,1.20,E out 0.73s / G back 2.78s
+M214,Medium,G out then E back,0%,75%,1.20,G out 1.52s / E back 2.81s
+M215,Medium,C out then E back,0%,85%,1.30,C out 0.55s / E back 2.86s
+M216,Medium,E out then G back,0%,95%,1.20,E out 0.61s / G back 2.92s
+M217,Medium,C out then E back,100%,10%,1.20,C out 1.59s / E back 2.92s
+M218,Medium,G out then E back,100%,30%,1.30,G out 0.57s / E back 2.87s
+M219,Medium,C out then E back,100%,25%,1.20,C out 1.61s / E back 2.83s
+M220,Medium,C out then E back,100%,5%,1.00,C out 1.34s / E back 2.77s
+M221,Medium,G out then C back,0%,75%,1.00,G out 1.60s / C back 2.77s
+M222,Medium,C out then E back,0%,80%,0.50,C out 0.37s / E back 2.33s
+M223,Medium,G out then C back,0%,95%,1.10,G out 1.53s / C back 2.87s
+M224,Medium,C out then E back,100%,20%,1.20,C out 1.69s / E back 2.88s
+M225,Medium,E out then G back,0%,100%,0.90,E out 0.57s / G back 2.77s
+M226,Medium,C out then E back,100%,5%,1.20,C out 1.48s / E back 2.75s
+M227,Medium,G out then C back,0%,80%,1.00,G out 1.64s / C back 2.53s
+M228,Medium,G out then E back,0%,90%,1.20,G out 1.50s / E back 2.63s
+M229,Medium,G out then E back,0%,85%,1.00,G out 1.43s / E back 2.59s
+M230,Medium,G out then E back,0%,95%,1.20,G out 1.74s / E back 2.82s
+M231,Medium,C out then E back,100%,20%,1.10,C out 1.56s / E back 2.68s
+M232,Medium,C out then E back,100%,30%,1.00,C out 1.46s / E back 2.68s
+M233,Medium,G out then C back,0%,95%,1.10,G out 1.41s / C back 2.77s
+M234,Medium,G out then C back,0%,85%,1.00,G out 1.47s / C back 2.76s
+M235,Medium,C out then E back,100%,15%,1.10,C out 1.24s / E back 2.89s
+M236,Medium,C out then E back,0%,95%,0.50,C out 0.40s / E back 2.35s
+M237,Medium,C out then E back,100%,5%,1.10,C out 1.40s / E back 2.65s
+M238,Medium,G out then C back,0%,80%,1.20,G out 1.68s / C back 2.88s
+M239,Medium,C out then E back,0%,95%,1.20,C out 0.58s / E back 2.97s
+M240,Medium,C out then E back,100%,25%,1.30,C out 1.56s / E back 2.83s
+M241,Medium,C out then E back,100%,20%,1.00,C out 1.53s / E back 2.79s
+M242,Medium,G out then C back,0%,95%,1.00,G out 1.42s / C back 2.62s
+M243,Medium,G out then E back,100%,10%,1.20,G out 0.61s / E back 2.96s
+M244,Medium,C out then E back,0%,100%,1.30,C out 0.75s / E back 2.84s
+M245,Medium,C out then E back,0%,95%,1.30,C out 0.60s / E back 2.97s
+M246,Medium,C out then E back,100%,30%,0.90,C out 1.48s / E back 2.78s
+M247,Medium,C out then E back,100%,0%,1.10,C out 1.37s / E back 2.71s
+M248,Medium,C out then E back,0%,95%,1.20,C out 0.56s / E back 2.94s
+M249,Medium,G out then C back,0%,90%,1.10,G out 1.58s / C back 2.88s
+M250,Medium,C out then E back,0%,100%,0.50,C out 0.37s / E back 2.62s
+H001,Hard,G then E then C,100%,15%,0.90,G out 0.58s / E out 0.92s / C out 1.69s
+H002,Hard,G then E then C,100%,35%,0.40,G out 0.42s / E out 0.86s / C out 1.24s
+H003,Hard,C then E then G,0%,90%,0.60,C out 0.55s / E out 0.81s / G out 1.43s
+H004,Hard,G then E then C,100%,0%,0.40,G out 0.37s / E out 0.46s / C out 0.62s
+H005,Hard,C then E then G,0%,90%,0.60,C out 0.61s / E out 0.89s / G out 1.41s
+H006,Hard,C then E then G,0%,95%,0.40,C out 0.36s / E out 0.89s / G out 1.34s
+H007,Hard,G then E then C,100%,20%,0.80,G out 0.46s / E out 0.81s / C out 1.16s
+H008,Hard,C then E then G,0%,70%,0.50,C out 0.52s / E out 0.83s / G out 1.26s
+H009,Hard,G then E then C,100%,0%,0.90,G out 0.73s / E out 1.21s / C out 1.43s
+H010,Hard,C then E then G,0%,100%,1.00,C out 0.53s / E out 1.16s / G out 1.60s
+H011,Hard,G then E then C,100%,20%,1.10,G out 0.89s / E out 1.18s / C out 1.58s
+H012,Hard,G then E then C,100%,10%,0.60,G out 0.53s / E out 1.08s / C out 1.24s
+H013,Hard,C then E then G,0%,100%,0.70,C out 0.94s / E out 1.16s / G out 1.41s
+H014,Hard,C then E then G,0%,100%,0.40,C out 0.48s / E out 0.90s / G out 1.37s
+H015,Hard,G then E then C,100%,20%,0.70,G out 0.54s / E out 0.81s / C out 1.12s
+H016,Hard,G then E then C,100%,5%,0.50,G out 0.39s / E out 0.67s / C out 0.91s
+H017,Hard,C then E then G,0%,100%,1.00,C out 0.66s / E out 1.19s / G out 1.60s
+H018,Hard,C then E then G,0%,100%,0.70,C out 0.90s / E out 1.08s / G out 1.45s
+H019,Hard,G then E then C,100%,10%,1.00,G out 0.77s / E out 1.06s / C out 1.33s
+H020,Hard,G then E then C,100%,15%,0.40,G out 0.37s / E out 0.60s / C out 1.07s
+H021,Hard,G then E then C,100%,25%,0.80,G out 0.57s / E out 0.89s / C out 1.46s
+H022,Hard,C then E then G,0%,100%,0.60,C out 0.62s / E out 1.04s / G out 1.38s
+H023,Hard,C then E then G,0%,95%,0.90,C out 0.79s / E out 1.24s / G out 1.64s
+H024,Hard,C then E then G,0%,95%,0.40,C out 0.43s / E out 0.82s / G out 1.45s
+H025,Hard,G then E then C,100%,0%,1.20,G out 0.63s / E out 1.14s / C out 1.39s
+H026,Hard,C then E then G,0%,90%,0.80,C out 0.59s / E out 1.00s / G out 1.36s
+H027,Hard,G then E then C,100%,0%,0.70,G out 0.39s / E out 0.82s / C out 1.19s
+H028,Hard,G then E then C,100%,25%,0.80,G out 0.85s / E out 1.15s / C out 1.39s
+H029,Hard,G then E then C,100%,15%,1.00,G out 0.56s / E out 0.94s / C out 1.41s
+H030,Hard,C then E then G,0%,100%,1.20,C out 0.89s / E out 1.14s / G out 1.60s
+H031,Hard,C then E then G,0%,85%,0.40,C out 0.44s / E out 0.81s / G out 1.37s
+H032,Hard,C then E then G,0%,100%,0.70,C out 0.76s / E out 0.93s / G out 1.16s
+H033,Hard,C then E then G,0%,100%,0.60,C out 0.52s / E out 0.89s / G out 1.44s
+H034,Hard,G then E then C,100%,15%,0.40,G out 0.59s / E out 1.13s / C out 1.41s
+H035,Hard,C then E then G,0%,65%,0.90,C out 0.72s / E out 1.08s / G out 1.51s
+H036,Hard,C then E then G,0%,95%,0.50,C out 0.44s / E out 0.63s / G out 1.06s
+H037,Hard,G then E then C,100%,0%,0.90,G out 0.88s / E out 1.11s / C out 1.52s
+H038,Hard,G then E then C,100%,30%,0.50,G out 0.64s / E out 0.96s / C out 1.47s
+H039,Hard,C then E then G,0%,95%,1.10,C out 0.97s / E out 1.18s / G out 1.54s
+H040,Hard,C then E then G,0%,80%,0.80,C out 0.47s / E out 0.93s / G out 1.52s
+H041,Hard,G then E then C,100%,10%,1.10,G out 0.67s / E out 1.16s / C out 1.49s
+H042,Hard,G then E then C,100%,0%,0.50,G out 0.36s / E out 0.89s / C out 1.09s
+H043,Hard,G then E then C,100%,20%,1.20,G out 0.69s / E out 1.10s / C out 1.46s
+H044,Hard,C then E then G,0%,70%,0.80,C out 0.73s / E out 1.05s / G out 1.44s
+H045,Hard,G then E then C,100%,10%,1.10,G out 0.64s / E out 1.11s / C out 1.64s
+H046,Hard,C then E then G,0%,100%,1.00,C out 0.84s / E out 1.26s / G out 1.62s
+H047,Hard,C then E then G,0%,90%,0.60,C out 0.65s / E out 1.12s / G out 1.37s
+H048,Hard,G then E then C,100%,15%,1.30,G out 0.73s / E out 1.41s / C out 1.77s
+H049,Hard,C then E then G,0%,100%,0.50,C out 0.42s / E out 0.63s / G out 0.91s
+H050,Hard,G then E then C,100%,0%,0.90,G out 0.43s / E out 1.02s / C out 1.37s
+H051,Hard,C then E then G,0%,70%,1.00,C out 0.87s / E out 1.20s / G out 1.55s
+H052,Hard,G then E then C,100%,0%,0.60,G out 0.53s / E out 0.87s / C out 1.30s
+H053,Hard,G then E then C,100%,0%,1.30,G out 0.53s / E out 1.04s / C out 1.46s
+H054,Hard,C then E then G,0%,95%,0.50,C out 0.48s / E out 1.04s / G out 1.29s
+H055,Hard,G then E then C,100%,25%,0.90,G out 0.75s / E out 1.12s / C out 1.44s
+H056,Hard,G then E then C,100%,10%,0.70,G out 0.59s / E out 0.94s / C out 1.27s
+H057,Hard,C then E then G,0%,85%,0.40,C out 0.37s / E out 0.56s / G out 1.02s
+H058,Hard,C then E then G,0%,80%,1.20,C out 0.74s / E out 1.14s / G out 1.74s
+H059,Hard,C then E then G,0%,100%,0.50,C out 0.67s / E out 1.15s / G out 1.54s
+H060,Hard,G then E then C,100%,10%,0.50,G out 0.39s / E out 0.81s / C out 1.14s
+H061,Hard,G then E then C,100%,10%,0.70,G out 0.71s / E out 1.06s / C out 1.62s
+H062,Hard,C then E then G,0%,80%,0.60,C out 0.46s / E out 0.94s / G out 1.23s
+H063,Hard,C then E then G,0%,100%,0.60,C out 0.78s / E out 0.97s / G out 1.29s
+H064,Hard,C then E then G,0%,85%,0.60,C out 0.57s / E out 1.03s / G out 1.26s
+H065,Hard,G then E then C,100%,10%,1.00,G out 0.68s / E out 1.16s / C out 1.67s
+H066,Hard,C then E then G,0%,95%,0.50,C out 0.53s / E out 0.68s / G out 1.34s
+H067,Hard,C then E then G,0%,100%,0.60,C out 0.51s / E out 0.79s / G out 0.99s
+H068,Hard,C then E then G,0%,80%,0.40,C out 0.37s / E out 0.76s / G out 1.07s
+H069,Hard,C then G then E,0%,95%,0.60,C out 0.39s / G out 0.95s / E back 2.44s
+H070,Hard,G then E then C,100%,5%,1.20,G out 0.73s / E out 1.34s / C out 1.68s
+H071,Hard,G then E then C,100%,5%,1.20,G out 0.56s / E out 1.03s / C out 1.22s
+H072,Hard,C then E then G,0%,100%,0.60,C out 0.53s / E out 0.84s / G out 1.31s
+H073,Hard,G then E then C,100%,15%,1.00,G out 0.65s / E out 1.11s / C out 1.53s
+H074,Hard,G then E then C,100%,0%,0.70,G out 0.51s / E out 0.97s / C out 1.23s
+H075,Hard,G then E then C,100%,15%,0.70,G out 0.53s / E out 1.08s / C out 1.29s
+H076,Hard,C then E then G,0%,90%,0.50,C out 0.43s / E out 0.89s / G out 1.31s
+H077,Hard,C then E then G,0%,100%,0.90,C out 0.54s / E out 0.88s / G out 1.33s
+H078,Hard,G then E then C,100%,10%,1.10,G out 0.63s / E out 1.06s / C out 1.56s
+H079,Hard,C then E then G,0%,75%,0.50,C out 0.58s / E out 1.03s / G out 1.25s
+H080,Hard,G then E then C,100%,25%,0.50,G out 0.46s / E out 1.04s / C out 1.43s
+H081,Hard,G then E then C,100%,10%,1.20,G out 0.57s / E out 0.97s / C out 1.64s
+H082,Hard,C then E then G,0%,95%,0.90,C out 0.65s / E out 1.13s / G out 1.63s
+H083,Hard,C then E then G,0%,100%,0.80,C out 0.39s / E out 1.06s / G out 1.48s
+H084,Hard,G then E then C,100%,5%,1.10,G out 0.97s / E out 1.13s / C out 1.50s
+H085,Hard,G then E then C,100%,15%,0.40,G out 0.63s / E out 1.20s / C out 1.54s
+H086,Hard,G then E then C,100%,10%,1.00,G out 0.82s / E out 1.21s / C out 1.57s
+H087,Hard,C then E then G,0%,95%,0.60,C out 0.64s / E out 0.94s / G out 1.30s
+H088,Hard,G then E then C,100%,25%,0.50,G out 0.40s / E out 1.01s / C out 1.27s
+H089,Hard,C then E then G,0%,80%,1.00,C out 0.58s / E out 1.12s / G out 1.57s
+H090,Hard,G then E then C,100%,20%,0.40,G out 0.44s / E out 0.82s / C out 1.08s
+H091,Hard,G then E then C,100%,5%,1.30,G out 0.75s / E out 1.27s / C out 1.75s
+H092,Hard,G then E then C,100%,0%,0.60,G out 0.56s / E out 1.02s / C out 1.28s
+H093,Hard,G then E then C,100%,25%,1.00,G out 0.85s / E out 1.16s / C out 1.68s
+H094,Hard,C then E then G,0%,100%,1.10,C out 0.71s / E out 1.01s / G out 1.67s
+H095,Hard,C then E then G,0%,90%,0.40,C out 0.47s / E out 0.93s / G out 1.28s
+H096,Hard,C then E then G,0%,95%,1.00,C out 0.90s / E out 1.29s / G out 1.66s
+H097,Hard,C then E then G,0%,100%,1.20,C out 0.75s / E out 1.33s / G out 1.76s
+H098,Hard,C then E then G,0%,70%,1.00,C out 0.77s / E out 1.08s / G out 1.62s
+H099,Hard,G then E then C,100%,0%,1.30,G out 0.86s / E out 1.20s / C out 1.54s
+H100,Hard,G then E then C,100%,5%,0.90,G out 0.82s / E out 1.14s / C out 1.49s

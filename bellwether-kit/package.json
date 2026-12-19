@@ -1,0 +1,1 @@
+{"name":"bellwether-build-kit","private":true,"type":"module","scripts":{"test":"node tools/verify.mjs","generate":"node tools/generate.mjs"}}
