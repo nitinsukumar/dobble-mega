@@ -7,10 +7,11 @@
  * symbol with all three, and the answer is always unique.
  */
 import { cardsWithSymbol, deckCards, type DeckId } from './deck.ts';
+import { WRONG_PENALTY_MS } from './game.ts';
 import { rng } from './rng.ts';
 
 export const ODDONE_MS = 60_000;
-export const ODDONE_LOCK_MS = 1000;
+export const ODDONE_LOCK_MS = WRONG_PENALTY_MS;
 /** pause after a solve, so the shared symbol can be seen */
 export const ODDONE_CLEAR_MS = 650;
 export const ODDONE_COUNTDOWN_MS = 3000;
@@ -99,6 +100,7 @@ export function tapOddOne(s: OddOneState, position: number, now: number): 'solve
     s.wrong++;
     s.wrongAt = position;
     s.lockedUntil = now + ODDONE_LOCK_MS;
+    s.endsAt = Math.max(now, s.endsAt - WRONG_PENALTY_MS);
     return 'wrong';
   }
   s.score++;

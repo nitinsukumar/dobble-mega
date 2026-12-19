@@ -41,3 +41,35 @@ test('a right tap scores and deals again; a wrong tap locks; the clock ends it',
   tickOddOne(s, start + ODDONE_MS);
   assert.equal(s.phase, 'over');
 });
+
+test('a wrong tap costs one second of clock and locks for one second', () => {
+  const s = createOddOne('classic', 3, 0);
+  tickOddOne(s, s.startedAt);
+  const ends = s.endsAt;
+  assert.equal(ODDONE_LOCK_MS, 1000);
+  assert.equal(tapOddOne(s, (s.odd + 1) % 4, s.startedAt + 500), 'wrong');
+  assert.equal(s.endsAt, ends - 1000);
+  assert.equal(s.lockedUntil, s.startedAt + 1500);
+});
+
+test('a wrong tap with under a second left empties the clock, and the next tick ends the game', () => {
+  const s = createOddOne('classic', 3, 0);
+  tickOddOne(s, s.startedAt);
+  const now = s.startedAt + 500;
+  s.endsAt = now + 300;
+  assert.equal(tapOddOne(s, (s.odd + 1) % 4, now), 'wrong');
+  assert.equal(s.endsAt, now);
+  tickOddOne(s, now);
+  assert.equal(s.phase, 'over');
+});
+
+test('a wrong tap in the countdown or the clear pause costs nothing', () => {
+  const s = createOddOne('classic', 3, 0);
+  const ends = s.endsAt;
+  assert.equal(tapOddOne(s, (s.odd + 1) % 4, 100), 'ignored');
+  assert.equal(s.endsAt, ends);
+  tickOddOne(s, s.startedAt);
+  assert.equal(tapOddOne(s, s.odd, s.startedAt + 100), 'solved');
+  assert.equal(tapOddOne(s, (s.odd + 1) % 4, s.startedAt + 200), 'ignored');
+  assert.equal(s.endsAt, ends);
+});
