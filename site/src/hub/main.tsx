@@ -133,10 +133,36 @@ function caseStatus(e: EpisodeSummary | undefined): string {
   return `“${e.title}”, chapter ${ch} of ${e.chapters.length}.`;
 }
 
+const FILTERS = [
+  ['all', 'All games'],
+  ['word', 'Word games'],
+  ['daily', 'Daily games'],
+  ['versus', 'With friends'],
+] as const;
+type Filter = typeof FILTERS[number][0];
+
+const GAMES: {
+  id: string;
+  name: string;
+  Art: () => React.ReactNode;
+  description: string;
+  detail?: string;
+  filters: Exclude<Filter, 'all'>[];
+}[] = [
+  { id: 'glint', name: 'Glint', Art: GlintArt, description: 'Spot the shared symbol on two cards.', detail: 'Solo, daily or with friends', filters: ['daily', 'versus'] },
+  { id: 'case', name: 'Case Closed?', Art: CaseArt, description: 'Find the clue that breaks the police’s story.', filters: [] },
+  { id: 'handoff', name: 'Word Handoff', Art: HandoffArt, description: 'Link two phrases, then carry your word forward.', detail: 'Three new puzzles daily', filters: ['word', 'daily', 'versus'] },
+  { id: 'pocket', name: 'Pocket Letter', Art: PocketArt, description: 'Swap one letter at a time to fit the theme.', detail: '600 puzzles and live duels', filters: ['word', 'versus'] },
+  { id: 'bellwether', name: 'Bellwether', Art: BellwetherArt, description: 'Swing a brass ball to ring three bells in order.', detail: '600 towers and live races', filters: ['daily', 'versus'] },
+  { id: 'lastcall', name: 'Last Call', Art: LastCallArt, description: 'Make a word before the next letter leaves.', detail: 'Daily, practice and live versus', filters: ['word', 'daily', 'versus'] },
+];
+
 function Hub() {
   const session = useSession();
   const [signIn, setSignIn] = useState(false);
   const [episodes, setEpisodes] = useState<EpisodeSummary[] | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const games = filter === 'all' ? GAMES : GAMES.filter((game) => game.filters.includes(filter));
 
   useEffect(() => {
     if (!session) return setEpisodes(null);
@@ -153,64 +179,29 @@ function Hub() {
       </header>
 
       <main className="hub-main">
-        <h1>Four games, for a few friends.</h1>
-        <p className="hub-lede">One sign-in works for all of them. Your scores and saved cases follow you to any phone.</p>
-
-        <div className="tiles">
-          <a className="tile tile-glint" href="/glint/">
-            <GlintArt />
-            <div className="tile-text">
-              <h2>Glint</h2>
-              <p>Two cards, one shared symbol. Spot it first. Play solo, against bots, or in a room with friends.</p>
-              <span className="tile-go">Play Glint</span>
-            </div>
-          </a>
-          <a className="tile tile-case" href="/case/">
-            <CaseArt />
-            <div className="tile-text">
-              <h2>Case Closed?</h2>
-              <p>The police have written up the case. Tap the line they got wrong, and prove what really happened.</p>
-              <p className="tile-status">{session ? caseStatus(episodes?.[0]) : 'Episode 1: The Eighth Place.'}</p>
-              <span className="tile-go">Open the file</span>
-            </div>
-          </a>
-          <a className="tile tile-handoff" href="/handoff/">
-            <HandoffArt />
-            <div className="tile-text">
-              <h2>Word Handoff</h2>
-              <p>Put one word between two clues to make two phrases. Your word starts the next row, so one wrong turn means going back.</p>
-              <p className="tile-status">Three new puzzles every day.</p>
-              <span className="tile-go">Play today’s puzzles</span>
-            </div>
-          </a>
-          <a className="tile tile-pocket" href="/pocket/">
-            <PocketArt />
-            <div className="tile-text">
-              <h2>Pocket Letter</h2>
-              <p>Three words. One letter in your pocket. Make all three fit the theme.</p>
-              <p className="tile-status">600 puzzles, all open. Play as many as you like · duel a friend.</p>
-              <span className="tile-go">Play</span>
-            </div>
-          </a>
-          <a className="tile tile-bellwether" href="/bellwether/">
-            <BellwetherArt />
-            <div className="tile-text">
-              <h2>Bellwether</h2>
-              <p>Slide a trolley with one thumb, let the brass ball swing, and ring three bells in the right order.</p>
-              <p className="tile-status">600 towers · a daily · race a friend.</p>
-              <span className="tile-go">Play</span>
-            </div>
-          </a>
-          <a className="tile tile-lastcall" href="/lastcall/">
-            <LastCallArt />
-            <div className="tile-text">
-              <h2>Last Call</h2>
-              <p>Five letters on a moving rail. Make a word before the left one leaves, every four seconds, for a minute.</p>
-              <p className="tile-status">A new Daily every day, practice runs, and live versus.</p>
-              <span className="tile-go">Play</span>
-            </div>
-          </a>
+        <div className="hub-heading">
+          <h1>{GAMES.length} games</h1>
+          <div className="hub-filters" role="group" aria-label="Filter games">
+            {FILTERS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
+            ))}
+          </div>
         </div>
+        <p className="hub-result" role="status">{games.length} of {GAMES.length} games shown</p>
+        <ul className="tiles" aria-label="Games">
+          {games.map(({ id, name, Art, description, detail }) => (
+            <li key={id} className={`tile-${id}`}>
+              <a className="tile" href={`/${id}/`} aria-labelledby={`game-${id}`}>
+                <div className="tile-cover"><Art /></div>
+                <div className="tile-text">
+                  <h2 id={`game-${id}`}>{name}</h2>
+                  <p>{description}</p>
+                  <p className="tile-status">{id === 'case' ? (session ? caseStatus(episodes?.[0]) : 'Episode 1: The Eighth Place.') : detail}</p>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ul>
       </main>
 
       <footer className="hub-foot">Private. Only people on the list can sign in.</footer>

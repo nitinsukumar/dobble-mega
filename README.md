@@ -6,11 +6,14 @@ It lives at **nitinsugu.io/glint**, the first game on the site.
 ## The game
 
 Any two cards share exactly one symbol. Find it and tap it before anyone else.
+The Indian symbol set uses dark outlines and soft shadows, with the symbols spread across each card so they don't touch.
+Play fills the screen on browsers that support fullscreen.
 
 - **Rush** (rooms, or solo against bots): everyone holds a card and races for the centre card.
   First to tap the shared symbol takes the centre card, and it becomes their new card.
   A wrong tap locks you out for 1 second. The most cards at the end wins.
 - **Sprint** (solo): make as many matches as you can in 60 seconds.
+  A wrong tap costs a second on your clock. In multiplayer, it locks only the player who tapped.
   Every three in a row adds 2 seconds; a match slower than 4 seconds breaks the streak.
 - **Freeze**: three wins in a row in Rush earn a freeze (hold up to 2). Using one blurs every opponent's cards for 1.6 seconds.
 - **Decks**: every deck is a finite projective plane of order *q*. A plane has q² + q + 1 cards and the same number of symbols, with q + 1 symbols on each card.

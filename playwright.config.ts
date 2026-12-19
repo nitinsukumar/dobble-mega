@@ -29,7 +29,10 @@ export default defineConfig({
   ],
   webServer: [
     // Daily and duel tests: the real phase lengths, except a shorter reveal so a round does not drag.
-    server('main', 8841, { PL_DUEL_REVEAL_MS: '1500', PL_DUEL_BREAK_MS: '1500' }),
+    server('main', 8841, {
+      PL_DUEL_REVEAL_MS: '1500', PL_DUEL_BREAK_MS: '1500',
+      SEED_USER: 'Host', SEED_RECOVERY_CODE: 'host-code-1234',
+    }),
     // The timeout test: short bid and prove phases, honoured only outside production.
     server('short', 8842, { PL_DUEL_BID_MS: '6000', PL_DUEL_PROVE_MS: '4000', PL_DUEL_BREAK_MS: '1500', PL_DUEL_REVEAL_MS: '1500' }),
     // Last Call: production timing (4 s letters, 250 ms grace); there is no knob to shorten it.

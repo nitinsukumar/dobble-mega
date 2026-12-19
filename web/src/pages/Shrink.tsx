@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { FullscreenButton } from '../components/Fullscreen.tsx';
+import { PenaltyPop, penaltyPoint, usePenalty } from '../components/Penalty.tsx';
+import { exitFullscreen } from '../fullscreen.ts';
 import { Card } from '../components/Card.tsx';
 import { Countdown, LeaveButton, SideResults, useSideGame } from '../components/SideGame.tsx';
 import { CHAOS, cardSeed } from '../../../shared/layout.ts';
@@ -23,14 +26,18 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
     record: (s) => ({ score: s.score, rounds: s.score, bestStreak: s.score, times: s.matchTimes, wrong: s.wrong }),
   });
   const [bad, setBad] = useState<number | null>(null);
+  const { penalty, showPenalty } = usePenalty();
+  useEffect(() => exitFullscreen, []);
   const cards = deckCards(deck);
 
-  const tap = (symbol: number) => {
+  const tap = (symbol: number, element: SVGElement) => {
     sfx.unlock();
+    const before = g.penaltyMs;
     const r = tapShrink(g, symbol, Date.now());
     if (r === 'match') sfx.win();
     else if (r === 'wrong' || r === 'over') {
       sfx.wrong();
+      showPenalty(penaltyPoint(element.querySelector('.sym-hit') ?? element), g.penaltyMs > before);
       setBad(symbol);
       setTimeout(() => setBad(null), 600);
     }
@@ -40,7 +47,7 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
   // Shrink once the next pair lands, so the match just made stays readable.
   const scale = shrinkScale(g.cleared === 'match' ? g.score - 1 : g.score);
   const live = g.phase === 'playing' && !g.clearedAt;
-  const cardLeft = live ? Math.max(0, g.dealtAt + SHRINK_CARD_MS - now) : SHRINK_CARD_MS;
+  const cardLeft = live ? Math.max(0, g.dealtAt + SHRINK_CARD_MS - g.penaltyMs - now) : SHRINK_CARD_MS;
   const avg = g.matchTimes.length ? g.matchTimes.reduce((a, b) => a + b, 0) / g.matchTimes.length : 0;
   const hit = g.clearedAt ? g.symbol : null;
   const props = (c: number) => ({
@@ -63,9 +70,10 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
           </div>
         </div>
         <div className="roundinfo">Size {Math.round(scale * 100)}%</div>
-        <div className="cardtimer" aria-hidden="true" title="Every match shrinks the symbols.">
+        <div className={`cardtimer ${penalty?.clock ? 'hit' : ''}`} aria-hidden="true" title="Every match shrinks the symbols.">
           <i style={{ transform: `scaleX(${cardLeft / SHRINK_CARD_MS})` }} className={cardLeft < 3000 ? 'low' : ''} />
         </div>
+        <FullscreenButton />
       </div>
 
       <div className="table">
@@ -80,6 +88,7 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
       <span className="sr-only" aria-live="polite">{g.cleared === 'timeout' ? 'Too slow: a life gone.' : ''}</span>
 
       <Countdown count={count} />
+      <PenaltyPop point={penalty} />
 
       {g.phase === 'over' && (
         <SideResults

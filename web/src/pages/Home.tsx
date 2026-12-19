@@ -64,7 +64,7 @@ export function Home() {
         <div>
           <h1>Two cards. One match. Find it first.</h1>
           <p className="lede">
-            Every pair of cards shares exactly one symbol. Spot it, tap it, take the card. Up to 133 symbols and 12 a card.
+            Every pair of cards shares exactly one symbol. Spot it, tap it, take the card. Wrong tap? You lose a second.
           </p>
           <div className="cta">
             <Link href="/solo" className="btn btn-primary">

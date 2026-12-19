@@ -33,7 +33,7 @@ export interface CardProps {
   overlay?: React.ReactNode;
   className?: string;
   label?: string;
-  onPick?: (symbol: number) => void;
+  onPick?: (symbol: number, target: SVGElement) => void;
 }
 
 export const Card = memo(function Card(props: CardProps) {
@@ -68,7 +68,7 @@ export const Card = memo(function Card(props: CardProps) {
                   onPick
                     ? (e) => {
                         e.preventDefault();
-                        onPick(p.symbol);
+                        onPick(p.symbol, e.currentTarget);
                       }
                     : undefined
                 }
@@ -77,7 +77,7 @@ export const Card = memo(function Card(props: CardProps) {
                     ? (e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onPick(p.symbol);
+                          onPick(p.symbol, e.currentTarget);
                         }
                       }
                     : undefined

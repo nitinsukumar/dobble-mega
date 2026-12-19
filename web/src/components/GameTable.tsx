@@ -9,6 +9,9 @@ import type { GameEvent } from '../../../shared/runner.ts';
 import { sfx, isMuted, setMuted } from '../sound.ts';
 import { playerColor, initials } from '../ui.ts';
 import { Results } from './Results.tsx';
+import { FullscreenButton } from './Fullscreen.tsx';
+import { PenaltyPop, penaltyPoint, usePenalty, type PenaltyPoint } from './Penalty.tsx';
+import { exitFullscreen } from '../fullscreen.ts';
 
 interface Props {
   view: GameView;
@@ -49,6 +52,9 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
   const [bad, setBad] = useState<number | null>(null);
   const [shake, setShake] = useState(0);
   const [localLock, setLocalLock] = useState(0);
+  const wrongTap = useRef<{ symbol: number; point: PenaltyPoint } | null>(null);
+  const { penalty, showPenalty } = usePenalty();
+  useEffect(() => exitFullscreen, []);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const shownAt = useRef(performance.now());
   const seenNotice = useRef(notices?.at(-1)?.seq ?? 0);
@@ -143,6 +149,11 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
     } else if (ev.t === 'wrong' && ev.playerId === you) {
       setBad(ev.symbol);
       setShake((s) => s + 1);
+      const tap = wrongTap.current;
+      wrongTap.current = null;
+      const target = tableRef.current?.querySelector(`[data-slot="mine"] [data-sym="${ev.symbol}"] .sym-hit`);
+      const point = tap?.symbol === ev.symbol ? tap.point : target ? penaltyPoint(target) : null;
+      if (point) showPenalty(point, ev.penaltyMs > 0);
     } else if (ev.t === 'freeze') {
       if (ev.by === you) push('Everyone else is frozen', 'var(--frost)', event.seq);
       else {
@@ -189,13 +200,14 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
     setLink({ ...link, d, a: A, b: B });
   }, [link, view.lastWin, you]);
 
-  const pick = (symbol: number) => {
+  const pick = (symbol: number, element: SVGElement) => {
     sfx.unlock();
     if (view.phase !== 'playing' || locked || frozen || pending !== null) return;
     const target = sharedSymbol(cards[me.card], cards[view.center]);
     if (symbol === target) {
       setPending(symbol);
     } else {
+      wrongTap.current = { symbol, point: penaltyPoint(element.querySelector('.sym-hit') ?? element) };
       sfx.wrong();
       setBad(symbol);
       setShake((s) => s + 1);
@@ -237,7 +249,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
           ))}
         </div>
         {view.config.mode === 'sprint' ? (
-          <div className={`roundinfo clock ${sprintLeft < 10000 && view.phase !== 'countdown' ? 'low' : ''}`} aria-label="Time left">
+          <div className={`roundinfo clock ${sprintLeft < 10000 && view.phase !== 'countdown' ? 'low' : ''} ${penalty?.clock ? 'hit' : ''}`} aria-label="Time left">
             {Math.ceil(sprintLeft / 1000)}s
           </div>
         ) : (
@@ -274,6 +286,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4z" /><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           )}
         </button>
+        {count === null && <FullscreenButton />}
       </div>
 
       <div className="feed" aria-live="polite">
@@ -347,13 +360,15 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
       </div>
 
       {count !== null && (
-        <div className="countdown" aria-live="assertive">
-          <span key={count}>{count}</span>
+        <div className="countdown">
+          <div aria-live="assertive"><span key={count}>{count}</span></div>
+          <FullscreenButton inCountdown />
         </div>
       )}
       {view.phase === 'over' && view.standings && (
         <Results view={view} you={you} colors={colors} actions={resultsActions} note={resultsNote} />
       )}
+      <PenaltyPop point={penalty} />
     </div>
   );
 }

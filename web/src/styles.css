@@ -223,6 +223,21 @@ symbol { overflow: visible; }
 .roundinfo { flex: none; font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--mist); white-space: nowrap; }
 .roundinfo.clock { font-size: 20px; color: #fff; }
 .roundinfo.clock.low { color: var(--flare); }
+.roundinfo.clock.hit { animation: penalty-clock 600ms ease-out; }
+.penalty-pop {
+  position: fixed; z-index: 15; pointer-events: none;
+  color: var(--flare); font-family: var(--display); font-size: clamp(19px, 3vw, 27px); font-weight: 800;
+  -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill;
+  text-shadow: 0 1px 2px var(--ink);
+  animation: penalty-pop 700ms ease-out both;
+}
+@keyframes penalty-pop {
+  0%, 22% { opacity: 1; transform: translate(-50%, -65%); }
+  100% { opacity: 0; transform: translate(-50%, calc(-65% - 30px)); }
+}
+@keyframes penalty-clock {
+  0%, 30% { color: var(--flare); text-shadow: 0 0 10px var(--flare); }
+}
 .bar-extra { flex: none; display: flex; align-items: center; gap: 8px; }
 @media (max-width: 420px) {
   .game-top { gap: 5px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
@@ -286,6 +301,9 @@ symbol { overflow: visible; }
 
 .countdown { position: absolute; inset: 0; display: grid; place-items: center; z-index: 8; background: rgba(18, 24, 82, 0.55); backdrop-filter: blur(4px); }
 .countdown span { font-family: var(--display); font-weight: 800; font-size: clamp(90px, 22vw, 200px); color: var(--glint); animation: beat 1s ease infinite; }
+.countdown-fullscreen { position: absolute; top: min(72%, calc(50% + 100px)); }
+.homescreen-tip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 16px; }
+.homescreen-tip p { flex: 1 1 16em; margin: 0; }
 @keyframes beat { 0% { transform: scale(1.25); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0.2; transform: scale(0.9); } }
 
 .results { position: absolute; inset: 0; z-index: 9; background: rgba(18, 24, 82, 0.86); backdrop-filter: blur(6px); overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
@@ -412,6 +430,12 @@ symbol { overflow: visible; }
 .cardtimer { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .cardtimer i { display: block; height: 100%; background: var(--glint); transform-origin: left; transition: transform 0.1s linear; }
 .cardtimer i.low { background: var(--flare); }
+.cardtimer.hit i { animation: penalty-fuse 600ms ease-out; }
+@keyframes penalty-fuse { 0%, 30% { background: var(--flare); } }
+@media (prefers-reduced-motion: reduce) {
+  .penalty-pop { transform: translate(-50%, -65%); animation-name: penalty-fade; }
+}
+@keyframes penalty-fade { 0%, 22% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .table.odd .card.odd-pick { animation: none; } }
 
 /* ---------- daily board ---------- */

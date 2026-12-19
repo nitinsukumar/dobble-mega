@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { FullscreenButton } from '../components/Fullscreen.tsx';
+import { PenaltyPop, penaltyPoint, usePenalty } from '../components/Penalty.tsx';
+import { exitFullscreen } from '../fullscreen.ts';
 import { Card } from '../components/Card.tsx';
 import { Countdown, LeaveButton, SideResults, useSideGame } from '../components/SideGame.tsx';
 import { CHAOS, cardSeed } from '../../../shared/layout.ts';
@@ -19,15 +22,19 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
     record: (s) => ({ score: s.score, rounds: s.deals, bestStreak: s.deals, times: s.dealTimes, wrong: s.wrong }),
   });
   const [bad, setBad] = useState<number | null>(null);
+  const { penalty, showPenalty } = usePenalty();
+  useEffect(() => exitFullscreen, []);
   const cards = deckCards(deck);
 
-  const tap = (symbol: number) => {
+  const tap = (symbol: number, element: SVGElement) => {
     sfx.unlock();
+    const before = g.endsAt;
     const r = tapHatTrick(g, symbol, Date.now());
     if (r === 'found') sfx.win();
     else if (r === 'cleared') sfx.streak();
     else if (r === 'wrong') {
       sfx.wrong();
+      showPenalty(penaltyPoint(element.querySelector('.sym-hit') ?? element), g.endsAt < before);
       setBad(symbol);
       setTimeout(() => setBad(null), 700);
     }
@@ -53,7 +60,7 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
             <span className="sc">{g.deals}</span>
           </div>
         </div>
-        <div className={`roundinfo clock ${left < 10000 && g.phase === 'playing' ? 'low' : ''}`} aria-label="Time left">
+        <div className={`roundinfo clock ${left < 10000 && g.phase === 'playing' ? 'low' : ''} ${penalty?.clock ? 'hit' : ''}`} aria-label="Time left">
           {Math.ceil(left / 1000)}s
         </div>
         <div className="bar-extra" title={`Every two cards share one symbol. Find all three: +${HATTRICK_BONUS_MS / 1000}s.`}>
@@ -63,6 +70,7 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
             ))}
           </div>
         </div>
+        <FullscreenButton />
       </div>
 
       <div className="table hat">
@@ -86,6 +94,7 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
       </div>
 
       <Countdown count={count} />
+      <PenaltyPop point={penalty} />
 
       {g.phase === 'over' && (
         <SideResults

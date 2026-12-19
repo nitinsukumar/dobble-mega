@@ -1,4 +1,8 @@
+import { useEffect } from 'react';
 import { Card } from '../components/Card.tsx';
+import { FullscreenButton } from '../components/Fullscreen.tsx';
+import { PenaltyPop, penaltyPoint, usePenalty, type PenaltyPoint } from '../components/Penalty.tsx';
+import { exitFullscreen } from '../fullscreen.ts';
 import { Countdown, LeaveButton, SideResults, useSideGame } from '../components/SideGame.tsx';
 import { CHAOS, cardSeed } from '../../../shared/layout.ts';
 import { deckCards, type DeckId } from '../../../shared/deck.ts';
@@ -19,12 +23,18 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
     record: (s) => ({ score: s.score, rounds: s.score, bestStreak: s.score, times: s.solveTimes, wrong: s.wrong }),
   });
   const cards = deckCards(deck);
+  const { penalty, showPenalty } = usePenalty();
+  useEffect(() => exitFullscreen, []);
 
-  const tap = (pos: number) => {
+  const tap = (pos: number, point: PenaltyPoint) => {
     sfx.unlock();
+    const before = g.endsAt;
     const r = tapOddOne(g, pos, Date.now());
     if (r === 'solved') sfx.win();
-    else if (r === 'wrong') sfx.wrong();
+    else if (r === 'wrong') {
+      sfx.wrong();
+      showPenalty(point, g.endsAt < before);
+    }
     refresh();
   };
 
@@ -43,9 +53,10 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
             <span className="sc">{g.score}</span>
           </div>
         </div>
-        <div className={`roundinfo clock ${left < 10000 && g.phase === 'playing' ? 'low' : ''}`} aria-label="Time left">
+        <div className={`roundinfo clock ${left < 10000 && g.phase === 'playing' ? 'low' : ''} ${penalty?.clock ? 'hit' : ''}`} aria-label="Time left">
           {Math.ceil(left / 1000)}s
         </div>
+        <FullscreenButton />
       </div>
 
       <div className="table odd">
@@ -60,12 +71,12 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
               aria-label={`Card ${i + 1}`}
               onPointerDown={(e) => {
                 e.preventDefault();
-                tap(i);
+                tap(i, { x: e.clientX, y: e.clientY });
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  tap(i);
+                  tap(i, penaltyPoint(e.currentTarget));
                 }
               }}
             >
@@ -90,6 +101,7 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
       </span>
 
       <Countdown count={count} />
+      <PenaltyPop point={penalty} />
 
       {g.phase === 'over' && (
         <SideResults

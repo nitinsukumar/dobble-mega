@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { Page } from '../App.tsx';
 import { GameTable } from '../components/GameTable.tsx';
+import { HomeScreenTip } from '../components/Fullscreen.tsx';
+import { enterFullscreen, exitFullscreen } from '../fullscreen.ts';
 import { DeckPicker, ModifierToggles, RoundsPicker } from '../components/Settings.tsx';
 import { net, serverNow, useNet, type NetState } from '../net.ts';
 import { BASE, useSession } from '../api.ts';
@@ -29,6 +31,7 @@ export function RoomPage() {
   const n = useNet();
   const [, navigate] = useLocation();
   const asked = useRef(false);
+  useEffect(() => exitFullscreen, []);
 
   useEffect(() => {
     if (!session) return;
@@ -128,6 +131,12 @@ function Lobby({ room, isHost, status, error, notices }: { room: RoomView; isHos
   const link = `${location.origin}${BASE}/r/${room.code}`;
   const [pops, setPops] = useState<NetState['notices']>([]);
   const seen = useRef(notices.at(-1)?.seq ?? 0);
+  const starting = useRef(false);
+  useEffect(() => {
+    if (!starting.current || (isHost && status === 'open' && !error)) return;
+    starting.current = false;
+    exitFullscreen();
+  }, [isHost, status, error]);
   useEffect(() => {
     const fresh = notices.filter((x) => x.seq > seen.current);
     if (!fresh.length) return;
@@ -237,9 +246,15 @@ function Lobby({ room, isHost, status, error, notices }: { room: RoomView; isHos
               </button>
             </div>
           )}
+          <HomeScreenTip />
           {error && <p className="error-text">{error}</p>}
           {isHost ? (
-            <button className="btn btn-primary" disabled={!ready} onClick={() => net.send({ t: 'start' })}>
+            <button className="btn btn-primary" disabled={!ready || status !== 'open'} onClick={() => {
+              net.clearError();
+              starting.current = true;
+              enterFullscreen();
+              net.send({ t: 'start' });
+            }}>
               {ready ? 'Start game' : 'Waiting for players'}
             </button>
           ) : (

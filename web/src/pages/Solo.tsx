@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Page } from '../App.tsx';
 import { GameTable } from '../components/GameTable.tsx';
+import { HomeScreenTip } from '../components/Fullscreen.tsx';
+import { enterFullscreen, exitFullscreen } from '../fullscreen.ts';
 import { DeckPicker, ModifierToggles, RoundsPicker, Seg } from '../components/Settings.tsx';
 import { createGame, standings, TRAINING_ROUNDS, type BotLevel, type GameState, type Modifiers } from '../../../shared/game.ts';
 import { GameRunner, type GameEvent } from '../../../shared/runner.ts';
@@ -68,6 +70,8 @@ export function Solo() {
   const [side, setSide] = useState<SideMode | null>(null);
   const [daily, setDaily] = useState<Daily | null>(null);
   const [dailyError, setDailyError] = useState('');
+  const [startingDaily, setStartingDaily] = useState(false);
+  const mounted = useRef(false);
   const runner = useRef<GameRunner | null>(null);
   const seq = useRef(0);
 
@@ -75,7 +79,14 @@ export function Solo() {
   useEffect(() => {
     if (settings.mode === 'daily' && !view) api.daily().then(setDaily).catch(() => {});
   }, [settings.mode, view]);
-  useEffect(() => () => runner.current?.stop(), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      runner.current?.stop();
+      exitFullscreen();
+    };
+  }, []);
   useEffect(() => {
     api.coach().then(setCoach).catch(() => {});
   }, [view === null]);
@@ -84,19 +95,28 @@ export function Solo() {
   const pace = coach?.pace[settings.deck];
 
   const start = async () => {
+    if (startingDaily) return;
+    enterFullscreen();
     sfx.unlock();
     runner.current?.stop();
     const mode = settings.mode;
     if (isSide(mode)) return setSide(mode);
     let today: { day: string; seed: number; ms: number } | null = null;
     if (mode === 'daily') {
+      setStartingDaily(true);
       setDailyError('');
       try {
         today = await api.dailyStart();
       } catch (e) {
-        setDailyError(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Check your connection.');
+        if (mounted.current) {
+          exitFullscreen();
+          setDailyError(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Check your connection.');
+        }
         return;
+      } finally {
+        if (mounted.current) setStartingDaily(false);
       }
+      if (!mounted.current) return;
     }
     const withBots = mode === 'gauntlet';
     const players = [
@@ -216,6 +236,7 @@ export function Solo() {
 
   return (
     <Page>
+      <HomeScreenTip />
       <div className="setup">
         <div>
           <h1>Play solo</h1>
@@ -315,8 +336,8 @@ export function Solo() {
             </>
           )}
           {dailyError && <p className="error-text">{dailyError}</p>}
-          <button className="btn btn-primary" onClick={start} style={{ marginTop: 8 }} disabled={settings.mode === 'daily' && !!daily?.played}>
-            {settings.mode === 'training' ? 'Start drill' : settings.mode === 'daily' ? (daily?.played ? 'Played today' : 'Play today’s Glint') : 'Start'}
+          <button className="btn btn-primary" onClick={start} style={{ marginTop: 8 }} disabled={startingDaily || (settings.mode === 'daily' && !!daily?.played)}>
+            {startingDaily ? 'Starting…' : settings.mode === 'training' ? 'Start drill' : settings.mode === 'daily' ? (daily?.played ? 'Played today' : 'Play today’s Glint') : 'Start'}
           </button>
         </aside>
       </div>
