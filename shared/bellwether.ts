@@ -1,4 +1,4 @@
-import { bob, dt, railX, startingState, step, type State } from './bellwether-physics.ts';
+import { bob, dt, geometry, newGame, railX, startingState, step, type State } from './bellwether-physics.ts';
 
 /**
  * Bellwether rules: the pack, the attempt reducer and the daily calendar.
@@ -18,13 +18,16 @@ export const ATTEMPT_TICKS = 6 * HZ;
 export const REVERSAL = 4;
 
 export const NOTES = ['C', 'E', 'G'] as const;
-export type Note = (typeof NOTES)[number];
+export const STORM_NOTES = [...NOTES, 'A', 'D'] as const;
+export type Note = (typeof STORM_NOTES)[number];
 export type Travel = 'out' | 'back';
 export type Tier = 'Easy' | 'Medium' | 'Hard';
 export const TIERS: readonly Tier[] = ['Easy', 'Medium', 'Hard'];
 
 export interface Goal { note: Note; travel: Travel | 'either' }
-export interface Recipe { endPct: number; ms: number }
+export interface Recipe { endPct: number; ms: number; waitMs?: number }
+/** Storm Towers v1. Wind values are horizontal accelerations in world units/s². */
+export interface Conditions { angle: number; omega: number; breeze: number; gust: number }
 export interface Puzzle {
   id: string;
   tier: Tier;
@@ -32,6 +35,7 @@ export interface Puzzle {
   anchors: [number, number][];
   startPct: number;
   goal: Goal[];
+  conditions?: Conditions;
   solution: Recipe & { trace: { note: Note; travel: Travel; tick: number }[] };
   exampleMiss: Recipe;
 }
@@ -48,6 +52,14 @@ export function parsePack(raw: unknown): Pack {
 /** +1 when the puzzle is solved by sliding right (it starts at the left end), -1 when sliding left. */
 export const outSign = (p: { startPct: number }) => (p.startPct >= 50 ? -1 : 1);
 
+export const chooseSlideDirection = (p: Pick<Puzzle, 'conditions' | 'startPct'>) => !!p.conditions && p.startPct === 50;
+
+export function decoyBell(p: Pick<Puzzle, 'anchors' | 'goal' | 'conditions'>): Note | undefined {
+  if (p.conditions && p.anchors.length > p.goal.length) {
+    return STORM_NOTES.slice(0, p.anchors.length).find((note) => !p.goal.some((step) => step.note === note));
+  }
+}
+
 // ---- the attempt ----
 
 export type Status = 'ready' | 'live' | 'won' | 'missed';
@@ -57,6 +69,8 @@ export interface Strike { bell: number; note: Note; travel: Travel; tick: number
 export interface Attempt {
   readonly goal: readonly Goal[];
   readonly sign: number;
+  readonly conditions?: Conditions;
+  waitTicks: number;
   sim: State;
   /** steps taken since the attempt started (strike ticks are one-based, as in the pack) */
   tick: number;
@@ -70,10 +84,40 @@ export interface Attempt {
   solveTick: number | null;
 }
 
-export function newAttempt(p: Pick<Puzzle, 'anchors' | 'startPct' | 'goal'>): Attempt {
-  const sim = startingState(p);
-  return { goal: p.goal, sign: outSign(p), sim, tick: 0, status: 'ready', reason: null, dir: 0, extreme: sim.target, struck: [false, false, false], strikes: [], solveTick: null };
+type AttemptPuzzle = Pick<Puzzle, 'anchors' | 'startPct' | 'goal' | 'conditions'>;
+
+export function newAttempt(p: AttemptPuzzle): Attempt {
+  const { conditions } = p;
+  const sim = conditions ? newGame() : startingState(p);
+  if (conditions) {
+    sim.x = sim.target = railX(p.startPct);
+    sim.angle = conditions.angle;
+    sim.omega = conditions.omega;
+    sim.bells = p.anchors.map(([x, y]) => ({ x, y, a: 0, w: 0, touching: false, last: -10 }));
+  }
+  return { goal: p.goal, sign: outSign(p), conditions, waitTicks: 0, sim, tick: 0, status: 'ready', reason: null, dir: 0, extreme: sim.target, struck: sim.bells.map(() => false), strikes: [], solveTick: null };
 }
+
+/** A repeating gust superimposed on the steady breeze. The indicator uses this same value. */
+export const windAt = (c: Conditions, time: number) => c.breeze + c.gust * Math.sin(time * Math.PI);
+
+function stepTower(a: Attempt, onHit: (bell: number) => void) {
+  const { conditions, sim } = a;
+  if (conditions) {
+    // Project the horizontal force onto the pendulum's tangent, then apply its velocity impulse.
+    sim.omega += (windAt(conditions, sim.time) * Math.cos(sim.angle) / geometry.length) * dt;
+  }
+  step(sim, onHit);
+}
+
+/** Holding the handle runs the tower from its initial state without starting the score clock. */
+export function waitTick(a: Attempt) {
+  if (!a.conditions || a.status !== 'ready') return;
+  stepTower(a, () => {});
+  a.waitTicks++;
+}
+
+export const ticksForMs = (ms: number) => Math.round((ms * HZ) / 1000);
 
 /**
  * Command the trolley before the next step. The first command starts the attempt (tick 0).
@@ -98,18 +142,18 @@ export function advance(a: Attempt, onRing?: (bell: number, scored: Strike | nul
   const before = bob(a.sim).x;
   const swipe = a.dir || a.sign;
   const tick = a.tick + 1;
-  step(a.sim, (i) => {
+  stepTower(a, (i) => {
     let scored: Strike | null = null;
     if (a.status === 'live' && !a.struck[i]) {
       a.struck[i] = true;
       const travel: Travel = (bob(a.sim).x - before) * swipe >= 0 ? 'out' : 'back';
       const want = a.goal[a.strikes.length];
-      const ok = !!want && want.note === NOTES[i] && (want.travel === 'either' || want.travel === travel);
-      scored = { bell: i, note: NOTES[i], travel, tick, ok };
+      const ok = !!want && want.note === STORM_NOTES[i] && (want.travel === 'either' || want.travel === travel);
+      scored = { bell: i, note: STORM_NOTES[i], travel, tick, ok };
       a.strikes.push(scored);
       if (!ok) {
         a.status = 'missed';
-        a.reason = want && want.note === NOTES[i] ? 'wrong-way' : 'wrong-note';
+        a.reason = want && want.note === STORM_NOTES[i] ? 'wrong-way' : 'wrong-note';
       } else if (a.strikes.length === a.goal.length) {
         a.status = 'won';
         a.solveTick = tick;
@@ -130,8 +174,9 @@ export const done = (a: Attempt) => a.status === 'won' || a.status === 'missed';
 export type Input = [tick: number, target: number];
 
 /** Replays tick-indexed inputs from the rest state until the attempt is decided or `untilTick` steps have run. */
-export function playInputs(p: Pick<Puzzle, 'anchors' | 'startPct' | 'goal'>, inputs: readonly Input[], untilTick = ATTEMPT_TICKS): Attempt {
+export function playInputs(p: AttemptPuzzle, inputs: readonly Input[], untilTick = ATTEMPT_TICKS, wait = 0): Attempt {
   const a = newAttempt(p);
+  for (let t = 0; t < wait; t++) waitTick(a);
   let k = 0;
   while (!done(a) && a.tick < untilTick) {
     while (k < inputs.length && inputs[k][0] === a.tick) command(a, inputs[k++][1]);
@@ -178,7 +223,8 @@ export function recipeInputs(p: { startPct: number }, r: Recipe, sampling: Sampl
   return out;
 }
 
-export const playRecipe = (p: Puzzle, r: Recipe, sampling: Sampling = {}) => playInputs(p, recipeInputs(p, r, sampling));
+export const playRecipe = (p: Puzzle, r: Recipe, sampling: Sampling = {}) =>
+  playInputs(p, recipeInputs(p, r, sampling), ATTEMPT_TICKS, ticksForMs(r.waitMs ?? 0));
 
 /** The kit's nine timing-tolerance variants (replay.mjs, `variants`). */
 export function variants(p: Puzzle): [Recipe, Sampling][] {

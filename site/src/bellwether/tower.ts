@@ -1,5 +1,5 @@
 import { bob, geometry, type State } from '../../../shared/bellwether-physics.ts';
-import { NOTES } from '../../../shared/bellwether.ts';
+import { STORM_NOTES } from '../../../shared/bellwether.ts';
 
 /**
  * The tower scene, drawn as in the reference demo (bellwether-kit/reference): dark teal clock
@@ -43,7 +43,7 @@ export class Tower {
   private lastTrail = -1;
   private ghost: { wire: SVGLineElement; trolley: SVGGElement; ball: SVGCircleElement } | null = null;
   /** when each bell was last struck by the opponent (performance.now ms) */
-  private oppRung = [-1e9, -1e9, -1e9];
+  private oppRung: number[] = [];
   reducedMotion = false;
 
   readonly svg: SVGSVGElement;
@@ -55,8 +55,9 @@ export class Tower {
   }
 
   /** Rebuild hangers, bells and labels for a tower's anchors (C, E, G in array order). */
-  setAnchors(anchors: readonly (readonly [number, number])[], label: (i: number) => string = (i) => NOTES[i]) {
+  setAnchors(anchors: readonly (readonly [number, number])[], label: (i: number) => string = (i) => STORM_NOTES[i]) {
     const hangers = this.part('hangers'), bells = this.part('bells'), labels = this.part('labels');
+    this.oppRung = anchors.map(() => -1e9);
     hangers.replaceChildren();
     bells.replaceChildren();
     labels.replaceChildren();
@@ -70,11 +71,12 @@ export class Tower {
       el('circle', g, { cy: 39, r: 3.5, fill: '#b28d58' });
       el('path', g, { d: 'M-13 35Q-8 31 -8 24Q-8 16 0 16Q8 16 8 24Q8 31 13 35L13 37Q0 40 -13 37Z', fill: 'url(#bw-metal)', stroke: '#e1ba7c', 'stroke-width': 0.9 });
       el('path', g, { d: 'M-10 33Q0 35 10 33', stroke: '#8c6c44', fill: 'none' });
-      const text = el('text', labels, { x, y: 255 });
+      const text = el('text', labels, { x, y: anchors.length > 4 ? 268 : 255 });
       text.textContent = label(i);
       return { g, halo, ring, label: text };
     });
-    this.svg.setAttribute('aria-label', `A brass pendulum hangs from a green trolley. Three hanging bells, from left to right: ${anchors.map((_, i) => label(i)).join(', ')}.`);
+    const leftToRight = anchors.map(([x], i) => ({ x, name: label(i) })).sort((a, b) => a.x - b.x);
+    this.svg.setAttribute('aria-label', `A brass pendulum hangs from a green trolley. Bells from left to right: ${leftToRight.map((bell) => bell.name).join(', ')}.`);
     this.clearTrail();
   }
 
@@ -84,7 +86,7 @@ export class Tower {
   }
 
   /** Highlights the bell labels: the next goal note, and notes already rung in order. */
-  setLabelState(state: ('next' | 'done' | 'bad' | '')[]) {
+  setLabelState(state: ('next' | 'done' | 'bad' | 'quiet' | '')[]) {
     this.bells.forEach((b, i) => b.label.setAttribute('class', state[i] ? `bw-label-${state[i]}` : ''));
   }
 

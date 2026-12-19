@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearch } from 'wouter';
+import { STORM_TOWERS } from '../../../shared/bellwether-storm.ts';
 import { TIERS, dailyPuzzle, utcDate, type Tier } from '../../../shared/bellwether.ts';
 import { usePack } from './pack.ts';
 import { allMarks, dailyRecs, markKey, tutorialDone } from './progress.ts';
@@ -28,6 +29,7 @@ export function TowersPage() {
   const daily = dailyPuzzle(pack, today);
   const rec = dailyRecs()[today];
   const list = pack.puzzles.filter((p) => p.tier === tier);
+  const stormsSolved = STORM_TOWERS.filter((p) => marks[markKey(p.id)]).length;
   const solvedIn = (t: Tier) => pack.puzzles.filter((p) => p.tier === t && marks[markKey(p.id)]).length;
 
   return (
@@ -40,6 +42,11 @@ export function TowersPage() {
       <p className="bw-lede">A brass ball, three bells, one thumb. Slide, lift, and play the phrase by ear.</p>
 
       <div className="bw-cards">
+        <Link href="/storm" className="bw-card bw-card-storm">
+          <b>Storm Towers</b>
+          <span>Time your swing around wind and bells you need to keep quiet.</span>
+          <span className="bw-storm-progress">{stormsSolved ? `${stormsSolved} of ${STORM_TOWERS.length} solved` : `${STORM_TOWERS.length} timing challenges`}</span>
+        </Link>
         <Link href="/daily" className="bw-card bw-card-daily">
           <span className="bw-kicker">Daily · {today}</span>
           <b>{rec?.solved ? `Solved in ${rec.solved.attempts} ${rec.solved.attempts === 1 ? 'attempt' : 'attempts'}` : 'Today’s tower'}</b>

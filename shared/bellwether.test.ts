@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import * as ref from '../bellwether-kit/reference/physics.js';
 import { newGame, startingState, step, PHYSICS_VERSION, type State } from './bellwether-physics.ts';
 import {
-  ATTEMPT_TICKS, DAILY_EPOCH, PACK_VERSION, advance, command, dailyOrder, dailyPuzzle, dayNumber, newAttempt, parsePack,
-  playInputs, playRecipe, recipeInputs, validInputs, variants, type Puzzle,
+  ATTEMPT_TICKS, DAILY_EPOCH, PACK_VERSION, advance, chooseSlideDirection, command, decoyBell, dailyOrder, dailyPuzzle, dayNumber, newAttempt, parsePack,
+  playInputs, playRecipe, recipeInputs, ticksForMs, validInputs, variants, waitTick, windAt, type Puzzle,
 } from './bellwether.ts';
+
+import { STORM_TOWERS } from './bellwether-storm.ts';
 
 const pack = parsePack(JSON.parse(readFileSync(new URL('../bellwether-kit/puzzles/towers.json', import.meta.url), 'utf8')));
 const byId = (id: string) => pack.puzzles.find((p) => p.id === id)!;
@@ -139,3 +141,72 @@ test('the daily calendar is frozen', () => {
   assert.equal(dailyPuzzle(pack, '2028-08-08').puzzle.id, ids[dayNumber('2028-08-08') % 598]);
 });
 const PINNED = ['E160', 'E112', 'E163', 'M061', 'E233', 'M189', 'H058', 'E147'];
+
+test('storm solutions ring all four bells and tolerate pointer timing variation', () => {
+  for (const p of STORM_TOWERS.filter((tower) => !decoyBell(tower))) {
+    const a = playRecipe(p, p.solution);
+    assert.equal(a.status, 'won', p.id);
+    assert.deepEqual(traceOf(p, a), p.solution.trace, p.id);
+    assert.equal(new Set(a.strikes.map((strike) => strike.note)).size, 4, p.id);
+
+    for (const [r, sample] of variants(p)) {
+      assert.equal(playRecipe(p, { ...r, waitMs: p.solution.waitMs }, sample).status, 'won', p.id);
+    }
+    for (const holdOffset of [-70, 70]) {
+      assert.equal(playRecipe(p, { ...p.solution, waitMs: p.solution.waitMs + holdOffset }).status, 'won', p.id);
+    }
+    assert.equal(playRecipe(p, p.exampleMiss).status, 'missed', `${p.id} immediate release`);
+    for (const ms of [220, 450, 700, 1050, 1450]) {
+      const endPct = p.startPct === 0 ? 100 : 0;
+      assert.equal(playRecipe(p, { endPct, ms, waitMs: p.solution.waitMs }).status, 'missed', `${p.id} full slide in ${ms} ms`);
+    }
+    if (p.conditions.breeze || p.conditions.gust) {
+      const still = { ...p, conditions: { ...p.conditions, breeze: 0, gust: 0 } };
+      assert.equal(playRecipe(still, p.solution).status, 'missed', `${p.id} without wind`);
+    }
+  }
+});
+
+test('holding the handle advances storm physics without scoring or spending attempt ticks', () => {
+  const p = STORM_TOWERS[4];
+  const a = newAttempt(p);
+  const initial = a.sim.angle;
+  for (let i = 0; i < ticksForMs(2300); i++) waitTick(a);
+  assert.equal(a.status, 'ready');
+  assert.equal(a.tick, 0);
+  assert.deepEqual(a.strikes, []);
+  assert.notEqual(a.sim.angle, initial);
+  assert.ok(windAt(p.conditions, 0.5) > 0 && windAt(p.conditions, 1.5) < 0);
+
+  const classic = newAttempt(byId('E001'));
+  waitTick(classic);
+  assert.equal(classic.sim.time, 0);
+  assert.equal(classic.waitTicks, 0);
+});
+
+test('five-bell challenges require four strikes and reject a decoy before the phrase ends', () => {
+  const challenges = STORM_TOWERS.filter((tower) => decoyBell(tower));
+  const directions = new Set<number>();
+  assert.ok(challenges.length > 0);
+  for (const p of challenges) {
+    const a = playRecipe(p, p.solution);
+    assert.equal(a.status, 'won', p.id);
+    assert.deepEqual(traceOf(p, a), p.solution.trace, p.id);
+    assert.equal(a.sim.bells.length, 5, p.id);
+    assert.equal(a.strikes.length, 4, p.id);
+
+    const miss = playRecipe(p, p.exampleMiss);
+    assert.equal(miss.status, 'missed', p.id);
+    assert.equal(miss.reason, 'wrong-note', p.id);
+    assert.equal(miss.strikes.at(-1)?.note, decoyBell(p), p.id);
+    for (const [r, sampling] of variants(p)) {
+      assert.equal(playRecipe(p, { ...r, waitMs: p.solution.waitMs }, sampling).status, 'won', p.id);
+    }
+    if (chooseSlideDirection(p)) {
+      directions.add(a.dir);
+      const opposite = { ...p.solution, endPct: 100 - p.solution.endPct };
+      assert.equal(playRecipe(p, opposite).status, 'missed', `${p.id} wrong side`);
+    }
+  }
+  assert.deepEqual(directions, new Set([-1, 1]));
+});

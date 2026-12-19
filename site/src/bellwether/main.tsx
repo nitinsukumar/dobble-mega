@@ -6,6 +6,7 @@ import { GameHubLink } from '../GameHubLink.tsx';
 import { LearnPage } from './Learn.tsx';
 import { PathPage } from './PathPage.tsx';
 import { DailyPage } from './Daily.tsx';
+import { StormCollection, StormPage, WindPractice } from './Storm.tsx';
 import { FreePage } from './Free.tsx';
 import { VersusHome, VersusRoom } from './Versus.tsx';
 import { loadPack } from './pack.ts';
@@ -18,6 +19,9 @@ function App() {
       <Route path="/towers" component={TowersPage} />
       <Route path="/learn">{() => <LearnPage />}</Route>
       <Route path="/p/:id">{(p) => <PathPage id={p.id} />}</Route>
+      <Route path="/storm" component={StormCollection} />
+      <Route path="/storm/practice" component={WindPractice} />
+      <Route path="/storm/:id">{(p) => <StormPage id={p.id} />}</Route>
       <Route path="/daily" component={DailyPage} />
       <Route path="/free" component={FreePage} />
       <Route path="/versus" component={VersusHome} />

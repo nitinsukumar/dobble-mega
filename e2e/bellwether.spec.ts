@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { dailyPuzzle, parsePack, utcDate, type Puzzle } from '../shared/bellwether.ts';
+import { STORM_TOWERS } from '../shared/bellwether-storm.ts';
+import { dailyPuzzle, decoyBell, parsePack, utcDate, type Puzzle } from '../shared/bellwether.ts';
 
 /**
  * Bellwether in a real browser, played through actual pointer input: the mouse presses the
@@ -31,7 +32,7 @@ const sleepUntil = async (t: number) => {
 };
 
 /** One slide on the pad: press on the knob, drag from startPct to endPct over ms, lift. */
-async function slide(page: Page, startPct: number, endPct: number, ms: number) {
+async function slide(page: Page, startPct: number, endPct: number, ms: number, waitMs = 0) {
   const pad = (await page.locator('.bw-pad').boundingBox())!;
   const travel = pad.width - 46;
   const y = pad.y + pad.height / 2;
@@ -40,6 +41,7 @@ async function slide(page: Page, startPct: number, endPct: number, ms: number) {
   const x1 = pad.x + 23 + (travel * endPct) / 100 + (endPct === 100 ? 16 : endPct === 0 ? -16 : 0);
   await page.mouse.move(x0, y);
   await page.mouse.down();
+  if (waitMs) await sleepUntil(Date.now() + waitMs);
   const steps = Math.max(2, Math.round(ms / 12));
   const t0 = Date.now();
   for (let i = 1; i <= steps; i++) {
@@ -54,9 +56,9 @@ const title = (page: Page) => page.locator('.bw-info h2');
 /** Slides a puzzle's reference swipe until the tower is solved (a miss just tries again). */
 async function solve(page: Page, p: Puzzle, tries = 4) {
   for (let i = 0; i < tries; i++) {
-    await slide(page, p.startPct, p.solution.endPct, p.solution.ms);
+    await slide(page, p.startPct, p.solution.endPct, p.solution.ms, p.solution.waitMs);
     const won = `${p.goal.map((g) => g.note).join(', ')}!`;
-    const done = await expect(title(page)).toHaveText(new RegExp(`^${won}$|rang|up|One slide`), { timeout: 8000 }).then(() => true, () => false);
+    const done = await expect(title(page)).toHaveText(new RegExp(`^${won}$|rang|up|One slide|quiet bell`), { timeout: 8000 }).then(() => true, () => false);
     if (done && (await title(page).innerText()) === won) return i + 1;
     await page.waitForTimeout(200);
   }
@@ -212,6 +214,131 @@ test.describe('solo', () => {
     await page.goto(`${BASE}/free`);
     await slide(page, 0, 100, 500);
     await expect(page.locator('.bw-score')).not.toHaveText('0 bells this move', { timeout: 4000 });
+  });
+});
+
+test.describe('Storm Towers', () => {
+  test('a timed drag rings four bells, keeps the goal legible, and advances to the next tower', async ({ page }) => {
+    await fresh(page);
+    await page.goto(`${BASE}/towers`);
+    await page.getByRole('link', { name: /Storm Towers/ }).click();
+    await expect(page.locator('.bw-storm-tower')).toHaveCount(STORM_TOWERS.length);
+    await page.getByRole('link', { name: /First swing/ }).click();
+    const puzzle = STORM_TOWERS[0];
+    const phrase = page.locator('.bw-note');
+    const goal = puzzle.goal.map(({ note }) => note);
+    await expect(phrase).toHaveText(goal);
+    await slide(page, puzzle.startPct, puzzle.solution.endPct, puzzle.solution.ms);
+    await expect(page.locator('.bw-chip.bad')).toBeVisible();
+    await expect(phrase).toHaveText(goal);
+    await solve(page, puzzle);
+    await expect(page.locator('.bw-chip.done')).toHaveCount(4);
+    await page.getByRole('link', { name: 'Next tower' }).click();
+    await expect(page).toHaveURL(/\/storm\/S2$/);
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await expect(page.getByRole('link', { name: /First swing/ }).getByLabel('Solved', { exact: true })).toBeVisible();
+  });
+
+  test('four bells stay visible on a small screen, and the gust can reverse during a hold', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`${BASE}/storm/S5`);
+    const p = STORM_TOWERS[4];
+    const pad = page.getByRole('slider');
+    const box = (await pad.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(await page.locator('.bw-heading b').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(page.locator('.bw-chip')).toHaveCount(4);
+    await expect(page.locator('.bw-wind')).toHaveText('Wind →');
+    await page.mouse.move(box.x + box.width - 23, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForFunction(() => document.querySelector('.bw-wind')?.getAttribute('data-direction') === 'left');
+    await expect(page.locator('.bw-score')).not.toContainText('Attempt');
+    await page.mouse.up();
+    await expect(page.locator('.bw-wind')).toHaveText('Wind →');
+    await expect(pad).toHaveAttribute('aria-valuenow', String(p.startPct));
+  });
+
+  test('touch can hold and launch a four-note phrase into a headwind', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || !isMobile, 'touch is dispatched through Chromium DevTools, on the mobile profile');
+    const puzzle = STORM_TOWERS[2];
+    await page.goto(`${BASE}/storm/${puzzle.id}`);
+    const cdp = await page.context().newCDPSession(page);
+    const box = (await page.getByRole('slider').boundingBox())!;
+    const y = box.y + box.height / 2;
+    const x = box.x + 23;
+    const move = (box.width - 46) * (puzzle.solution.endPct / 100);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+
+    for (let tries = 0; tries < 4; tries++) {
+      await touch('touchStart', x);
+      await sleepUntil(Date.now() + puzzle.solution.waitMs);
+      const started = Date.now();
+      for (let i = 1; i <= 40; i++) {
+        await sleepUntil(started + (i * puzzle.solution.ms) / 40);
+        await touch('touchMove', x + (i * move) / 40);
+      }
+      await touch('touchEnd', x + move);
+      const outcome = title(page);
+      await expect(outcome).toHaveText(/^G, A, E, C!$|rang|up|One slide/, { timeout: 8000 });
+      if ((await outcome.innerText()) === 'G, A, E, C!') return;
+    }
+    throw new Error('touch drags never rang the four-note headwind phrase');
+  });
+
+  test('hints demonstrate the timed solution and a keyboard launch runs a scored attempt', async ({ page }) => {
+    const puzzle = STORM_TOWERS[5];
+    await page.goto(`${BASE}/storm/${puzzle.id}`);
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await expect(page.locator('.bw-hints')).toContainText('before sliding');
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await expect(page.getByText('Demonstration', { exact: true })).toBeVisible();
+    await expect(page.locator('.bw-chip.done')).toHaveCount(4);
+    await expect(page.getByRole('link', { name: 'Next tower' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Keyboard controls' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Hold before sliding').fill(String(puzzle.solution.waitMs));
+    await dialog.getByLabel('Distance along the rail').fill(String(Math.abs(puzzle.solution.endPct - puzzle.startPct)));
+    await dialog.getByLabel('Time to slide').fill(String(puzzle.solution.ms));
+    await dialog.getByRole('button', { name: 'Start swing' }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Next tower' })).toBeVisible();
+    await expect(page.locator('.bw-score')).toContainText('Attempt 1');
+    await expect(page.getByText('Solved with a hint', { exact: true })).toBeVisible();
+  });
+});
+
+test.describe('mixed Storm Towers', () => {
+  test('wind practice replays the same slide with a different wind', async ({ page }) => {
+    await page.goto(`${BASE}/storm`);
+    await page.getByRole('link', { name: 'Try the wind' }).click();
+    await expect(page.locator('.bw-wind')).toHaveText('Still air');
+    await page.getByRole('button', { name: 'Replay the same slide' }).click();
+    await expect(page.getByText('Demonstration', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Steady wind' }).click();
+    await expect(page.locator('.bw-wind')).toHaveText('Wind ←');
+    await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+    await page.getByRole('button', { name: 'Replay the same slide' }).click();
+    await expect(page.locator('.bw-chip.done')).toHaveCount(4);
+  });
+
+  test('the fifth bell is marked, can end an attempt, and a center-start tower accepts a rightward drag', async ({ page }) => {
+    const p = STORM_TOWERS.at(-1)!;
+    await page.goto(`${BASE}/storm/${p.id}`);
+    await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '50');
+    const quiet = decoyBell(p);
+    await expect(page.getByText(`Keep ${quiet} quiet`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Keyboard controls' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Slide direction').selectOption(p.exampleMiss.endPct > 50 ? '1' : '-1');
+    await dialog.getByLabel('Hold before sliding').fill(String(p.exampleMiss.waitMs));
+    await dialog.getByLabel('Distance along the rail').fill(String(Math.abs(p.exampleMiss.endPct - p.startPct)));
+    await dialog.getByLabel('Time to slide').fill(String(p.exampleMiss.ms));
+    await dialog.getByRole('button', { name: 'Start swing' }).click();
+    await expect(title(page)).toHaveText(`${quiet} is the quiet bell`);
+    await solve(page, p);
+    await expect(page.getByRole('link', { name: 'All Storm Towers' })).toBeVisible();
   });
 });
 

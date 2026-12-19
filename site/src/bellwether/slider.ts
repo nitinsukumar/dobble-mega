@@ -20,6 +20,7 @@ export function attachSlider(pad: HTMLElement, driver: () => Driver | null): () 
     base = null;
     try { pad.setPointerCapture(pointer); } catch { /* synthetic pointer */ }
     pad.focus({ preventScroll: true });
+    driver()?.prepareDrag?.();
   };
   const move = (e: PointerEvent) => {
     if (pointer !== e.pointerId) return;

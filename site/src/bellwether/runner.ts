@@ -1,5 +1,5 @@
 import { dt, newGame, rail, startingState, step, type State } from '../../../shared/bellwether-physics.ts';
-import { advance, command, newAttempt, type Attempt, type Input, type Puzzle, type Strike } from '../../../shared/bellwether.ts';
+import { ATTEMPT_TICKS, HZ, advance, command, newAttempt, waitTick, type Attempt, type Input, type Puzzle, type Strike } from '../../../shared/bellwether.ts';
 import type { Tower } from './tower.ts';
 import { ring } from './sound.ts';
 
@@ -14,6 +14,8 @@ import { ring } from './sound.ts';
 export interface Driver {
   /** the commanded rail x right now (for the knob) */
   target(): number;
+  /** the pointer is down, before it has moved */
+  prepareDrag?(): void;
   /** a drag passed the 3 px threshold; returns the rail x the drag is relative to, or null to ignore it */
   beginDrag(): number | null;
   aim(x: number): void;
@@ -102,8 +104,9 @@ export class PuzzleRunner extends Loop {
   n = 0;
   /** the inputs of the current attempt */
   inputs: Input[] = [];
-  /** a demonstration plays these inputs instead of the thumb */
-  private demo: { inputs: Input[]; k: number; until: number } | null = null;
+  /** A hint or manually entered keyboard swipe goes through the same attempt as a drag. */
+  private script: { inputs: Input[]; k: number; wait: number; demo: boolean; until: number } | null = null;
+  holding = false;
   /** no new attempts (Versus before the start or after the result) */
   locked = false;
 
@@ -119,7 +122,7 @@ export class PuzzleRunner extends Loop {
   }
 
   get sim() { return this.a.sim; }
-  get demoing() { return !!this.demo; }
+  get demoing() { return this.script?.demo ?? false; }
   target() { return this.pending ?? this.a.sim.target; }
 
   /** Back to the puzzle's rest state (Reset, or a new drag after a slide). */
@@ -127,65 +130,104 @@ export class PuzzleRunner extends Loop {
     this.a = newAttempt(this.puzzle);
     this.pending = null;
     this.inputs = [];
-    this.demo = null;
+    this.script = null;
+    this.holding = false;
     this.tower.clearTrail();
     this.tower.draw(this.a.sim);
     this.ev.change?.();
   }
 
+  prepareDrag() {
+    if (!this.puzzle.conditions || this.locked) return;
+    this.reset();
+    this.holding = true;
+    this.ev.change?.();
+  }
+
   beginDrag() {
     if (this.locked) return null;
-    if (this.a.status !== 'ready' || this.demo) this.reset();
+    if (this.a.status !== 'ready' || this.script) this.reset();
     this.dragging = true;
     return this.a.sim.target;
   }
 
-  /** Plays inputs from the rest state as a demonstration (the hint ghost). */
-  demonstrate(inputs: Input[]) {
+  override aim(x: number) {
+    super.aim(x);
+    if (this.pending !== null && this.pending !== this.a.sim.target) this.holding = false;
+  }
+
+  override endDrag() {
+    if (this.holding) this.reset();
+    super.endDrag();
+  }
+
+  /** A demonstration moves the handle and rings the bells without recording a solve. */
+  demonstrate(inputs: Input[], wait = 0) {
+    this.startScript(inputs, wait, true);
+  }
+
+  launch(inputs: Input[], wait: number) {
+    this.startScript(inputs, wait, false);
+  }
+
+  private startScript(inputs: Input[], wait: number, demo: boolean) {
+    if (this.locked) return;
     this.reset();
-    this.demo = { inputs, k: 0, until: Math.min(6 * 180, (inputs.at(-1)?.[0] ?? 0) + 4 * 180) };
+    const until = demo ? Math.min(ATTEMPT_TICKS, (inputs.at(-1)?.[0] ?? 0) + 4 * HZ) : ATTEMPT_TICKS;
+    this.script = { inputs, k: 0, wait, demo, until };
+    this.holding = wait > 0;
     this.ev.change?.();
+  }
+
+  private applyInput(x: number, demo: boolean) {
+    const a = this.a;
+    const starting = a.status === 'ready';
+    if (starting && !demo) {
+      this.n++;
+      this.inputs = [];
+      this.ev.attempt?.(this.n);
+    }
+    const live = starting || a.status === 'live';
+    command(a, x);
+    if (live && !demo) {
+      const input: Input = [a.tick, x];
+      this.inputs.push(input);
+      this.ev.input?.(this.n, input);
+    }
+    if (starting || a.status !== 'live') this.ev.change?.();
   }
 
   protected tick() {
     const a = this.a;
-    const demo = this.demo;
-    if (demo) {
-      while (demo.k < demo.inputs.length && demo.inputs[demo.k][0] === a.tick) command(a, demo.inputs[demo.k++][1]);
-      const before = a.strikes.length;
-      if (a.status !== 'ready') advance(a, (i) => ring(i));
-      if (a.strikes.length !== before) this.ev.change?.();
-      if (a.tick >= demo.until) this.reset();
-      return;
-    }
-    if (this.pending !== null && this.pending !== a.sim.target) {
-      const x = this.pending;
-      const starting = a.status === 'ready';
-      if (starting) {
-        if (this.locked) return void (this.pending = null);
-        this.n++;
-        this.inputs = [];
-        this.ev.attempt?.(this.n);
+    const script = this.script;
+    const demo = script?.demo ?? false;
+    if (script) {
+      if (a.waitTicks < script.wait) {
+        waitTick(a);
+        return;
       }
-      const live = a.status === 'ready' || a.status === 'live';
-      command(a, x);
-      if (live) {
-        const input: Input = [a.tick, x];
-        this.inputs.push(input);
-        this.ev.input?.(this.n, input);
-      }
-      if (starting || a.status !== 'live') this.ev.change?.();
+      this.holding = false;
+      while (script.inputs[script.k]?.[0] === a.tick) this.applyInput(script.inputs[script.k++][1], demo);
+    } else if (this.pending !== null && this.pending !== a.sim.target && !(this.locked && a.status === 'ready')) {
+      this.applyInput(this.pending, false);
+    } else if (this.holding) {
+      waitTick(a);
     }
     this.pending = null;
     if (a.status === 'ready') return;
     const was = a.status;
+    const before = a.strikes.length;
     advance(a, (i, scored) => {
       ring(i);
-      this.ev.ring?.(i, scored);
+      if (!demo) this.ev.ring?.(i, scored);
     });
-    if (a.status !== was) {
-      if (a.status === 'won') this.ev.solved?.(a, this.n);
+    if (a.status !== was || a.strikes.length !== before) {
+      if (!demo && a.status !== was && a.status === 'won') this.ev.solved?.(a, this.n);
       this.ev.change?.();
+    }
+    if (script && a.tick >= script.until) {
+      if (demo) this.reset();
+      else this.script = null;
     }
   }
 }

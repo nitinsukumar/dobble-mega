@@ -60,7 +60,7 @@ export function FreePage() {
         </div>
         <div ref={pad} className="bw-pad" tabIndex={0} role="slider" aria-labelledby="bw-padlabel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
           <div className="bw-line">
-            <span ref={knob} className="bw-knob">Ⅱ</span>
+            <span ref={knob} className="bw-knob" aria-hidden="true">↔</span>
           </div>
         </div>
       </section>

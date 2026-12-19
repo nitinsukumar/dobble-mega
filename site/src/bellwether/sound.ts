@@ -4,7 +4,7 @@
  * bells in Versus use the same pitches through a softer, duller voice, and can be turned off.
  */
 
-const FREQ = [392, 493.88, 587.33];
+const FREQ = [392, 493.88, 587.33, 659.25, 440];
 const PARTIALS: [ratio: number, gain: number, decay: number][] = [[1, 0.14, 0.84], [2.71, 0.035, 0.38], [4.13, 0.018, 0.19]];
 const MUTE_KEY = 'bellwether.muted';
 const OPP_KEY = 'bellwether.oppChime';

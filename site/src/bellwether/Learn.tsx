@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { PuzzleScreen } from './PuzzleScreen.tsx';
 import { findPuzzle, usePack } from './pack.ts';
 import { recordSolve, setTutorialDone } from './progress.ts';
@@ -40,7 +40,10 @@ export function LearnPage({ onDone }: { onDone?: () => void }) {
         step === 0 ? (
           <button type="button" className="bw-btn bw-primary" onClick={() => { setTries(0); setStep(1); }}>Now reverse it</button>
         ) : (
-          <button type="button" className="bw-btn bw-primary" onClick={finish}>Play the collection</button>
+          <>
+            <button type="button" className="bw-btn bw-primary" onClick={finish}>Play the collection</button>
+            <Link href="/storm" className="bw-btn" onClick={setTutorialDone}>Storm Towers</Link>
+          </>
         )
       }
       replaceOnBack={!!onDone}
