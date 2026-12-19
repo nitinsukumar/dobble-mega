@@ -10,6 +10,7 @@ import { oppChimeOn, onSoundChange, ringOpp, setOppChime, wake } from './sound.t
 import type { Tower } from './tower.ts';
 import { Ghost, NAME_KEY, VersusClient, savedSeat } from './versus.ts';
 import { Loading } from './Loading.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 const storedName = () => localStorage.getItem(NAME_KEY) ?? '';
 
@@ -22,7 +23,8 @@ export function VersusHome() {
   return (
     <div className="bw-page bw-versus">
       <header className="bw-home-top">
-        <Link href="/" className="bw-site">‹ Bellwether</Link>
+        <Link href="/towers" className="bw-site">‹ Bellwether</Link>
+        <GameHubLink />
       </header>
       <h1>Versus</h1>
       <p className="bw-lede">Two phones, one tower. The same puzzle and the same countdown; the first correct phrase wins. Wrong tries can retry.</p>
@@ -82,16 +84,18 @@ export function VersusRoom({ code }: { code: string }) {
   if (error && !view) {
     return (
       <div className="bw-page bw-versus">
+        <GameHubLink />
         <h1>Versus</h1>
         <p role="alert">{error}</p>
         <Link href="/versus" className="bw-btn">Back</Link>
       </div>
     );
   }
-  if (!view || !pack) return <div className="bw-page"><p className="bw-muted">{status === 'connecting' ? 'Connecting…' : 'Waiting for the room…'}</p></div>;
+  if (!view || !pack) return <div className="bw-page"><GameHubLink /><p className="bw-muted">{status === 'connecting' ? 'Connecting…' : 'Waiting for the room…'}</p></div>;
   if (view.physicsVersion !== PHYSICS_VERSION || view.packVersion !== PACK_VERSION) {
     return (
       <div className="bw-page bw-versus">
+        <GameHubLink onClick={() => client.leave()} />
         <h1>Versus</h1>
         <p role="alert">This room runs a different version of the game. Reload the page to update.</p>
       </div>
@@ -122,8 +126,9 @@ function Lobby({ client, view }: { client: VersusClient; view: RoomView }) {
   return (
     <div className="bw-page bw-versus">
       <header className="bw-home-top">
-        <Link href="/" className="bw-site" onClick={() => client.send({ t: 'leave' })}>‹ Leave</Link>
+        <Link href="/versus" className="bw-site" onClick={() => client.leave()}>‹ Leave</Link>
         {client.state.status !== 'open' && <span className="bw-muted small">Reconnecting…</span>}
+        <GameHubLink onClick={() => client.leave()} />
       </header>
       <h1>Room <span className="bw-code" data-testid="room-code">{view.code}</span></h1>
       <p className="bw-lede">Send the link or the code to one friend. You both get the same tower and the same countdown.</p>
@@ -240,7 +245,7 @@ function Duel({ client, view, puzzle }: { client: VersusClient; view: RoomView; 
             <button type="button" className="bw-btn bw-primary" disabled={me.rematch || !them || them.left} onClick={() => client.send({ t: 'rematch' })}>
               {me.rematch ? 'Waiting for them…' : them?.rematch ? 'Accept rematch' : 'Rematch'}
             </button>
-            <Link href="/versus" className="bw-btn" onClick={() => client.send({ t: 'leave' })}>Leave</Link>
+            <Link href="/versus" className="bw-btn" onClick={() => client.leave()}>Leave</Link>
           </div>
         </div>
       )}
@@ -253,6 +258,7 @@ function Duel({ client, view, puzzle }: { client: VersusClient; view: RoomView; 
       session={`${view.code}:${view.round}`}
       heading={<><b>Versus · {puzzle.id}</b><span>{left !== null ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : view.tier}</span></>}
       back="/versus"
+      onLeave={() => client.leave()}
       hints={false}
       intro={countdown > 0 ? 'Get your thumb on the slider…' : 'Go! Slide, lift, and let it swing.'}
       overlay={overlay}

@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { Link } from 'wouter';
+import { GameHubLink } from '../GameHubLink.tsx';
 import { NOTES } from '../../../shared/bellwether.ts';
 import { FreeRunner } from './runner.ts';
 import { attachSlider, placeKnob } from './slider.ts';
@@ -39,8 +40,9 @@ export function FreePage() {
   return (
     <div className="bw-play">
       <header className="bw-bar">
-        <Link href="/" className="bw-back" aria-label="Back">‹</Link>
+        <Link href="/towers" className="bw-back" aria-label="Back">‹</Link>
         <div className="bw-heading"><b>Free play</b><span>The original tower</span></div>
+        <GameHubLink compact />
         <SoundButton />
         <button type="button" className="bw-btn" onClick={() => runner.current?.reset()}>Reset</button>
       </header>

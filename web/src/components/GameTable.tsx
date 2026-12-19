@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
+import { GameHubLink } from '../../../site/src/GameHubLink.tsx';
 import { Card } from './Card.tsx';
 import { CHAOS, cardSeed } from '../../../shared/layout.ts';
 import { deckCards, sharedSymbol } from '../../../shared/deck.ts';
@@ -23,6 +24,7 @@ interface Props {
   onClaim(symbol: number, round: number, rt: number): void;
   onFreeze(): void;
   onExit(): void;
+  onHubClick?: MouseEventHandler<HTMLAnchorElement>;
   resultsActions: ReactNode;
   resultsNote?: ReactNode;
   /** room pop-ups from the server (joins, leaves, host changes) */
@@ -45,7 +47,7 @@ interface Link {
 }
 
 
-export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, onExit, resultsActions, resultsNote, notices }: Props) {
+export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, onExit, onHubClick, resultsActions, resultsNote, notices }: Props) {
   const tableRef = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
   const [pending, setPending] = useState<number | null>(null);
@@ -287,6 +289,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
           )}
         </button>
         {count === null && <FullscreenButton />}
+        {view.phase !== 'over' && <GameHubLink compact onClick={onHubClick} />}
       </div>
 
       <div className="feed" aria-live="polite">
@@ -366,7 +369,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
         </div>
       )}
       {view.phase === 'over' && view.standings && (
-        <Results view={view} you={you} colors={colors} actions={resultsActions} note={resultsNote} />
+        <Results view={view} you={you} colors={colors} actions={<>{resultsActions}<GameHubLink onClick={onHubClick} /></>} note={resultsNote} />
       )}
       <PenaltyPop point={penalty} />
     </div>

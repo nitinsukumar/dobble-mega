@@ -1,4 +1,6 @@
+import { Link } from 'wouter';
 import { BEATS, type Tier } from '../../../shared/lastcall.ts';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 export const TIER_NAME: Record<Tier, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
@@ -18,5 +20,14 @@ export function Wordmark({ small }: { small?: boolean }) {
     <span className={`lc-wordmark${small ? ' lc-wordmark-sm' : ''}`}>
       Last <span className="lc-wordmark-call">Call</span>
     </span>
+  );
+}
+
+export function PageNav() {
+  return (
+    <nav className="lc-page-nav" aria-label="Last Call navigation">
+      <Link href="/" className="lc-home-link"><Wordmark small /></Link>
+      <GameHubLink />
+    </nav>
   );
 }

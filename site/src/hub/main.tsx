@@ -173,7 +173,7 @@ function Hub() {
     <div className="hub">
       <header className="hub-top">
         <a href="/" className="hub-mark">
-          nitinsugu<span>.io</span>
+          Game <span>Hub</span>
         </a>
         <Who onSignIn={() => setSignIn(true)} />
       </header>

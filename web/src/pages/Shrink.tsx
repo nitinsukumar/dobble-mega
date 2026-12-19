@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GameHubLink } from '../../../site/src/GameHubLink.tsx';
 import { FullscreenButton } from '../components/Fullscreen.tsx';
 import { PenaltyPop, penaltyPoint, usePenalty } from '../components/Penalty.tsx';
 import { exitFullscreen } from '../fullscreen.ts';
@@ -74,6 +75,7 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
           <i style={{ transform: `scaleX(${cardLeft / SHRINK_CARD_MS})` }} className={cardLeft < 3000 ? 'low' : ''} />
         </div>
         <FullscreenButton />
+        {g.phase !== 'over' && <GameHubLink compact />}
       </div>
 
       <div className="table">

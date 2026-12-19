@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactN
 import { BEATS, BEAT_MS, GRACE_MS, allocate, boardAt, normalize } from '../../../shared/lastcall.ts';
 import type { Ack } from '../../../shared/lastcall-match.ts';
 import { Rail } from './Rail.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 import { shouldSubmitKey } from './input.ts';
 
 export interface Lock { word: string; points: number }
@@ -23,6 +24,7 @@ export interface SurfaceProps {
   onSubmit(text: string, beat: number): Promise<Ack> | Ack;
   inputRef: RefObject<HTMLInputElement | null>;
   top: ReactNode;
+  onHubLeave?(): void;
   /** a compact row under the rail, e.g. the last beat's reveal */
   below?: ReactNode;
   /** a card over the stage before the start (it holds the Start button, so focus works) */
@@ -157,7 +159,10 @@ export function PlaySurface(p: SurfaceProps) {
   const active = p.playing || p.countdown !== null;
   return (
     <div className="lc-frame">
-      <div className="lc-top">{p.top}</div>
+      <div className="lc-top">
+        {p.top}
+        <GameHubLink compact onClick={p.onHubLeave} />
+      </div>
       <div className="lc-stage">
         {p.below && <div className="lc-below">{p.below}</div>}
         <div className="lc-railbox">

@@ -46,7 +46,7 @@ h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: normal; ma
 .bw-play {
   height: 100svh; height: 100dvh;
   width: min(100%, 520px); margin: 0 auto;
-  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
   gap: 8px;
 }

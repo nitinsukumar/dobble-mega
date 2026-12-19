@@ -1,7 +1,8 @@
 import { enableOffline } from '../offline.ts';
 import { createRoot } from 'react-dom/client';
 import { Link, Route, Router, Switch } from 'wouter';
-import { HomePage } from './Home.tsx';
+import { HomePage, TowersPage } from './Home.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 import { LearnPage } from './Learn.tsx';
 import { PathPage } from './PathPage.tsx';
 import { DailyPage } from './Daily.tsx';
@@ -14,6 +15,7 @@ function App() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
+      <Route path="/towers" component={TowersPage} />
       <Route path="/learn">{() => <LearnPage />}</Route>
       <Route path="/p/:id">{(p) => <PathPage id={p.id} />}</Route>
       <Route path="/daily" component={DailyPage} />
@@ -22,8 +24,9 @@ function App() {
       <Route path="/versus/:code">{(p) => <VersusRoom key="room" code={p.code} />}</Route>
       <Route>
         <div className="bw-page">
+          <GameHubLink />
           <p>Nothing here.</p>
-          <Link href="/">Back to the towers</Link>
+          <Link href="/towers">Back to the towers</Link>
         </div>
       </Route>
     </Switch>

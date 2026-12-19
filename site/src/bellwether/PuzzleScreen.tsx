@@ -6,6 +6,7 @@ import { PuzzleRunner, type PuzzleEvents } from './runner.ts';
 import { attachSlider, placeKnob } from './slider.ts';
 import { Tower } from './tower.ts';
 import { SoundButton } from './SoundButton.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 export interface Solve { attempts: number; ticks: number; assisted: boolean }
 
@@ -78,6 +79,8 @@ export interface PuzzleScreenProps {
   puzzle: Puzzle;
   heading: ReactNode;
   back?: string;
+  replaceOnBack?: boolean;
+  onLeave?: () => void;
   intro?: string;
   /** called once per solved attempt */
   onSolved?(s: Solve): void;
@@ -103,7 +106,7 @@ export interface PuzzleScreenProps {
 }
 
 export function PuzzleScreen(props: PuzzleScreenProps) {
-  const { puzzle, heading, back = '/', intro = 'Slide, lift, and let it swing.', hints = true } = props;
+  const { puzzle, heading, back = '/towers', intro = 'Slide, lift, and let it swing.', hints = true } = props;
   const svg = useRef<SVGSVGElement>(null);
   const pad = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLSpanElement>(null);
@@ -174,8 +177,9 @@ export function PuzzleScreen(props: PuzzleScreenProps) {
   return (
     <div className={`bw-play${a?.status === 'won' && !demo ? ' won' : ''}`}>
       <header className="bw-bar">
-        <Link href={back} className="bw-back" aria-label="Back">‹</Link>
+        <Link href={back} replace={props.replaceOnBack} onClick={props.onLeave} className="bw-back" aria-label="Back">‹</Link>
         <div className="bw-heading">{heading}</div>
+        <GameHubLink compact onClick={props.onLeave} />
         <SoundButton />
         <button type="button" className="bw-btn" onClick={replay}>Reset</button>
       </header>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { GameHubLink } from '../../../site/src/GameHubLink.tsx';
 import { Card } from '../components/Card.tsx';
 import { FullscreenButton } from '../components/Fullscreen.tsx';
 import { PenaltyPop, penaltyPoint, usePenalty, type PenaltyPoint } from '../components/Penalty.tsx';
@@ -57,6 +58,7 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
           {Math.ceil(left / 1000)}s
         </div>
         <FullscreenButton />
+        {g.phase !== 'over' && <GameHubLink compact />}
       </div>
 
       <div className="table odd">

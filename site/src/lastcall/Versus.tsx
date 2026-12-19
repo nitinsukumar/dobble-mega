@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { BEATS, BEAT_MS, GRACE_MS, TIERS, boardAt, feasiblePrefix, normalize, type Tier } from '../../../shared/lastcall.ts';
 import type { Seat } from '../../../shared/lastcall-match.ts';
 import { normalizeCode, type ClientMsg, type RoomView } from '../../../shared/lastcall-proto.ts';
-import { Pips, TIER_NAME, Wordmark } from './bits.tsx';
+import { PageNav, Pips, TIER_NAME } from './bits.tsx';
 import { copyText } from './input.ts';
 import { PlaySurface, type Lock } from './PlaySurface.tsx';
 import { savedName, savedSeat, saveName, useVersus, type Net } from './useVersus.ts';
@@ -40,9 +40,7 @@ export function VersusPage() {
 
   return (
     <div className="lc-page">
-      <Link href="/" className="lc-home-link">
-        <Wordmark small />
-      </Link>
+      <PageNav />
       <h1>Live Versus</h1>
       <p>Two phones, one rail. You both get the same letters at the same moment. Highest total after 15 letters wins.</p>
       <label className="lc-field">
@@ -118,9 +116,7 @@ export function RoomPage({ code: raw }: { code: string }) {
   if (!code) return <Problem title="That isn’t a room code" text="Room codes are five letters, like KTRMB." />;
   return (
     <div className="lc-page">
-      <Link href="/" className="lc-home-link">
-        <Wordmark small />
-      </Link>
+      <PageNav />
       <h1>Join room {code}</h1>
       <form
         className="lc-box"
@@ -145,9 +141,7 @@ export function RoomPage({ code: raw }: { code: string }) {
 function Problem({ title, text }: { title: string; text: string }) {
   return (
     <div className="lc-page">
-      <Link href="/" className="lc-home-link">
-        <Wordmark small />
-      </Link>
+      <PageNav />
       <h1>{title}</h1>
       <p>{text}</p>
       <p>
@@ -220,6 +214,7 @@ function RoomSession({ start }: { start: ClientMsg }) {
   if (!view) {
     return (
       <div className="lc-page">
+        <PageNav />
         <p>{net === 'reconnecting' ? 'Can’t reach the server. Trying again…' : 'Connecting…'}</p>
         <p className="lc-quiet">Solo play works without a connection.</p>
         <Link href="/">Back to Last Call</Link>
@@ -335,6 +330,7 @@ function RoomSession({ start }: { start: ClientMsg }) {
         return ack;
       }}
       top={top}
+      onHubLeave={leave}
       below={below}
       overlay={overlay}
       notice={clock.phase === 'wait' ? 'Last call is in. Final scores coming…' : net === 'reconnecting' && playing ? 'Reconnecting… keep typing.' : undefined}

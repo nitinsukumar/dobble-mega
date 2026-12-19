@@ -6,15 +6,17 @@ import { allMarks, dailyRecs, markKey, tutorialDone } from './progress.ts';
 import { LearnPage } from './Learn.tsx';
 import { Loading } from './Loading.tsx';
 import { SoundButton } from './SoundButton.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 export function HomePage() {
   // First visit: straight into a playable tower.
   const [done, setDone] = useState(tutorialDone);
-  if (!done) return <LearnPage onDone={() => setDone(true)} />;
-  return <Menu />;
+  const search = useSearch();
+  if (!done && !new URLSearchParams(search).has('tier')) return <LearnPage onDone={() => setDone(true)} />;
+  return <TowersPage />;
 }
 
-function Menu() {
+export function TowersPage() {
   const pack = usePack();
   const search = useSearch();
   const initial = (new URLSearchParams(search).get('tier') as Tier) || null;
@@ -31,7 +33,7 @@ function Menu() {
   return (
     <div className="bw-page bw-home">
       <header className="bw-home-top">
-        <a href="/" className="bw-site">nitinsugu.io</a>
+        <GameHubLink />
         <SoundButton />
       </header>
       <h1>Bellwether</h1>

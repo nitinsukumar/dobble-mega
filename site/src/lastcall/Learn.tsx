@@ -102,7 +102,7 @@ export function LearnPage() {
               Play an Easy run
             </Link>
             <Link href="/" className="lc-btn lc-btn-quiet">
-              Home
+              Last Call menu
             </Link>
           </>
         )}

@@ -124,6 +124,30 @@ test('the rehearsal: STAR for 4, then STARE for 7', async ({ browser }) => {
   await ctx.close();
 });
 
+test('the first Daily result survives reload and a higher replay score', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-19T10:00:00Z') });
+  await page.goto(`${BASE}/daily`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.clock.fastForward(64_000);
+  const results = page.getByRole('dialog', { name: 'Results' });
+  await expect(results).toContainText('Saved as today’s result');
+  await expect(results.locator('.lc-res-score')).toHaveText('0 points');
+
+  await page.reload();
+  await expect(page.getByText('You’ve played today’s Daily.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.clock.fastForward(3_100);
+  const word = legal(await board(page), new Set())[0];
+  await page.keyboard.type(word);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.lc-status')).toContainText(`${word} +`);
+  await page.clock.fastForward(61_000);
+  await expect(results).toContainText('Replay (not counted)');
+  await expect(results.locator('.lc-res-score')).not.toHaveText('0 points');
+  await results.getByRole('link', { name: 'Last Call menu' }).click();
+  await expect(page.getByText('You scored 0 on 2026-12-19')).toBeVisible();
+});
+
 interface Duel { a: Page; b: Page; ctxs: BrowserContext[]; code: string }
 
 async function duel(browser: Browser, how: 'code' | 'url'): Promise<Duel> {

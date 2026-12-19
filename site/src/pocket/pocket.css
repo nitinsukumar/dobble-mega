@@ -27,7 +27,6 @@ body.pocket {
 /* ---------- masthead ---------- */
 .pl-top { padding: 10px 16px 0; }
 .pl-top-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.pl-site { font-weight: 700; font-size: 14px; text-decoration: none; color: var(--pl-soft); }
 .pl-mast {
   display: block; text-align: center; text-decoration: none; padding: 4px 0 8px;
   font-family: var(--display); font-weight: 700; font-size: clamp(26px, 8vw, 36px); letter-spacing: -0.03em; line-height: 1.1;

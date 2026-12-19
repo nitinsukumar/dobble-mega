@@ -1,12 +1,10 @@
 import { Link } from 'wouter';
-import { Wordmark } from './bits.tsx';
+import { PageNav } from './bits.tsx';
 
 export function HelpPage() {
   return (
     <div className="lc-page">
-      <Link href="/" className="lc-home-link">
-        <Wordmark small />
-      </Link>
+      <PageNav />
       <h1>How Last Call works</h1>
       <ul className="lc-rules">
         <li>Five letters sit on a rail. Every 4 seconds the left one leaves and the next letter slides in from the right. A run is 15 letters, one minute.</li>

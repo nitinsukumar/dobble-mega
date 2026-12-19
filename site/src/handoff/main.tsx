@@ -11,6 +11,7 @@ import { DuelPage, Duels } from './Duels.tsx';
 import { BoardsPage } from './Boards.tsx';
 import { handoffMusic } from './music.ts';
 import { MusicToggle } from '../MusicToggle.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 import '@fontsource-variable/roboto-slab';
 import '../site.css';
 import './handoff.css';
@@ -25,9 +26,7 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
   return (
     <header className="wh-top">
       <div className="wh-top-row">
-        <a href="/" className="wh-site">
-          nitinsugu.io
-        </a>
+        <GameHubLink />
         <span className="wh-top-end">
           <MusicToggle music={handoffMusic} label="Ticking clock sound" />
           <Who onSignIn={onSignIn} />

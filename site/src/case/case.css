@@ -45,7 +45,6 @@ body.case {
 .cc-top-end { display: flex; align-items: center; gap: 8px; }
 .cc-top .music-toggle { color: var(--mist); }
 .cc-bar .music-toggle { color: var(--fg); border-color: var(--line); }
-.cc-home { color: var(--mist); text-decoration: none; font-weight: 600; font-size: 15px; }
 .who-btn { color: var(--fg); }
 
 .cc-hero { padding: 26px 0 18px; }
@@ -308,7 +307,9 @@ body.case {
 .cc-timeline .cc-chips { gap: 5px; margin-top: 6px; }
 
 /* ---------- header notebook, help ---------- */
-.cc-bar { grid-template-columns: 40px 1fr auto auto auto; }
+.cc-bar { grid-template-columns: 40px minmax(0, 1fr) auto auto auto auto; }
+.cc-bar .game-hub-link { grid-column: 6; grid-row: 1; }
+.cc-ep, .cc-ch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-help {
   grid-row: 1; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: none;
   color: var(--fg); font-weight: 800; font-size: 16px; cursor: pointer;

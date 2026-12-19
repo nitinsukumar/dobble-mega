@@ -168,6 +168,12 @@ export class VersusClient {
     this.send({ t: 'claim', round, n, tick });
   }
 
+  leave() {
+    this.send({ t: 'leave' });
+    if (this.code) sessionStorage.removeItem(seatKey(this.code));
+    this.close();
+  }
+
   close() {
     this.closedForGood = true;
     this.timers.forEach((t) => { clearTimeout(t); clearInterval(t); });

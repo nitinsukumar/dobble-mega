@@ -1,7 +1,7 @@
 {
-  "name": "nitinsugu.io games",
-  "short_name": "Games",
-  "description": "Glint, Case Closed? and Word Handoff. Works offline once opened.",
+  "name": "Game Hub",
+  "short_name": "Game Hub",
+  "description": "Word games, puzzles, and games to play with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

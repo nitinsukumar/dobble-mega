@@ -8,15 +8,14 @@ import { caseApi, type EpisodeSummary } from './api.ts';
 import { Player } from './Player.tsx';
 import { caseMusic } from './music.ts';
 import { MusicToggle } from '../MusicToggle.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 import '../site.css';
 import './case.css';
 
 function Masthead({ onSignIn }: { onSignIn(): void }) {
   return (
     <header className="cc-top">
-      <a href="/" className="cc-home">
-        nitinsugu.io
-      </a>
+      <GameHubLink />
       <span className="cc-top-end">
         <MusicToggle music={caseMusic} label="Background music" />
         <Who onSignIn={onSignIn} />
@@ -170,8 +169,8 @@ function Play() {
     [episode, load, go],
   );
 
-  if (error) return <div className="cc-page"><p className="cc-error">{error}</p><button className="btn btn-ghost" onClick={() => go('/')}>Back</button></div>;
-  if (!episode || n === null) return <div className="cc-page cc-loading">Opening the file…</div>;
+  if (error) return <div className="cc-page"><GameHubLink /><p className="cc-error">{error}</p><button className="btn btn-ghost" onClick={() => go('/')}>Back</button></div>;
+  if (!episode || n === null) return <div className="cc-page cc-loading"><GameHubLink /><p>Opening the file…</p></div>;
   const resume = episode.progress.current?.chapter === n ? episode.progress.current : undefined;
   return <Player key={n} episode={episode} n={n} resume={resume} onChapterDone={onChapterDone} onExit={() => go('/')} />;
 }

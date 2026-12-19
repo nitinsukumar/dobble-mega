@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEventHandler } from 'react';
 import { Router, Route, Switch, Link, useRoute } from 'wouter';
 import { BASE, api, setSession, useSession } from './api.ts';
 import { Home } from './pages/Home.tsx';
@@ -9,6 +9,7 @@ import { Leaderboard } from './pages/Leaderboard.tsx';
 import { Private, Join } from './pages/Private.tsx';
 import { NameGate } from './components/NameGate.tsx';
 import { initials } from './ui.ts';
+import { GameHubLink } from '../../site/src/GameHubLink.tsx';
 
 export function Logo() {
   return (
@@ -29,7 +30,7 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-export function TopBar({ bare }: { bare?: boolean }) {
+export function TopBar({ bare, onHubClick }: { bare?: boolean; onHubClick?: MouseEventHandler<HTMLAnchorElement> }) {
   const session = useSession();
   const [gate, setGate] = useState(false);
   return (
@@ -38,10 +39,9 @@ export function TopBar({ bare }: { bare?: boolean }) {
         <Logo />
         Glint
       </Link>
-      {!bare && (
-        <nav>
-          {/* Home is the games site, outside Glint; the Glint wordmark goes to Glint's own start page. */}
-          <a href="/" className="navlink">Home</a>
+      <nav>
+        <GameHubLink onClick={onHubClick} />
+        {!bare && <>
           <span className="hide-sm">
             <NavLink href="/solo">Solo</NavLink>
           </span>
@@ -56,17 +56,17 @@ export function TopBar({ bare }: { bare?: boolean }) {
               Sign in
             </button>
           )}
-        </nav>
-      )}
+        </>}
+      </nav>
       {gate && <NameGate onClose={() => setGate(false)} />}
     </header>
   );
 }
 
-export function Page({ children, bare }: { children: React.ReactNode; bare?: boolean }) {
+export function Page({ children, bare, onHubClick }: { children: React.ReactNode; bare?: boolean; onHubClick?: MouseEventHandler<HTMLAnchorElement> }) {
   return (
     <div className="shell">
-      <TopBar bare={bare} />
+      <TopBar bare={bare} onHubClick={onHubClick} />
       <main className="page">{children}</main>
     </div>
   );

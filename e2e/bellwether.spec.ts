@@ -110,6 +110,19 @@ test.describe('touch', () => {
 });
 
 test.describe('solo', () => {
+  test('a right-start tower keeps the knob and slider on-screen at 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`${BASE}/p/E242`);
+    const slider = page.getByRole('slider');
+    await expect(slider).toHaveAttribute('aria-valuenow', '100');
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(320);
+    const knob = (await page.locator('.bw-knob').boundingBox())!;
+    expect(knob.x + knob.width).toBeLessThanOrEqual(320);
+    await solve(page, byId('E242'));
+    await expect(page.locator('.bw-play')).toHaveClass(/won/);
+  });
+
   test('reset is one tap; an interrupted drag holds its command; a new drag starts a new attempt', async ({ page }) => {
     await fresh(page);
     await page.goto(`${BASE}/p/E001`);
@@ -203,6 +216,29 @@ test.describe('solo', () => {
 });
 
 test.describe('versus', () => {
+  test('a guest can leave for the Game Hub and rejoin the same lobby', async ({ page: host, browser }) => {
+    const guestContext = await browser.newContext();
+    try {
+      const guest = await guestContext.newPage();
+      await host.goto(`${BASE}/versus`);
+      await host.getByLabel('Your name').fill('Host');
+      await host.getByRole('button', { name: 'Create a room' }).click();
+      await expect(host).toHaveURL(/\/versus\/[A-Z]{5}$/);
+      const room = host.url();
+      await guest.goto(room);
+      await expect(host.locator('.bw-players')).toContainText('Player');
+      await guest.getByRole('link', { name: 'Game Hub', exact: true }).click();
+      await expect(guest).toHaveURL(new URL('/', room).href);
+      await expect(host.locator('.bw-players')).toContainText('Waiting for a friend');
+
+      await guest.goto(room);
+      await expect(host.locator('.bw-players')).toContainText('Player', { timeout: 3500 });
+      await expect(guest.getByRole('button', { name: 'Ready' })).toBeEnabled();
+    } finally {
+      await guestContext.close();
+    }
+  });
+
   test('two phones: same puzzle and countdown, first correct phrase wins, rematch', async ({ browser }) => {
     const ca = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const cb = await browser.newContext({ viewport: { width: 390, height: 844 } });

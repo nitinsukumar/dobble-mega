@@ -95,6 +95,10 @@ export function RoomPage() {
               navigate('/');
             }
           }}
+          onHubClick={(event) => {
+            if (n.game?.phase === 'over' || confirm('Leave this game and return to the Game Hub?')) net.leave();
+            else event.preventDefault();
+          }}
           resultsActions={
             <>
               {isHost ? (
@@ -169,7 +173,7 @@ function Lobby({ room, isHost, status, error, notices }: { room: RoomView; isHos
   };
 
   return (
-    <Page>
+    <Page onHubClick={net.leave}>
       {status !== 'open' && <div className="banner" style={{ marginBottom: 16 }}>Connection lost. Reconnecting…</div>}
       <div className="feed lobby-feed" aria-live="polite">
         {pops.map((x) => (

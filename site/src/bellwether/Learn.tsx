@@ -24,7 +24,7 @@ export function LearnPage({ onDone }: { onDone?: () => void }) {
   const finish = () => {
     setTutorialDone();
     if (onDone) onDone();
-    else go('/');
+    else go('/towers');
   };
   return (
     <PuzzleScreen
@@ -43,7 +43,7 @@ export function LearnPage({ onDone }: { onDone?: () => void }) {
           <button type="button" className="bw-btn bw-primary" onClick={finish}>Play the collection</button>
         )
       }
-      back="/"
+      replaceOnBack={!!onDone}
     />
   );
 }

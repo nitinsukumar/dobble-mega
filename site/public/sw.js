@@ -7,10 +7,10 @@
  * - A few writes are held while offline and sent, in order, once the network is back:
  *   Glint game results and Case Closed? progress. Other writes answer "you're offline".
  */
-const VERSION = 'v1';
-const PAGES = `pages-${VERSION}`;
-const ASSETS = `assets-${VERSION}`;
-const API = `api-${VERSION}`;
+// Invalidate page shells without dropping the cached API data or hashed assets.
+const PAGES = 'pages-v2';
+const ASSETS = 'assets-v1';
+const API = 'api-v1';
 const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
@@ -223,13 +223,13 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate') {
     // Each game is a single-page app: any route inside it falls back to its start page.
-    const shell = path.startsWith('/glint') ? '/glint/' : path.startsWith('/case') ? '/case/' : path.startsWith('/handoff') ? '/handoff/' : path.startsWith('/pocket') ? '/pocket/' : path.startsWith('/bellwether') ? '/bellwether/' : '/';
+    const shell = SHELLS.find((s) => s !== '/' && (path === s.slice(0, -1) || path.startsWith(s))) ?? '/';
     e.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);
         try {
           const res = await withTimeout(fetch(req), 6000);
-          if (res.ok) cache.put(shell === path ? path : shell, res.clone());
+          if (res.ok) cache.put(shell, res.clone());
           return res;
         } catch {
           return (await cache.match(shell)) ?? (await cache.match('/')) ?? new Response('Offline', { status: 503 });

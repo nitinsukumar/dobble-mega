@@ -44,8 +44,8 @@ body.lastcall {
   line-height: 1.45;
 }
 .lc-page h1:not(.lc-hero) { font-family: var(--lc-slab); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; margin: 1rem 0 0.75rem; }
-.lc-site { font-size: 0.85rem; color: var(--lc-ink-2); text-decoration: none; }
 .lc-home-link { text-decoration: none; }
+.lc-page-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lc-hero { font-size: clamp(3.6rem, 21vw, 5.6rem); margin: 1.1rem 0 0.7rem; }
 .lc-hero .lc-wordmark { line-height: 0.82; }
 .lc-lede { font-size: 1.1rem; margin: 0 0 1.4rem; max-width: 22rem; }
@@ -120,7 +120,8 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   max-width: 34rem;
   margin: 0 auto;
 }
-.lc-top { flex: none; }
+.lc-top { flex: none; display: flex; align-items: flex-start; gap: 6px; }
+.lc-top > :first-child { flex: 1; min-width: 0; }
 .lc-stage {
   flex: 1;
   min-height: 0;

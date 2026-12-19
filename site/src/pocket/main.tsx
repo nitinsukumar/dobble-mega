@@ -8,6 +8,7 @@ import { HelpPage } from './Help.tsx';
 import { ExamplePage, LearnPage } from './Learn.tsx';
 import { PATH_EVENT, PathPage } from './Path.tsx';
 import { PlayPage } from './PlayPage.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 import '../site.css';
 import './pocket.css';
 import './duel.css';
@@ -22,9 +23,7 @@ function Masthead({ onSignIn }: { onSignIn(): void }) {
   return (
     <header className="pl-top">
       <div className="pl-top-row">
-        <a href="/" className="pl-site">
-          nitinsugu.io
-        </a>
+        <GameHubLink />
         <Who onSignIn={onSignIn} />
       </div>
       <Link href="/" onClick={() => loc === '/' && window.dispatchEvent(new Event(PATH_EVENT))} className="pl-mast">

@@ -207,6 +207,7 @@ symbol { overflow: visible; }
   padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
 }
 .game-top .iconbtn { flex: none; }
+.game-top .game-hub-link { position: relative; z-index: 9; }
 .players { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
 .players::-webkit-scrollbar { display: none; }
 .pchip {

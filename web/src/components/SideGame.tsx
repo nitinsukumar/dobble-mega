@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { GameHubLink } from '../../../site/src/GameHubLink.tsx';
 import { DECKS, type DeckId } from '../../../shared/deck.ts';
 import { api, useSession, type Stats } from '../api.ts';
 import { sfx } from '../sound.ts';
@@ -161,6 +162,7 @@ export function SideResults(props: {
           <button className="btn btn-ghost" onClick={props.onExit}>
             Change settings
           </button>
+          <GameHubLink />
         </div>
       </div>
     </div>

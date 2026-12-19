@@ -8,6 +8,7 @@ import { Popup, type Pop } from './Popup.tsx';
 import { Guide, GUIDE_KEY } from './Guide.tsx';
 import { caseMusic } from './music.ts';
 import { MusicToggle } from '../MusicToggle.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 export interface Ctx {
   chapter: Chapter;
@@ -143,6 +144,7 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
   if (error) {
     return (
       <div className="cc-page">
+        <GameHubLink />
         <p className="cc-error">{error}</p>
         <button className="btn btn-ghost" onClick={exit}>
           Back to the case files
@@ -150,7 +152,7 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
       </div>
     );
   }
-  if (!chapter || !step || !ctx) return <div className="cc-page cc-loading">Opening the file…</div>;
+  if (!chapter || !step || !ctx) return <div className="cc-page cc-loading"><GameHubLink /><p>Opening the file…</p></div>;
 
   const pinned = step.pinned;
   return (
@@ -173,6 +175,7 @@ export function Player({ episode, n, resume, onChapterDone, onExit }: {
           <span className="cc-nb-label">Notebook</span>
           <span className="cc-nb-count">{count}</span>
         </button>
+        <GameHubLink compact />
         <div className="cc-progress" aria-label={`Step ${idx + 1} of ${chapter.steps.length}`}>
           <i style={{ width: `${Math.round(((idx + 1) / chapter.steps.length) * 100)}%` }} />
         </div>

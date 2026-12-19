@@ -9,6 +9,7 @@ import { LearnPage } from './Learn.tsx';
 import { DailyPage, PracticePage } from './Solo.tsx';
 import { RoomPage, VersusPage } from './Versus.tsx';
 import { TIERS, type Tier } from '../../../shared/lastcall.ts';
+import { PageNav } from './bits.tsx';
 import './lastcall.css';
 
 function App() {
@@ -29,6 +30,7 @@ function App() {
 function NotFound() {
   return (
     <div className="lc-page">
+      <PageNav />
       <p>Nothing here.</p>
       <Link href="/">Back to Last Call</Link>
     </div>

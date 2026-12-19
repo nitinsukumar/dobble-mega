@@ -3,6 +3,7 @@ import { PuzzleScreen } from './PuzzleScreen.tsx';
 import { findPuzzle, nextPuzzle, usePack } from './pack.ts';
 import { recordSolve } from './progress.ts';
 import { Loading } from './Loading.tsx';
+import { GameHubLink } from '../GameHubLink.tsx';
 
 export function PathPage({ id }: { id: string }) {
   const pack = usePack();
@@ -11,8 +12,9 @@ export function PathPage({ id }: { id: string }) {
   if (!p) {
     return (
       <div className="bw-page">
+        <GameHubLink />
         <p>No puzzle has that number.</p>
-        <Link href="/">Back to the towers</Link>
+        <Link href="/towers">Back to the towers</Link>
       </div>
     );
   }
@@ -22,7 +24,7 @@ export function PathPage({ id }: { id: string }) {
       key={p.id}
       puzzle={p}
       heading={<><b>{p.id}</b><span>{p.tier}</span></>}
-      back={`/?tier=${p.tier}`}
+      back={`/towers?tier=${p.tier}`}
       onSolved={(s) => recordSolve(p.id, s)}
       solvedActions={(s, replay) => (
         <>
