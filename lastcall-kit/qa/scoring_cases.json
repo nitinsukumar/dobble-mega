@@ -1,0 +1,24 @@
+{
+  "version": "lc-en-v1",
+  "cases": [
+    {"board":"HSTAR","input":"star","seen":[],"score":4},
+    {"board":"HSTAR","input":"  rAsH  ","seen":[],"score":6},
+    {"board":"HSTAR","input":"TRASH","seen":[],"score":7},
+    {"board":"STARE","input":"STARE","seen":["RASH"],"score":7},
+    {"board":"STARE","input":"TEAR","seen":["RASH"],"score":4},
+    {"board":"HSTAR","input":"STARE","seen":[],"error":"tiles"},
+    {"board":"LEVEL","input":"LEVEL","seen":[],"score":7},
+    {"board":"LEVEL","input":"EEL","seen":[],"score":5},
+    {"board":"LEVEL","input":"EVE","seen":[],"score":3},
+    {"board":"STARE","input":"TREE","seen":[],"error":"tiles"},
+    {"board":"STARE","input":"STAR","seen":["STAR"],"error":"used"},
+    {"board":"STARE","input":"SRTE","seen":[],"error":"dictionary"},
+    {"board":"STARE","input":"AT","seen":[],"error":"length"},
+    {"board":"STARE","input":"STAREE","seen":[],"error":"length"},
+    {"board":"STARE","input":"","seen":[],"error":"length"},
+    {"board":"STARE","input":"S TAR","seen":[],"error":"characters"},
+    {"board":"STARE","input":"S*AR","seen":[],"error":"characters"},
+    {"board":"STARE","input":"ſtar","seen":[],"error":"characters"},
+    {"board":"STARE","input":"rate","seen":["TEAR"],"score":4}
+  ]
+}

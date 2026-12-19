@@ -1,0 +1,3008 @@
+{
+  "version": "lc-en-v1",
+  "boardSize": 5,
+  "beats": 15,
+  "beatMs": 4000,
+  "runs": [
+    {
+      "id": "LC1-E001",
+      "tier": "easy",
+      "stream": "OGRESUITBNPURSETNPA"
+    },
+    {
+      "id": "LC1-E002",
+      "tier": "easy",
+      "stream": "EOPSNTUROBDETNVAPEL"
+    },
+    {
+      "id": "LC1-E003",
+      "tier": "easy",
+      "stream": "ARLEFEDRNOIBDLAMPCT"
+    },
+    {
+      "id": "LC1-E004",
+      "tier": "easy",
+      "stream": "RUNGSHAOWTSHEMANROW"
+    },
+    {
+      "id": "LC1-E005",
+      "tier": "easy",
+      "stream": "TUSABDIERMTAHPLSIOB"
+    },
+    {
+      "id": "LC1-E006",
+      "tier": "easy",
+      "stream": "WASRDTOALEGPOTUANGB"
+    },
+    {
+      "id": "LC1-E007",
+      "tier": "easy",
+      "stream": "LIDPERAONBTEASFRTIA"
+    },
+    {
+      "id": "LC1-E008",
+      "tier": "easy",
+      "stream": "RSPEITABDSHUEMGSAWI"
+    },
+    {
+      "id": "LC1-E009",
+      "tier": "easy",
+      "stream": "ASNPSILTAPNRIETFLSI"
+    },
+    {
+      "id": "LC1-E010",
+      "tier": "easy",
+      "stream": "OUBYSROEFATDSPOERWL"
+    },
+    {
+      "id": "LC1-E011",
+      "tier": "easy",
+      "stream": "NUSDEPIWSTNEEODWRNE"
+    },
+    {
+      "id": "LC1-E012",
+      "tier": "easy",
+      "stream": "SLABERNOPTWRAMOPTSA"
+    },
+    {
+      "id": "LC1-E013",
+      "tier": "easy",
+      "stream": "SPOTRALCPOTEYNAMDEL"
+    },
+    {
+      "id": "LC1-E014",
+      "tier": "easy",
+      "stream": "WSEDAPITHNSEDLIKSNB"
+    },
+    {
+      "id": "LC1-E015",
+      "tier": "easy",
+      "stream": "OLTAFERBOLAWPEDORTN"
+    },
+    {
+      "id": "LC1-E016",
+      "tier": "easy",
+      "stream": "ADMENTIWPENOMWSTELI"
+    },
+    {
+      "id": "LC1-E017",
+      "tier": "easy",
+      "stream": "ECHTAPSTEODIWNESEDW"
+    },
+    {
+      "id": "LC1-E018",
+      "tier": "easy",
+      "stream": "CSKITPEMORTAGPSNIMK"
+    },
+    {
+      "id": "LC1-E019",
+      "tier": "easy",
+      "stream": "UDEFNATODSCEUBTSHAG"
+    },
+    {
+      "id": "LC1-E020",
+      "tier": "easy",
+      "stream": "IDFENTOIPLNTAESERUN"
+    },
+    {
+      "id": "LC1-E021",
+      "tier": "easy",
+      "stream": "DYRIATGSBURTYOEDNPI"
+    },
+    {
+      "id": "LC1-E022",
+      "tier": "easy",
+      "stream": "LSFEERAPUTESCNAPLEM"
+    },
+    {
+      "id": "LC1-E023",
+      "tier": "easy",
+      "stream": "OMRACSTPOFALGETNSUB"
+    },
+    {
+      "id": "LC1-E024",
+      "tier": "easy",
+      "stream": "TUTOPDELAORDBEASRYW"
+    },
+    {
+      "id": "LC1-E025",
+      "tier": "easy",
+      "stream": "EMDRAGEIPRWAOESGLET"
+    },
+    {
+      "id": "LC1-E026",
+      "tier": "easy",
+      "stream": "RTESELWOTBNUESHRAWT"
+    },
+    {
+      "id": "LC1-E027",
+      "tier": "easy",
+      "stream": "PLELATWSRONUDEMSOWB"
+    },
+    {
+      "id": "LC1-E028",
+      "tier": "easy",
+      "stream": "NCPAEISRFTAOGHSEADI"
+    },
+    {
+      "id": "LC1-E029",
+      "tier": "easy",
+      "stream": "ASGHNUTRFOEWLDIAMEL"
+    },
+    {
+      "id": "LC1-E030",
+      "tier": "easy",
+      "stream": "DGPEAGNRTUPOSNADETP"
+    },
+    {
+      "id": "LC1-E031",
+      "tier": "easy",
+      "stream": "DLOGSBAWLOFTINSAGBE"
+    },
+    {
+      "id": "LC1-E032",
+      "tier": "easy",
+      "stream": "ATBUNGRIPAENDWETAGR"
+    },
+    {
+      "id": "LC1-E033",
+      "tier": "easy",
+      "stream": "EPPALSWGONDTPIELRFU"
+    },
+    {
+      "id": "LC1-E034",
+      "tier": "easy",
+      "stream": "TESADLWEFEDROUTACRG"
+    },
+    {
+      "id": "LC1-E035",
+      "tier": "easy",
+      "stream": "SWATIRMEPASGWOERCDA"
+    },
+    {
+      "id": "LC1-E036",
+      "tier": "easy",
+      "stream": "IEPRLYAESTSIPGATEDH"
+    },
+    {
+      "id": "LC1-E037",
+      "tier": "easy",
+      "stream": "DITESNTMAEPDNTARIDH"
+    },
+    {
+      "id": "LC1-E038",
+      "tier": "easy",
+      "stream": "BAGSRPINEOSUDTENEWS"
+    },
+    {
+      "id": "LC1-E039",
+      "tier": "easy",
+      "stream": "NTACEIDNBSORWEBATLS"
+    },
+    {
+      "id": "LC1-E040",
+      "tier": "easy",
+      "stream": "EWESPTGUONDPISKNWOH"
+    },
+    {
+      "id": "LC1-E041",
+      "tier": "easy",
+      "stream": "WERSODUBNESAPLTOEVA"
+    },
+    {
+      "id": "LC1-E042",
+      "tier": "easy",
+      "stream": "SPGRIDNASTFOPALERTO"
+    },
+    {
+      "id": "LC1-E043",
+      "tier": "easy",
+      "stream": "SIPTRENAKTPSIUNTRAF"
+    },
+    {
+      "id": "LC1-E044",
+      "tier": "easy",
+      "stream": "OTLGASETLONWBETSEWV"
+    },
+    {
+      "id": "LC1-E045",
+      "tier": "easy",
+      "stream": "PWERIAMSTHUEMGRATYF"
+    },
+    {
+      "id": "LC1-E046",
+      "tier": "easy",
+      "stream": "ENSDTILECDONSGADWEF"
+    },
+    {
+      "id": "LC1-E047",
+      "tier": "easy",
+      "stream": "WEPISLADTERIODNSREA"
+    },
+    {
+      "id": "LC1-E048",
+      "tier": "easy",
+      "stream": "MDLOEBWDANORTSAHIRE"
+    },
+    {
+      "id": "LC1-E049",
+      "tier": "easy",
+      "stream": "ETASEHYWASDPNETOCDA"
+    },
+    {
+      "id": "LC1-E050",
+      "tier": "easy",
+      "stream": "FEEDRWYAJSPTOTARWES"
+    },
+    {
+      "id": "LC1-E051",
+      "tier": "easy",
+      "stream": "EPLSTOBAGLSOTDWNEOC"
+    },
+    {
+      "id": "LC1-E052",
+      "tier": "easy",
+      "stream": "KASLERUGOTASCEPITOA"
+    },
+    {
+      "id": "LC1-E053",
+      "tier": "easy",
+      "stream": "TSKILDNAPBITSECNABR"
+    },
+    {
+      "id": "LC1-E054",
+      "tier": "easy",
+      "stream": "HISNTLEIOSDLPIAYRWT"
+    },
+    {
+      "id": "LC1-E055",
+      "tier": "easy",
+      "stream": "OEIDLNOWSBEADTISKNY"
+    },
+    {
+      "id": "LC1-E056",
+      "tier": "easy",
+      "stream": "TTASREPYOTRAIECPTAU"
+    },
+    {
+      "id": "LC1-E057",
+      "tier": "easy",
+      "stream": "KASETWDOSEHNUTBRANY"
+    },
+    {
+      "id": "LC1-E058",
+      "tier": "easy",
+      "stream": "SNWDOKENTIHOSPEAELT"
+    },
+    {
+      "id": "LC1-E059",
+      "tier": "easy",
+      "stream": "TIONPSDIHAMSUESRBOT"
+    },
+    {
+      "id": "LC1-E060",
+      "tier": "easy",
+      "stream": "GHUTOSREUCATNOMEADS"
+    },
+    {
+      "id": "LC1-E061",
+      "tier": "easy",
+      "stream": "IDYTENSBAROTEHNWOSC"
+    },
+    {
+      "id": "LC1-E062",
+      "tier": "easy",
+      "stream": "IESTMLAOPSRETIYSPLA"
+    },
+    {
+      "id": "LC1-E063",
+      "tier": "easy",
+      "stream": "PLTISWONURBSOWTONWG"
+    },
+    {
+      "id": "LC1-E064",
+      "tier": "easy",
+      "stream": "DEAILVDEOWANTPIEYRT"
+    },
+    {
+      "id": "LC1-E065",
+      "tier": "easy",
+      "stream": "ESIFRTADMOREWTNLOIB"
+    },
+    {
+      "id": "LC1-E066",
+      "tier": "easy",
+      "stream": "UOTHSPIADREYNAWSOPH"
+    },
+    {
+      "id": "LC1-E067",
+      "tier": "easy",
+      "stream": "EDWEYSTPOWLSDAOEGTL"
+    },
+    {
+      "id": "LC1-E068",
+      "tier": "easy",
+      "stream": "PLCSATFIESRDUOPNTAZ"
+    },
+    {
+      "id": "LC1-E069",
+      "tier": "easy",
+      "stream": "RLETAIMDPRAWGESODLP"
+    },
+    {
+      "id": "LC1-E070",
+      "tier": "easy",
+      "stream": "TLAIRDBNALERDIFAMRT"
+    },
+    {
+      "id": "LC1-E071",
+      "tier": "easy",
+      "stream": "RINGAPLOYSWHEATFGSI"
+    },
+    {
+      "id": "LC1-E072",
+      "tier": "easy",
+      "stream": "NSGATUEHGSODTNERUAD"
+    },
+    {
+      "id": "LC1-E073",
+      "tier": "easy",
+      "stream": "ARSYPEANOTSUGLMEATO"
+    },
+    {
+      "id": "LC1-E074",
+      "tier": "easy",
+      "stream": "UHBYSATRNWOITLBEOGR"
+    },
+    {
+      "id": "LC1-E075",
+      "tier": "easy",
+      "stream": "RDIEHSTOAEDNRUOSTLA"
+    },
+    {
+      "id": "LC1-E076",
+      "tier": "easy",
+      "stream": "SYAREBOTALHSWOEPLRA"
+    },
+    {
+      "id": "LC1-E077",
+      "tier": "easy",
+      "stream": "ERPOWATGRBUSEYDAWNS"
+    },
+    {
+      "id": "LC1-E078",
+      "tier": "easy",
+      "stream": "OLWSBAYDNREIAFTSPOB"
+    },
+    {
+      "id": "LC1-E079",
+      "tier": "easy",
+      "stream": "EIDLRAEWMNOTAGDRNIB"
+    },
+    {
+      "id": "LC1-E080",
+      "tier": "easy",
+      "stream": "BSLYAMPSOTIRNABUSDY"
+    },
+    {
+      "id": "LC1-E081",
+      "tier": "easy",
+      "stream": "IDPESNWATGSMUREDFAM"
+    },
+    {
+      "id": "LC1-E082",
+      "tier": "easy",
+      "stream": "RADTIPSMLAEKWSOALBD"
+    },
+    {
+      "id": "LC1-E083",
+      "tier": "easy",
+      "stream": "PSDNOEHTPAOGSREAKCP"
+    },
+    {
+      "id": "LC1-E084",
+      "tier": "easy",
+      "stream": "EFADTSGOPAETPLSOITN"
+    },
+    {
+      "id": "LC1-E085",
+      "tier": "easy",
+      "stream": "DNOPUSTBDAOGRBEAPLF"
+    },
+    {
+      "id": "LC1-E086",
+      "tier": "easy",
+      "stream": "EUSORBNWAETPKINELPA"
+    },
+    {
+      "id": "LC1-E087",
+      "tier": "easy",
+      "stream": "WGLOSENWDYAESMRUGEA"
+    },
+    {
+      "id": "LC1-E088",
+      "tier": "easy",
+      "stream": "RIPENSOTWCASPMIRADC"
+    },
+    {
+      "id": "LC1-E089",
+      "tier": "easy",
+      "stream": "TOPEMDAWIERTLOACDRT"
+    },
+    {
+      "id": "LC1-E090",
+      "tier": "easy",
+      "stream": "RATSMPINALTEKISDAMW"
+    },
+    {
+      "id": "LC1-E091",
+      "tier": "easy",
+      "stream": "LATPNGIRABSTMUEGSTI"
+    },
+    {
+      "id": "LC1-E092",
+      "tier": "easy",
+      "stream": "IWNSGAYPLTODINEVTOP"
+    },
+    {
+      "id": "LC1-E093",
+      "tier": "easy",
+      "stream": "YLRAECTLIOWSTYAMRFE"
+    },
+    {
+      "id": "LC1-E094",
+      "tier": "easy",
+      "stream": "LETSMAORFBEATRAPTHN"
+    },
+    {
+      "id": "LC1-E095",
+      "tier": "easy",
+      "stream": "CSEURFATWEMOHTANBCS"
+    },
+    {
+      "id": "LC1-E096",
+      "tier": "easy",
+      "stream": "DEUSONDIKETNAUPSTBI"
+    },
+    {
+      "id": "LC1-E097",
+      "tier": "easy",
+      "stream": "OLPEDAINMEDOUTGBEAL"
+    },
+    {
+      "id": "LC1-E098",
+      "tier": "easy",
+      "stream": "BEUTDNOILWSTOEGNLAP"
+    },
+    {
+      "id": "LC1-E099",
+      "tier": "easy",
+      "stream": "WSYSAPOHTURSGNAFTPC"
+    },
+    {
+      "id": "LC1-E100",
+      "tier": "easy",
+      "stream": "LOBWENTPUISNBTAPCKR"
+    },
+    {
+      "id": "LC1-E101",
+      "tier": "easy",
+      "stream": "DTUENORSWAMPRSIACTP"
+    },
+    {
+      "id": "LC1-E102",
+      "tier": "easy",
+      "stream": "LMIESTZAPENRTODPARN"
+    },
+    {
+      "id": "LC1-E103",
+      "tier": "easy",
+      "stream": "GRTOUTPESEWOVNTESZI"
+    },
+    {
+      "id": "LC1-E104",
+      "tier": "easy",
+      "stream": "IFLSTEIWDRAOSCTLAPM"
+    },
+    {
+      "id": "LC1-E105",
+      "tier": "easy",
+      "stream": "PIDALOPYSTAHDREOVTW"
+    },
+    {
+      "id": "LC1-E106",
+      "tier": "easy",
+      "stream": "ODWENAGTHEUNSMGAYRB"
+    },
+    {
+      "id": "LC1-E107",
+      "tier": "easy",
+      "stream": "EMLASYTNEDLOTUBAGRD"
+    },
+    {
+      "id": "LC1-E108",
+      "tier": "easy",
+      "stream": "PSASWEPOTRISAGPLEOW"
+    },
+    {
+      "id": "LC1-E109",
+      "tier": "easy",
+      "stream": "AZERDOGALWENOILSDTO"
+    },
+    {
+      "id": "LC1-E110",
+      "tier": "easy",
+      "stream": "LPAMSNETJABROWLEGAD"
+    },
+    {
+      "id": "LC1-E111",
+      "tier": "easy",
+      "stream": "TEALSWYOERBUDONEGWA"
+    },
+    {
+      "id": "LC1-E112",
+      "tier": "easy",
+      "stream": "LEODBNAURGBTANIGSTW"
+    },
+    {
+      "id": "LC1-E113",
+      "tier": "easy",
+      "stream": "DGOELRDAONTIUPSNGIK"
+    },
+    {
+      "id": "LC1-E114",
+      "tier": "easy",
+      "stream": "PEOSDBUNIRTOETNOZWE"
+    },
+    {
+      "id": "LC1-E115",
+      "tier": "easy",
+      "stream": "MTADESRIHAMSWEUDOLG"
+    },
+    {
+      "id": "LC1-E116",
+      "tier": "easy",
+      "stream": "SBUSNHTAERUSYBTAEHT"
+    },
+    {
+      "id": "LC1-E117",
+      "tier": "easy",
+      "stream": "ESNCATRBYUOTPCYARSM"
+    },
+    {
+      "id": "LC1-E118",
+      "tier": "easy",
+      "stream": "SASTETNAXPSTOPOLWSC"
+    },
+    {
+      "id": "LC1-E119",
+      "tier": "easy",
+      "stream": "DSCOEWRHAYTEPRAZMET"
+    },
+    {
+      "id": "LC1-E120",
+      "tier": "easy",
+      "stream": "ASHCTIEDMLAIRPTEOWH"
+    },
+    {
+      "id": "LC1-E121",
+      "tier": "easy",
+      "stream": "KISONBUTHORAEDKLINT"
+    },
+    {
+      "id": "LC1-E122",
+      "tier": "easy",
+      "stream": "IEYPTSASEPHOTSGLEUF"
+    },
+    {
+      "id": "LC1-E123",
+      "tier": "easy",
+      "stream": "PSDRIAGMDEOWYRAVTEH"
+    },
+    {
+      "id": "LC1-E124",
+      "tier": "easy",
+      "stream": "DBEROAGTMEUNSDBAWRT"
+    },
+    {
+      "id": "LC1-E125",
+      "tier": "easy",
+      "stream": "BROANMEPORUTENGLAPS"
+    },
+    {
+      "id": "LC1-E126",
+      "tier": "easy",
+      "stream": "PRCMAEGNSOWOLTHAEIR"
+    },
+    {
+      "id": "LC1-E127",
+      "tier": "easy",
+      "stream": "UNRESOAPDRTOEGSNTUA"
+    },
+    {
+      "id": "LC1-E128",
+      "tier": "easy",
+      "stream": "IDOLSATIENCDOSGAFNT"
+    },
+    {
+      "id": "LC1-E129",
+      "tier": "easy",
+      "stream": "IRDEWAERCANSTVEAGRL"
+    },
+    {
+      "id": "LC1-E130",
+      "tier": "easy",
+      "stream": "LASOGEDTAIMPLEAHDRM"
+    },
+    {
+      "id": "LC1-E131",
+      "tier": "easy",
+      "stream": "SIADLENTSODUNTESPRA"
+    },
+    {
+      "id": "LC1-E132",
+      "tier": "easy",
+      "stream": "GASTODCLIEVTSEAXPTR"
+    },
+    {
+      "id": "LC1-E133",
+      "tier": "easy",
+      "stream": "CLWSOFEDTINKWORACTJ"
+    },
+    {
+      "id": "LC1-E134",
+      "tier": "easy",
+      "stream": "CWEORNATKSRINPADWRM"
+    },
+    {
+      "id": "LC1-E135",
+      "tier": "easy",
+      "stream": "HSAEDLBIANSPWITELGU"
+    },
+    {
+      "id": "LC1-E136",
+      "tier": "easy",
+      "stream": "ESILDPOTNSRAPPTSIZE"
+    },
+    {
+      "id": "LC1-E137",
+      "tier": "easy",
+      "stream": "IPOTLUGSNBAPRGEIATR"
+    },
+    {
+      "id": "LC1-E138",
+      "tier": "easy",
+      "stream": "ISORTPWASIRMPANTSFI"
+    },
+    {
+      "id": "LC1-E139",
+      "tier": "easy",
+      "stream": "EONISTPCAGRSMUELGFO"
+    },
+    {
+      "id": "LC1-E140",
+      "tier": "easy",
+      "stream": "TNSOEYDRWANPGRIDAFM"
+    },
+    {
+      "id": "LC1-E141",
+      "tier": "easy",
+      "stream": "TSGNEABPTOLADINBKSU"
+    },
+    {
+      "id": "LC1-E142",
+      "tier": "easy",
+      "stream": "IASTNOWHREABCTSUEAP"
+    },
+    {
+      "id": "LC1-E143",
+      "tier": "easy",
+      "stream": "OYDENSIPBTNUSRFEEAT"
+    },
+    {
+      "id": "LC1-E144",
+      "tier": "easy",
+      "stream": "RPIMSLEURGANBPISTAB"
+    },
+    {
+      "id": "LC1-E145",
+      "tier": "easy",
+      "stream": "TPELAYTSNEEDWYNAPRC"
+    },
+    {
+      "id": "LC1-E146",
+      "tier": "easy",
+      "stream": "DVLEIONPDEITBNUGSAM"
+    },
+    {
+      "id": "LC1-E147",
+      "tier": "easy",
+      "stream": "BITSENBUTROCABTUDEO"
+    },
+    {
+      "id": "LC1-E148",
+      "tier": "easy",
+      "stream": "SKISTAWHESORDAWTSBO"
+    },
+    {
+      "id": "LC1-E149",
+      "tier": "easy",
+      "stream": "ODRANMIPSAYNBRUGAET"
+    },
+    {
+      "id": "LC1-E150",
+      "tier": "easy",
+      "stream": "KTNISSPTODEMURAPSTB"
+    },
+    {
+      "id": "LC1-E151",
+      "tier": "easy",
+      "stream": "MNDOEVTRASUEPRODUTP"
+    },
+    {
+      "id": "LC1-E152",
+      "tier": "easy",
+      "stream": "REAMSGHUBTAPRFEIDLY"
+    },
+    {
+      "id": "LC1-E153",
+      "tier": "easy",
+      "stream": "ALSEDNWIOSTPGIARTCP"
+    },
+    {
+      "id": "LC1-E154",
+      "tier": "easy",
+      "stream": "SEKARPYEOTRHANEPWOD"
+    },
+    {
+      "id": "LC1-E155",
+      "tier": "easy",
+      "stream": "SRUEBDSONELWTSAYMNP"
+    },
+    {
+      "id": "LC1-E156",
+      "tier": "easy",
+      "stream": "AMTHSUGELTILSHPARCE"
+    },
+    {
+      "id": "LC1-E157",
+      "tier": "easy",
+      "stream": "ASNPWETADNBEUTAMRXP"
+    },
+    {
+      "id": "LC1-E158",
+      "tier": "easy",
+      "stream": "ESOPRACSBNUPRTOYAPS"
+    },
+    {
+      "id": "LC1-E159",
+      "tier": "easy",
+      "stream": "NWIETSKACROEDEWADGR"
+    },
+    {
+      "id": "LC1-E160",
+      "tier": "easy",
+      "stream": "AGRSMUESDKIMNSPAVET"
+    },
+    {
+      "id": "LC1-E161",
+      "tier": "easy",
+      "stream": "GDOSAEWERDOINEWPACR"
+    },
+    {
+      "id": "LC1-E162",
+      "tier": "easy",
+      "stream": "ABELGOADTEPIMRDEOOW"
+    },
+    {
+      "id": "LC1-E163",
+      "tier": "easy",
+      "stream": "ECFTAOGHSTAUEMSTEHI"
+    },
+    {
+      "id": "LC1-E164",
+      "tier": "easy",
+      "stream": "OOSTLWIEDSTOREAKYSL"
+    },
+    {
+      "id": "LC1-E165",
+      "tier": "easy",
+      "stream": "NEROTGACNSPIHATEOCD"
+    },
+    {
+      "id": "LC1-E166",
+      "tier": "easy",
+      "stream": "DEESNTDABRYOSENWIDO"
+    },
+    {
+      "id": "LC1-E167",
+      "tier": "easy",
+      "stream": "ONSLITKNOWETHYARMIC"
+    },
+    {
+      "id": "LC1-E168",
+      "tier": "easy",
+      "stream": "YPLEROAMBTEINPAGBSO"
+    },
+    {
+      "id": "LC1-E169",
+      "tier": "easy",
+      "stream": "MURDEOHTABRFOEGLTAO"
+    },
+    {
+      "id": "LC1-E170",
+      "tier": "easy",
+      "stream": "THIENDRUOSNTDIPSHNA"
+    },
+    {
+      "id": "LC1-E171",
+      "tier": "easy",
+      "stream": "CTHPASGDNOWRCASHTWI"
+    },
+    {
+      "id": "LC1-E172",
+      "tier": "easy",
+      "stream": "EHSRIABTDUSEFRACTKE"
+    },
+    {
+      "id": "LC1-E173",
+      "tier": "easy",
+      "stream": "URESPIANTGPISNYKARW"
+    },
+    {
+      "id": "LC1-E174",
+      "tier": "easy",
+      "stream": "AEENTBDAEMSNUBYROEA"
+    },
+    {
+      "id": "LC1-E175",
+      "tier": "easy",
+      "stream": "MAYTERPAHYESWEBORTS"
+    },
+    {
+      "id": "LC1-E176",
+      "tier": "easy",
+      "stream": "DAIBRNUOWTRAEJSTUGI"
+    },
+    {
+      "id": "LC1-E177",
+      "tier": "easy",
+      "stream": "SYLPAWNTROUYBTSAKNI"
+    },
+    {
+      "id": "LC1-E178",
+      "tier": "easy",
+      "stream": "EISTRPAYWSEDENTVARC"
+    },
+    {
+      "id": "LC1-E179",
+      "tier": "easy",
+      "stream": "URETNWOYSAKPNTILAER"
+    },
+    {
+      "id": "LC1-E180",
+      "tier": "easy",
+      "stream": "YEPRAWLYSOPAHTMENOW"
+    },
+    {
+      "id": "LC1-E181",
+      "tier": "easy",
+      "stream": "LRAESVWONEKDITNEVOD"
+    },
+    {
+      "id": "LC1-E182",
+      "tier": "easy",
+      "stream": "TOURTFNAPSLDIKESTAM"
+    },
+    {
+      "id": "LC1-E183",
+      "tier": "easy",
+      "stream": "EORTFAWERNODSWLAOFG"
+    },
+    {
+      "id": "LC1-E184",
+      "tier": "easy",
+      "stream": "ETRIWADLEFUROTAKPRM"
+    },
+    {
+      "id": "LC1-E185",
+      "tier": "easy",
+      "stream": "TEONKDISRAGTDSOCNWT"
+    },
+    {
+      "id": "LC1-E186",
+      "tier": "easy",
+      "stream": "LBGEORYAWNECOTAPJER"
+    },
+    {
+      "id": "LC1-E187",
+      "tier": "easy",
+      "stream": "WOTLPEIATNBHUSGMYAR"
+    },
+    {
+      "id": "LC1-E188",
+      "tier": "easy",
+      "stream": "EBRLAOEPTSWAOPLSDAB"
+    },
+    {
+      "id": "LC1-E189",
+      "tier": "easy",
+      "stream": "TATESRUDOTLISLPEAZS"
+    },
+    {
+      "id": "LC1-E190",
+      "tier": "easy",
+      "stream": "TCSIEPTKAREWVOTNEXA"
+    },
+    {
+      "id": "LC1-E191",
+      "tier": "easy",
+      "stream": "HSKYAWRMONATWEBSAGT"
+    },
+    {
+      "id": "LC1-E192",
+      "tier": "easy",
+      "stream": "AETGROUETPNOWENGAMS"
+    },
+    {
+      "id": "LC1-E193",
+      "tier": "easy",
+      "stream": "SIPECTOAHWSPOTTARMC"
+    },
+    {
+      "id": "LC1-E194",
+      "tier": "easy",
+      "stream": "UPRDOTABHSDUESDKIMA"
+    },
+    {
+      "id": "LC1-E195",
+      "tier": "easy",
+      "stream": "HLSITNGPASGMTUENORB"
+    },
+    {
+      "id": "LC1-E196",
+      "tier": "easy",
+      "stream": "SLDOEHWNTOCILDEHATE"
+    },
+    {
+      "id": "LC1-E197",
+      "tier": "easy",
+      "stream": "HIEDSNROEPAGMTEUHSM"
+    },
+    {
+      "id": "LC1-E198",
+      "tier": "easy",
+      "stream": "AEPHSOITLBEORSAKPEL"
+    },
+    {
+      "id": "LC1-E199",
+      "tier": "easy",
+      "stream": "DLSOPTSAUBNDSAIMTRE"
+    },
+    {
+      "id": "LC1-E200",
+      "tier": "easy",
+      "stream": "SFWLOGBSARNPETAPTRZ"
+    },
+    {
+      "id": "LC1-E201",
+      "tier": "easy",
+      "stream": "MADEFNOTAUBGNSAGTVE"
+    },
+    {
+      "id": "LC1-E202",
+      "tier": "easy",
+      "stream": "NREGAFTSBIADEDROEYG"
+    },
+    {
+      "id": "LC1-E203",
+      "tier": "easy",
+      "stream": "ATEHWYASGLWONDTEHIR"
+    },
+    {
+      "id": "LC1-E204",
+      "tier": "easy",
+      "stream": "RESFELTESOAGFLEUDIS"
+    },
+    {
+      "id": "LC1-E205",
+      "tier": "easy",
+      "stream": "TBSOLWOFEDLATSHOWBL"
+    },
+    {
+      "id": "LC1-E206",
+      "tier": "easy",
+      "stream": "DLCOITNUSGPTAESIDON"
+    },
+    {
+      "id": "LC1-E207",
+      "tier": "easy",
+      "stream": "EPRSALTGENOLDWEFARR"
+    },
+    {
+      "id": "LC1-E208",
+      "tier": "easy",
+      "stream": "RBAUNTHOISPNPAEOGRW"
+    },
+    {
+      "id": "LC1-E209",
+      "tier": "easy",
+      "stream": "EWETSDOANWSTIGEAPZN"
+    },
+    {
+      "id": "LC1-E210",
+      "tier": "easy",
+      "stream": "WADDEROAWBLSOIEDMTA"
+    },
+    {
+      "id": "LC1-E211",
+      "tier": "easy",
+      "stream": "HGTUSRHEOATNBGURSES"
+    },
+    {
+      "id": "LC1-E212",
+      "tier": "easy",
+      "stream": "GSUBRNOWKSAPTVOEDWC"
+    },
+    {
+      "id": "LC1-E213",
+      "tier": "easy",
+      "stream": "USOTGLUEMSWTOELMDIA"
+    },
+    {
+      "id": "LC1-E214",
+      "tier": "easy",
+      "stream": "RASTPNUOSWTCARTHEIM"
+    },
+    {
+      "id": "LC1-E215",
+      "tier": "easy",
+      "stream": "IDMTEOINDBAGORSEFAT"
+    },
+    {
+      "id": "LC1-E216",
+      "tier": "easy",
+      "stream": "REIGPANRDBIELTMOACR"
+    },
+    {
+      "id": "LC1-E217",
+      "tier": "easy",
+      "stream": "NTPSUGATOEVLDIASTPF"
+    },
+    {
+      "id": "LC1-E218",
+      "tier": "easy",
+      "stream": "TEISPWNAGRYEOPTGACS"
+    },
+    {
+      "id": "LC1-E219",
+      "tier": "easy",
+      "stream": "YANGRDIPEWTORSAKMYR"
+    },
+    {
+      "id": "LC1-E220",
+      "tier": "easy",
+      "stream": "LSPYOTURCAEHPTOUBSY"
+    },
+    {
+      "id": "LC1-E221",
+      "tier": "easy",
+      "stream": "DUESDBAYNSKISTDENRW"
+    },
+    {
+      "id": "LC1-E222",
+      "tier": "easy",
+      "stream": "IRMDEAIVLDEOGWSAKYE"
+    },
+    {
+      "id": "LC1-E223",
+      "tier": "easy",
+      "stream": "VTODEBWANRGBUTOLPCA"
+    },
+    {
+      "id": "LC1-E224",
+      "tier": "easy",
+      "stream": "IPETDOGUNTHSAELWROB"
+    },
+    {
+      "id": "LC1-E225",
+      "tier": "easy",
+      "stream": "ELDITOEMRALPTCOSLWE"
+    },
+    {
+      "id": "LC1-E226",
+      "tier": "easy",
+      "stream": "TEWROMBATPIMSLETPIO"
+    },
+    {
+      "id": "LC1-E227",
+      "tier": "easy",
+      "stream": "ROMNAELDKINPELACMPR"
+    },
+    {
+      "id": "LC1-E228",
+      "tier": "easy",
+      "stream": "EPRCAITSGUELRSATJPR"
+    },
+    {
+      "id": "LC1-E229",
+      "tier": "easy",
+      "stream": "USETPGOALWPEODMARCH"
+    },
+    {
+      "id": "LC1-E230",
+      "tier": "easy",
+      "stream": "RSAEEWRDANIERTLOAFP"
+    },
+    {
+      "id": "LC1-E231",
+      "tier": "easy",
+      "stream": "RTAGNHSUTIBNSFUREDS"
+    },
+    {
+      "id": "LC1-E232",
+      "tier": "easy",
+      "stream": "ROETUDBALOGWNTAPCRB"
+    },
+    {
+      "id": "LC1-E233",
+      "tier": "easy",
+      "stream": "TERAIPYSLADBUNISKNC"
+    },
+    {
+      "id": "LC1-E234",
+      "tier": "easy",
+      "stream": "SGINPRSUATNHESOTABP"
+    },
+    {
+      "id": "LC1-E235",
+      "tier": "easy",
+      "stream": "UNSBTAVELPIDONLETIK"
+    },
+    {
+      "id": "LC1-E236",
+      "tier": "easy",
+      "stream": "AEGNLOWITNKOEWSYEAM"
+    },
+    {
+      "id": "LC1-E237",
+      "tier": "easy",
+      "stream": "TONEAWLTSOUBNTPAYMD"
+    },
+    {
+      "id": "LC1-E238",
+      "tier": "easy",
+      "stream": "PNOREBUDSMEOWTDSAMR"
+    },
+    {
+      "id": "LC1-E239",
+      "tier": "easy",
+      "stream": "LESRUYBTSAKIDMNABRK"
+    },
+    {
+      "id": "LC1-E240",
+      "tier": "easy",
+      "stream": "SPALODEFSURNPBAEGNP"
+    },
+    {
+      "id": "LC1-E241",
+      "tier": "easy",
+      "stream": "WANSGRUTBAPSLLITEOP"
+    },
+    {
+      "id": "LC1-E242",
+      "tier": "easy",
+      "stream": "CPASEPYTALSBGOATNCP"
+    },
+    {
+      "id": "LC1-E243",
+      "tier": "easy",
+      "stream": "TLECAFTSBIUNRGTAPSX"
+    },
+    {
+      "id": "LC1-E244",
+      "tier": "easy",
+      "stream": "MTSEANDOBESRACOETNJ"
+    },
+    {
+      "id": "LC1-E245",
+      "tier": "easy",
+      "stream": "OERGUSTBKAELGSETAXF"
+    },
+    {
+      "id": "LC1-E246",
+      "tier": "easy",
+      "stream": "ONSUTRBNACEMTIENCDO"
+    },
+    {
+      "id": "LC1-E247",
+      "tier": "easy",
+      "stream": "BRANILBODETFNASGUPN"
+    },
+    {
+      "id": "LC1-E248",
+      "tier": "easy",
+      "stream": "MASENPWALRYPEITMEBA"
+    },
+    {
+      "id": "LC1-E249",
+      "tier": "easy",
+      "stream": "RHABETLOACDTSORNWAP"
+    },
+    {
+      "id": "LC1-E250",
+      "tier": "easy",
+      "stream": "WENISOBLATSPMOATHCR"
+    },
+    {
+      "id": "LC1-M001",
+      "tier": "medium",
+      "stream": "NKTOSAYGTNEMPHSISNB"
+    },
+    {
+      "id": "LC1-M002",
+      "tier": "medium",
+      "stream": "KEENDUHGOETUVSBNAKY"
+    },
+    {
+      "id": "LC1-M003",
+      "tier": "medium",
+      "stream": "URPETHNBISWTSEKYOTP"
+    },
+    {
+      "id": "LC1-M004",
+      "tier": "medium",
+      "stream": "NDALOWMSKADPIWNHSEA"
+    },
+    {
+      "id": "LC1-M005",
+      "tier": "medium",
+      "stream": "HTNKAOYPRUTSFIWGNAO"
+    },
+    {
+      "id": "LC1-M006",
+      "tier": "medium",
+      "stream": "IMOSTDOHRUFTELYIFTR"
+    },
+    {
+      "id": "LC1-M007",
+      "tier": "medium",
+      "stream": "SLGTIUOPNRIKLAECOPL"
+    },
+    {
+      "id": "LC1-M008",
+      "tier": "medium",
+      "stream": "EENWRPOBUSJHTEUYNRF"
+    },
+    {
+      "id": "LC1-M009",
+      "tier": "medium",
+      "stream": "CHTMADLNFEERYLKAWSN"
+    },
+    {
+      "id": "LC1-M010",
+      "tier": "medium",
+      "stream": "TIERBHYATMNWIKDEPOD"
+    },
+    {
+      "id": "LC1-M011",
+      "tier": "medium",
+      "stream": "USRREOFLIBAWTODOLIF"
+    },
+    {
+      "id": "LC1-M012",
+      "tier": "medium",
+      "stream": "EYOLRWNAILVTSOATUJE"
+    },
+    {
+      "id": "LC1-M013",
+      "tier": "medium",
+      "stream": "SEALCGPOEDIHCNOESMH"
+    },
+    {
+      "id": "LC1-M014",
+      "tier": "medium",
+      "stream": "DNYADLEXIMDSHEERYAR"
+    },
+    {
+      "id": "LC1-M015",
+      "tier": "medium",
+      "stream": "ILOBRGFUYLERSINSWNO"
+    },
+    {
+      "id": "LC1-M016",
+      "tier": "medium",
+      "stream": "DEIRDYGOSLFERTNTAUK"
+    },
+    {
+      "id": "LC1-M017",
+      "tier": "medium",
+      "stream": "LKEESNPYOTPBOMRCWAK"
+    },
+    {
+      "id": "LC1-M018",
+      "tier": "medium",
+      "stream": "DRULEKSDYIPELKOWAGE"
+    },
+    {
+      "id": "LC1-M019",
+      "tier": "medium",
+      "stream": "HBTROICBNKAODRDPIYL"
+    },
+    {
+      "id": "LC1-M020",
+      "tier": "medium",
+      "stream": "RIDSNHOPEDPIMNECTRO"
+    },
+    {
+      "id": "LC1-M021",
+      "tier": "medium",
+      "stream": "MUNODKTEAOIDPSZAMHY"
+    },
+    {
+      "id": "LC1-M022",
+      "tier": "medium",
+      "stream": "LTSITEXNMAISSKHATRT"
+    },
+    {
+      "id": "LC1-M023",
+      "tier": "medium",
+      "stream": "RSVEEBTDYUOLGEHETFY"
+    },
+    {
+      "id": "LC1-M024",
+      "tier": "medium",
+      "stream": "OBPREUNCAPWLKOOPTCR"
+    },
+    {
+      "id": "LC1-M025",
+      "tier": "medium",
+      "stream": "MEOTTSNALWDLIOHWSSA"
+    },
+    {
+      "id": "LC1-M026",
+      "tier": "medium",
+      "stream": "RWEESILGDBOSYOTTEWN"
+    },
+    {
+      "id": "LC1-M027",
+      "tier": "medium",
+      "stream": "NIOGBROYWNLAFBENIKO"
+    },
+    {
+      "id": "LC1-M028",
+      "tier": "medium",
+      "stream": "RESCOTIYSKCAEBGWLAK"
+    },
+    {
+      "id": "LC1-M029",
+      "tier": "medium",
+      "stream": "TSEBSUWHETIEBFRDIGM"
+    },
+    {
+      "id": "LC1-M030",
+      "tier": "medium",
+      "stream": "OOGRFYACLOWRGTIOSBR"
+    },
+    {
+      "id": "LC1-M031",
+      "tier": "medium",
+      "stream": "GBUOHYTSUEFCDARHGPI"
+    },
+    {
+      "id": "LC1-M032",
+      "tier": "medium",
+      "stream": "UWRDECULTROSTFNELAI"
+    },
+    {
+      "id": "LC1-M033",
+      "tier": "medium",
+      "stream": "VAESCHTUIOSLYDERDNZ"
+    },
+    {
+      "id": "LC1-M034",
+      "tier": "medium",
+      "stream": "SCEONASKGTEIDUNOLTS"
+    },
+    {
+      "id": "LC1-M035",
+      "tier": "medium",
+      "stream": "SASLGGEAWCDNOAURYFT"
+    },
+    {
+      "id": "LC1-M036",
+      "tier": "medium",
+      "stream": "KNWEAFSGLEYOPDRBIUG"
+    },
+    {
+      "id": "LC1-M037",
+      "tier": "medium",
+      "stream": "ASBSTOONAMDHENALSYC"
+    },
+    {
+      "id": "LC1-M038",
+      "tier": "medium",
+      "stream": "NPRAKPOSYURFBNAGLUY"
+    },
+    {
+      "id": "LC1-M039",
+      "tier": "medium",
+      "stream": "MFRSIAYDVNEMAUPBRDA"
+    },
+    {
+      "id": "LC1-M040",
+      "tier": "medium",
+      "stream": "NEETRPLOODMEFIREVPY"
+    },
+    {
+      "id": "LC1-M041",
+      "tier": "medium",
+      "stream": "ILAFLXTENTBBUOYPCHA"
+    },
+    {
+      "id": "LC1-M042",
+      "tier": "medium",
+      "stream": "SYPICTNYAOMKRWAHCTV"
+    },
+    {
+      "id": "LC1-M043",
+      "tier": "medium",
+      "stream": "OSERMHPIUSCTPENKOSD"
+    },
+    {
+      "id": "LC1-M044",
+      "tier": "medium",
+      "stream": "LECAHFTRESBIDTNWABG"
+    },
+    {
+      "id": "LC1-M045",
+      "tier": "medium",
+      "stream": "GLSDILNMOOWSKLEIMHP"
+    },
+    {
+      "id": "LC1-M046",
+      "tier": "medium",
+      "stream": "RUDERTFYOPLILNAOGDD"
+    },
+    {
+      "id": "LC1-M047",
+      "tier": "medium",
+      "stream": "SWSHOOTBGNEDAUIREMN"
+    },
+    {
+      "id": "LC1-M048",
+      "tier": "medium",
+      "stream": "ITGNHEORCYPEAEWKPON"
+    },
+    {
+      "id": "LC1-M049",
+      "tier": "medium",
+      "stream": "LSOHTFEWIEPVSTOEFWV"
+    },
+    {
+      "id": "LC1-M050",
+      "tier": "medium",
+      "stream": "YSDAIVHSEAHSZWOEOFG"
+    },
+    {
+      "id": "LC1-M051",
+      "tier": "medium",
+      "stream": "GGAINKYPAEENRDLOWUS"
+    },
+    {
+      "id": "LC1-M052",
+      "tier": "medium",
+      "stream": "ECOYDLAUMECLIGONDPB"
+    },
+    {
+      "id": "LC1-M053",
+      "tier": "medium",
+      "stream": "IABTOVETOCULDESMNIB"
+    },
+    {
+      "id": "LC1-M054",
+      "tier": "medium",
+      "stream": "SGHCUOPBNEILSWAXMYR"
+    },
+    {
+      "id": "LC1-M055",
+      "tier": "medium",
+      "stream": "PTOHODWSREIMGTREYKP"
+    },
+    {
+      "id": "LC1-M056",
+      "tier": "medium",
+      "stream": "INERSWPIHMLDEETIFNP"
+    },
+    {
+      "id": "LC1-M057",
+      "tier": "medium",
+      "stream": "EDRICBUTODHAGNUMEOH"
+    },
+    {
+      "id": "LC1-M058",
+      "tier": "medium",
+      "stream": "UGRHEOLAFSWGIREDVYW"
+    },
+    {
+      "id": "LC1-M059",
+      "tier": "medium",
+      "stream": "HEFYTADOVNILASHDNIT"
+    },
+    {
+      "id": "LC1-M060",
+      "tier": "medium",
+      "stream": "TEEHRFISBGRONEYPTEH"
+    },
+    {
+      "id": "LC1-M061",
+      "tier": "medium",
+      "stream": "ETHSELMOHWPOEVRLIAO"
+    },
+    {
+      "id": "LC1-M062",
+      "tier": "medium",
+      "stream": "NFGULALDYCOSPEMIPWR"
+    },
+    {
+      "id": "LC1-M063",
+      "tier": "medium",
+      "stream": "ROXACTIGSHWOWMEGAUP"
+    },
+    {
+      "id": "LC1-M064",
+      "tier": "medium",
+      "stream": "LCUREPFOTUAHDLTOBCM"
+    },
+    {
+      "id": "LC1-M065",
+      "tier": "medium",
+      "stream": "SAWILGTOPONLWOKFERE"
+    },
+    {
+      "id": "LC1-M066",
+      "tier": "medium",
+      "stream": "SCOPEIMNOKOWTEFNEDY"
+    },
+    {
+      "id": "LC1-M067",
+      "tier": "medium",
+      "stream": "LSFUENMRDOPSCLIOEMP"
+    },
+    {
+      "id": "LC1-M068",
+      "tier": "medium",
+      "stream": "ORENLTUIFREFOODGPRA"
+    },
+    {
+      "id": "LC1-M069",
+      "tier": "medium",
+      "stream": "NRUSKBCATILGNPEOXDR"
+    },
+    {
+      "id": "LC1-M070",
+      "tier": "medium",
+      "stream": "PESREYWHOCEDGIPSJTE"
+    },
+    {
+      "id": "LC1-M071",
+      "tier": "medium",
+      "stream": "DBIMSRTEWDHROAMOBLO"
+    },
+    {
+      "id": "LC1-M072",
+      "tier": "medium",
+      "stream": "CLUDEWDIBAPLNLIKCED"
+    },
+    {
+      "id": "LC1-M073",
+      "tier": "medium",
+      "stream": "SOTROEKWOBOTNDYIEAR"
+    },
+    {
+      "id": "LC1-M074",
+      "tier": "medium",
+      "stream": "OONEZHTAPWILSECUAPM"
+    },
+    {
+      "id": "LC1-M075",
+      "tier": "medium",
+      "stream": "EMDSNIWFELLUGNOBESG"
+    },
+    {
+      "id": "LC1-M076",
+      "tier": "medium",
+      "stream": "ETSEDBWROXNTIADOSKE"
+    },
+    {
+      "id": "LC1-M077",
+      "tier": "medium",
+      "stream": "DLROSEEYTBOAFSPGIZR"
+    },
+    {
+      "id": "LC1-M078",
+      "tier": "medium",
+      "stream": "SLOREUCBDSOAFWNSEKT"
+    },
+    {
+      "id": "LC1-M079",
+      "tier": "medium",
+      "stream": "NMREIHODNWDAIGPWTAM"
+    },
+    {
+      "id": "LC1-M080",
+      "tier": "medium",
+      "stream": "APHDINAFSYDERBSETGE"
+    },
+    {
+      "id": "LC1-M081",
+      "tier": "medium",
+      "stream": "TWOHRSUNIEPCLOODWRG"
+    },
+    {
+      "id": "LC1-M082",
+      "tier": "medium",
+      "stream": "PIKCSDOWBNGIRFOEMWP"
+    },
+    {
+      "id": "LC1-M083",
+      "tier": "medium",
+      "stream": "PTYHISPGWETNKLAIDXR"
+    },
+    {
+      "id": "LC1-M084",
+      "tier": "medium",
+      "stream": "RNASIWDGEELOPHTBACF"
+    },
+    {
+      "id": "LC1-M085",
+      "tier": "medium",
+      "stream": "RMTOODRPHANGDFIRMUN"
+    },
+    {
+      "id": "LC1-M086",
+      "tier": "medium",
+      "stream": "PINTJLEARUHTCGOLSUP"
+    },
+    {
+      "id": "LC1-M087",
+      "tier": "medium",
+      "stream": "BOCNARKMGUSWTEFEBSU"
+    },
+    {
+      "id": "LC1-M088",
+      "tier": "medium",
+      "stream": "SEFAHLODSSUBOMDONIC"
+    },
+    {
+      "id": "LC1-M089",
+      "tier": "medium",
+      "stream": "ABSSLOTMBOROUTMPHOA"
+    },
+    {
+      "id": "LC1-M090",
+      "tier": "medium",
+      "stream": "LYESGKEOLIPPADSSHIM"
+    },
+    {
+      "id": "LC1-M091",
+      "tier": "medium",
+      "stream": "NEFSDLANKBTUCDEOBPL"
+    },
+    {
+      "id": "LC1-M092",
+      "tier": "medium",
+      "stream": "SLEOPORTMNEWHIPOCND"
+    },
+    {
+      "id": "LC1-M093",
+      "tier": "medium",
+      "stream": "GNIWOFEVREDNBEWSLPI"
+    },
+    {
+      "id": "LC1-M094",
+      "tier": "medium",
+      "stream": "SEUSIMTCANVYIESKPEY"
+    },
+    {
+      "id": "LC1-M095",
+      "tier": "medium",
+      "stream": "RUCSBYAMLFOWHOMREUT"
+    },
+    {
+      "id": "LC1-M096",
+      "tier": "medium",
+      "stream": "OTBHOSOPLGBUNDRIMUB"
+    },
+    {
+      "id": "LC1-M097",
+      "tier": "medium",
+      "stream": "TRWALDBCONREIHCPNAM"
+    },
+    {
+      "id": "LC1-M098",
+      "tier": "medium",
+      "stream": "HSANDFTORIHELTWYOPL"
+    },
+    {
+      "id": "LC1-M099",
+      "tier": "medium",
+      "stream": "OXNTISNTMOOGPCULATE"
+    },
+    {
+      "id": "LC1-M100",
+      "tier": "medium",
+      "stream": "ISWVEEASBURHNGADURW"
+    },
+    {
+      "id": "LC1-M101",
+      "tier": "medium",
+      "stream": "GUHYSEOLEFPEWIGSPEO"
+    },
+    {
+      "id": "LC1-M102",
+      "tier": "medium",
+      "stream": "KAELIWNKNOIYSPROMWD"
+    },
+    {
+      "id": "LC1-M103",
+      "tier": "medium",
+      "stream": "EOPELMTYAOCPSHASGBM"
+    },
+    {
+      "id": "LC1-M104",
+      "tier": "medium",
+      "stream": "YBDREEHBTOMWLRAFICT"
+    },
+    {
+      "id": "LC1-M105",
+      "tier": "medium",
+      "stream": "MSBOOWMRFANOIMTRBOT"
+    },
+    {
+      "id": "LC1-M106",
+      "tier": "medium",
+      "stream": "UBTRLOFUARINCOKWLGA"
+    },
+    {
+      "id": "LC1-M107",
+      "tier": "medium",
+      "stream": "CRETUBMANIYTPRUSBMC"
+    },
+    {
+      "id": "LC1-M108",
+      "tier": "medium",
+      "stream": "MOCBOSGUHATLIOTJNGE"
+    },
+    {
+      "id": "LC1-M109",
+      "tier": "medium",
+      "stream": "OCFALPDROPWCLASRGJI"
+    },
+    {
+      "id": "LC1-M110",
+      "tier": "medium",
+      "stream": "LSGAATRBLUOGFTRINPM"
+    },
+    {
+      "id": "LC1-M111",
+      "tier": "medium",
+      "stream": "OIVENMTEBSLUYGERPTW"
+    },
+    {
+      "id": "LC1-M112",
+      "tier": "medium",
+      "stream": "TLKSAPMPLUITOBNSAJG"
+    },
+    {
+      "id": "LC1-M113",
+      "tier": "medium",
+      "stream": "GAHRPIDNGMUHPSCIMDE"
+    },
+    {
+      "id": "LC1-M114",
+      "tier": "medium",
+      "stream": "TISMSDUTCAKFEDLYBOI"
+    },
+    {
+      "id": "LC1-M115",
+      "tier": "medium",
+      "stream": "LPUSMRDILNFEUTADNKS"
+    },
+    {
+      "id": "LC1-M116",
+      "tier": "medium",
+      "stream": "YHADNTGECIPMAWDNVES"
+    },
+    {
+      "id": "LC1-M117",
+      "tier": "medium",
+      "stream": "LPKNAIRYHELTPEYBRET"
+    },
+    {
+      "id": "LC1-M118",
+      "tier": "medium",
+      "stream": "AHIYRESHFTABDANKPCI"
+    },
+    {
+      "id": "LC1-M119",
+      "tier": "medium",
+      "stream": "AILVREYTHCINESBDYOU"
+    },
+    {
+      "id": "LC1-M120",
+      "tier": "medium",
+      "stream": "SWIMPTREPFELTCOOSWE"
+    },
+    {
+      "id": "LC1-M121",
+      "tier": "medium",
+      "stream": "EICRSTOYULBRNAJGTOL"
+    },
+    {
+      "id": "LC1-M122",
+      "tier": "medium",
+      "stream": "EAHTHSUPNMGIASDSBOM"
+    },
+    {
+      "id": "LC1-M123",
+      "tier": "medium",
+      "stream": "HSLSATLVOBWSXARILGT"
+    },
+    {
+      "id": "LC1-M124",
+      "tier": "medium",
+      "stream": "YUMHSWIYALRSBUFYROE"
+    },
+    {
+      "id": "LC1-M125",
+      "tier": "medium",
+      "stream": "SDLWEYRILASMDSIOTEY"
+    },
+    {
+      "id": "LC1-M126",
+      "tier": "medium",
+      "stream": "BETGENIWAFLELTGEBYD"
+    },
+    {
+      "id": "LC1-M127",
+      "tier": "medium",
+      "stream": "ESENHMOWTIGABSATJGE"
+    },
+    {
+      "id": "LC1-M128",
+      "tier": "medium",
+      "stream": "WREORBMNUTAFCTLIKWO"
+    },
+    {
+      "id": "LC1-M129",
+      "tier": "medium",
+      "stream": "OFRSTEYMESWIOHMTURS"
+    },
+    {
+      "id": "LC1-M130",
+      "tier": "medium",
+      "stream": "OEHSUFBDEYOMTPILCOY"
+    },
+    {
+      "id": "LC1-M131",
+      "tier": "medium",
+      "stream": "SRTIHABSCETWNXAPGSA"
+    },
+    {
+      "id": "LC1-M132",
+      "tier": "medium",
+      "stream": "OUYTHREUNFSGIHOTCUT"
+    },
+    {
+      "id": "LC1-M133",
+      "tier": "medium",
+      "stream": "EPAKYLOWCOHTLUSEICA"
+    },
+    {
+      "id": "LC1-M134",
+      "tier": "medium",
+      "stream": "TIYLNAKROYEHTDUSAOR"
+    },
+    {
+      "id": "LC1-M135",
+      "tier": "medium",
+      "stream": "IHWSMOUDRYEFULOWTLV"
+    },
+    {
+      "id": "LC1-M136",
+      "tier": "medium",
+      "stream": "WEKSETPTORKOBSWGETI"
+    },
+    {
+      "id": "LC1-M137",
+      "tier": "medium",
+      "stream": "HDEAYDNSOFITGLBOOPM"
+    },
+    {
+      "id": "LC1-M138",
+      "tier": "medium",
+      "stream": "GTUMAHPEDIEMYTHAWBS"
+    },
+    {
+      "id": "LC1-M139",
+      "tier": "medium",
+      "stream": "WLRADYHESNIFHTELUOS"
+    },
+    {
+      "id": "LC1-M140",
+      "tier": "medium",
+      "stream": "AXMEDIHWNTAIKBRSAHK"
+    },
+    {
+      "id": "LC1-M141",
+      "tier": "medium",
+      "stream": "RPODOMUPPGANYWTIROU"
+    },
+    {
+      "id": "LC1-M142",
+      "tier": "medium",
+      "stream": "ESDPEWUTNIFDWEUASGL"
+    },
+    {
+      "id": "LC1-M143",
+      "tier": "medium",
+      "stream": "JMASBEPETNLCADEPBUT"
+    },
+    {
+      "id": "LC1-M144",
+      "tier": "medium",
+      "stream": "LOCDUPEOSYGJAREEHWY"
+    },
+    {
+      "id": "LC1-M145",
+      "tier": "medium",
+      "stream": "NESEUDADLNROBYDNEKU"
+    },
+    {
+      "id": "LC1-M146",
+      "tier": "medium",
+      "stream": "AMLCIEAVWNROOBSGSUN"
+    },
+    {
+      "id": "LC1-M147",
+      "tier": "medium",
+      "stream": "LNASIHWERNIUOLDBPAM"
+    },
+    {
+      "id": "LC1-M148",
+      "tier": "medium",
+      "stream": "HRUTMNGADWLCONISJTL"
+    },
+    {
+      "id": "LC1-M149",
+      "tier": "medium",
+      "stream": "LCYSAHSMNUTBFAIRWMP"
+    },
+    {
+      "id": "LC1-M150",
+      "tier": "medium",
+      "stream": "SLKISMPPOALOGYBDEAB"
+    },
+    {
+      "id": "LC1-M151",
+      "tier": "medium",
+      "stream": "UBSSETNFPODRCOYAPNV"
+    },
+    {
+      "id": "LC1-M152",
+      "tier": "medium",
+      "stream": "ISOCNALWTINRKUBSDDA"
+    },
+    {
+      "id": "LC1-M153",
+      "tier": "medium",
+      "stream": "ESVNODWFRENILNTBOYO"
+    },
+    {
+      "id": "LC1-M154",
+      "tier": "medium",
+      "stream": "YLETWERYPUNGTLADCID"
+    },
+    {
+      "id": "LC1-M155",
+      "tier": "medium",
+      "stream": "EHDWEAJGLOSNYJAMBRW"
+    },
+    {
+      "id": "LC1-M156",
+      "tier": "medium",
+      "stream": "VEOLWYBAXOTLPJIARSI"
+    },
+    {
+      "id": "LC1-M157",
+      "tier": "medium",
+      "stream": "TSASRGULFTOEERPKTIL"
+    },
+    {
+      "id": "LC1-M158",
+      "tier": "medium",
+      "stream": "PSRODIBECTNHAIMLTFE"
+    },
+    {
+      "id": "LC1-M159",
+      "tier": "medium",
+      "stream": "REKITMNAKDEWSFRAOLK"
+    },
+    {
+      "id": "LC1-M160",
+      "tier": "medium",
+      "stream": "HRUOSPMDIWECNTUPHAS"
+    },
+    {
+      "id": "LC1-M161",
+      "tier": "medium",
+      "stream": "LOSPSAICMESUMYAPVRW"
+    },
+    {
+      "id": "LC1-M162",
+      "tier": "medium",
+      "stream": "DBEELGFDARMUWOHRGTA"
+    },
+    {
+      "id": "LC1-M163",
+      "tier": "medium",
+      "stream": "NOSESWYBONSLDADIVRE"
+    },
+    {
+      "id": "LC1-M164",
+      "tier": "medium",
+      "stream": "UFELKIGNPFAILNMTAHX"
+    },
+    {
+      "id": "LC1-M165",
+      "tier": "medium",
+      "stream": "FRNWOGUTCLBASIHYPTA"
+    },
+    {
+      "id": "LC1-M166",
+      "tier": "medium",
+      "stream": "BCITUKSRMIGUSHPODLW"
+    },
+    {
+      "id": "LC1-M167",
+      "tier": "medium",
+      "stream": "THEFIRWTSEKLYACTINK"
+    },
+    {
+      "id": "LC1-M168",
+      "tier": "medium",
+      "stream": "CIOSLHEDNRPOMOLWEAE"
+    },
+    {
+      "id": "LC1-M169",
+      "tier": "medium",
+      "stream": "POHWOLGCEUBPSHORBEZ"
+    },
+    {
+      "id": "LC1-M170",
+      "tier": "medium",
+      "stream": "DLYAMEHGSLANBOGDEVI"
+    },
+    {
+      "id": "LC1-M171",
+      "tier": "medium",
+      "stream": "BZERAOATCIDSEDYPNOL"
+    },
+    {
+      "id": "LC1-M172",
+      "tier": "medium",
+      "stream": "UGSBOMPWSECAEPFDOLN"
+    },
+    {
+      "id": "LC1-M173",
+      "tier": "medium",
+      "stream": "ANCROTLIMLERUEDGLMI"
+    },
+    {
+      "id": "LC1-M174",
+      "tier": "medium",
+      "stream": "AMRFDOBEUYTRNOFBILT"
+    },
+    {
+      "id": "LC1-M175",
+      "tier": "medium",
+      "stream": "SIFOLALTCMOEPPTNUTB"
+    },
+    {
+      "id": "LC1-M176",
+      "tier": "medium",
+      "stream": "HESREIGOLPUPARCDSOL"
+    },
+    {
+      "id": "LC1-M177",
+      "tier": "medium",
+      "stream": "AWSLFEIADHLNITLDFAX"
+    },
+    {
+      "id": "LC1-M178",
+      "tier": "medium",
+      "stream": "MVENAGGTOUMESKABWRS"
+    },
+    {
+      "id": "LC1-M179",
+      "tier": "medium",
+      "stream": "GDOAMITHSDOAMCBPORS"
+    },
+    {
+      "id": "LC1-M180",
+      "tier": "medium",
+      "stream": "YADBLLETMWISAEMEDWN"
+    },
+    {
+      "id": "LC1-M181",
+      "tier": "medium",
+      "stream": "LONBDRUMPEHTWBOULSD"
+    },
+    {
+      "id": "LC1-M182",
+      "tier": "medium",
+      "stream": "HCTFEIMLBOEAYSNHEPI"
+    },
+    {
+      "id": "LC1-M183",
+      "tier": "medium",
+      "stream": "WIHPSREDEMOBTSEBYAN"
+    },
+    {
+      "id": "LC1-M184",
+      "tier": "medium",
+      "stream": "BRAVGNTEKRISASTCXIE"
+    },
+    {
+      "id": "LC1-M185",
+      "tier": "medium",
+      "stream": "EEYRLTAKPHSIEMDGNAP"
+    },
+    {
+      "id": "LC1-M186",
+      "tier": "medium",
+      "stream": "SFLPARLOGFBSIRDTBEL"
+    },
+    {
+      "id": "LC1-M187",
+      "tier": "medium",
+      "stream": "EOSTVWAEOMGSDUNPEMD"
+    },
+    {
+      "id": "LC1-M188",
+      "tier": "medium",
+      "stream": "DFADEEBWFLALTIDWADS"
+    },
+    {
+      "id": "LC1-M189",
+      "tier": "medium",
+      "stream": "ERPKOWEEVIDDAPMOCRW"
+    },
+    {
+      "id": "LC1-M190",
+      "tier": "medium",
+      "stream": "RDHASDCMOENGCABSUHS"
+    },
+    {
+      "id": "LC1-M191",
+      "tier": "medium",
+      "stream": "UOJTSYAFLNOTYGSUPBA"
+    },
+    {
+      "id": "LC1-M192",
+      "tier": "medium",
+      "stream": "SPMHUCEBYOWURSEKYHA"
+    },
+    {
+      "id": "LC1-M193",
+      "tier": "medium",
+      "stream": "OIGRNLUEMDTELFWGANL"
+    },
+    {
+      "id": "LC1-M194",
+      "tier": "medium",
+      "stream": "FTKLIHNOSTGRIUPTQOA"
+    },
+    {
+      "id": "LC1-M195",
+      "tier": "medium",
+      "stream": "SASGRHIDNGALISLESGM"
+    },
+    {
+      "id": "LC1-M196",
+      "tier": "medium",
+      "stream": "DDEURPPOMLSIDYEWGRD"
+    },
+    {
+      "id": "LC1-M197",
+      "tier": "medium",
+      "stream": "RUCTSGOBHTLANDURSTJ"
+    },
+    {
+      "id": "LC1-M198",
+      "tier": "medium",
+      "stream": "EDVARWTKOSCABDOYGAT"
+    },
+    {
+      "id": "LC1-M199",
+      "tier": "medium",
+      "stream": "SELTUMGTHAWDNJOSTEU"
+    },
+    {
+      "id": "LC1-M200",
+      "tier": "medium",
+      "stream": "AGSESLTJOURDABLGIER"
+    },
+    {
+      "id": "LC1-M201",
+      "tier": "medium",
+      "stream": "NTORFPMILLDAPUEPILF"
+    },
+    {
+      "id": "LC1-M202",
+      "tier": "medium",
+      "stream": "HALZEDOOSMNDAHBENTL"
+    },
+    {
+      "id": "LC1-M203",
+      "tier": "medium",
+      "stream": "IYALWASSTHOTEOMSLBA"
+    },
+    {
+      "id": "LC1-M204",
+      "tier": "medium",
+      "stream": "RLFOUDEVNBAICDSPADX"
+    },
+    {
+      "id": "LC1-M205",
+      "tier": "medium",
+      "stream": "HEICDOSADYTESOEFNIP"
+    },
+    {
+      "id": "LC1-M206",
+      "tier": "medium",
+      "stream": "VNLEOBIRAYGKSELIAGD"
+    },
+    {
+      "id": "LC1-M207",
+      "tier": "medium",
+      "stream": "NLKEEPWRDOYSPPIRTHW"
+    },
+    {
+      "id": "LC1-M208",
+      "tier": "medium",
+      "stream": "TASSLEUHGPTONLAEZMG"
+    },
+    {
+      "id": "LC1-M209",
+      "tier": "medium",
+      "stream": "LEAOCDPLAGUODJNIETY"
+    },
+    {
+      "id": "LC1-M210",
+      "tier": "medium",
+      "stream": "EFROYDTSAACRMBOSSAW"
+    },
+    {
+      "id": "LC1-M211",
+      "tier": "medium",
+      "stream": "YATTRUNXBSALHOWPCEI"
+    },
+    {
+      "id": "LC1-M212",
+      "tier": "medium",
+      "stream": "BDAEYFSLAEEMGLOOSBJ"
+    },
+    {
+      "id": "LC1-M213",
+      "tier": "medium",
+      "stream": "RBUYGOTRDWEHNPTUFON"
+    },
+    {
+      "id": "LC1-M214",
+      "tier": "medium",
+      "stream": "WDNYOUPRCTIEYVDNAEZ"
+    },
+    {
+      "id": "LC1-M215",
+      "tier": "medium",
+      "stream": "ELBALMTLEGWSETSOFGD"
+    },
+    {
+      "id": "LC1-M216",
+      "tier": "medium",
+      "stream": "ZOOEDLDAGUOLMDIFNOP"
+    },
+    {
+      "id": "LC1-M217",
+      "tier": "medium",
+      "stream": "OCNAELKLITDHNAPIUMR"
+    },
+    {
+      "id": "LC1-M218",
+      "tier": "medium",
+      "stream": "TEMDUABECPUISGNBOLR"
+    },
+    {
+      "id": "LC1-M219",
+      "tier": "medium",
+      "stream": "SSAMTVOEERBFDASEDEL"
+    },
+    {
+      "id": "LC1-M220",
+      "tier": "medium",
+      "stream": "LASLHUGNBMAYEDGNSIG"
+    },
+    {
+      "id": "LC1-M221",
+      "tier": "medium",
+      "stream": "TCSOKWYAGELAZBDNEBM"
+    },
+    {
+      "id": "LC1-M222",
+      "tier": "medium",
+      "stream": "ALSEERIWBOLWDHESRNW"
+    },
+    {
+      "id": "LC1-M223",
+      "tier": "medium",
+      "stream": "EBXROAMLGBOIRMNBUPY"
+    },
+    {
+      "id": "LC1-M224",
+      "tier": "medium",
+      "stream": "IPCOTHELNOMIRFXEADT"
+    },
+    {
+      "id": "LC1-M225",
+      "tier": "medium",
+      "stream": "LAGELVOPWEMTEBHIDRS"
+    },
+    {
+      "id": "LC1-M226",
+      "tier": "medium",
+      "stream": "OPHOCARLKWOBNOSBCYU"
+    },
+    {
+      "id": "LC1-M227",
+      "tier": "medium",
+      "stream": "PUREPGOHODTGLUBECNO"
+    },
+    {
+      "id": "LC1-M228",
+      "tier": "medium",
+      "stream": "NBEUMSEFAKLOCIWNKGO"
+    },
+    {
+      "id": "LC1-M229",
+      "tier": "medium",
+      "stream": "NRIUSMDHEOFSANDCIBR"
+    },
+    {
+      "id": "LC1-M230",
+      "tier": "medium",
+      "stream": "SRSKIPSLFATGCHUESKN"
+    },
+    {
+      "id": "LC1-M231",
+      "tier": "medium",
+      "stream": "DGSRAAPNMWIDHEDAOBW"
+    },
+    {
+      "id": "LC1-M232",
+      "tier": "medium",
+      "stream": "MIDLYLACMDEUPTMBOUS"
+    },
+    {
+      "id": "LC1-M233",
+      "tier": "medium",
+      "stream": "BEGUNDRFAOOTCNGEAGO"
+    },
+    {
+      "id": "LC1-M234",
+      "tier": "medium",
+      "stream": "OTUCNBROHUGENSLWARI"
+    },
+    {
+      "id": "LC1-M235",
+      "tier": "medium",
+      "stream": "TSUGSMJATOLUTOWHIMP"
+    },
+    {
+      "id": "LC1-M236",
+      "tier": "medium",
+      "stream": "NEEYDRTIMFSRUOGDSOI"
+    },
+    {
+      "id": "LC1-M237",
+      "tier": "medium",
+      "stream": "TWSIRPIABLLWOHEVRAZ"
+    },
+    {
+      "id": "LC1-M238",
+      "tier": "medium",
+      "stream": "OSLGOHADNRDEVUSEASR"
+    },
+    {
+      "id": "LC1-M239",
+      "tier": "medium",
+      "stream": "SLSYAIMCNEOINBJSOTG"
+    },
+    {
+      "id": "LC1-M240",
+      "tier": "medium",
+      "stream": "ASTXIFLATBWUNRAFWDT"
+    },
+    {
+      "id": "LC1-M241",
+      "tier": "medium",
+      "stream": "WKAHSBJUYRONAPLFMID"
+    },
+    {
+      "id": "LC1-M242",
+      "tier": "medium",
+      "stream": "SCKPALOLWFITAGDFELH"
+    },
+    {
+      "id": "LC1-M243",
+      "tier": "medium",
+      "stream": "SYOSBPCALHTFINGOPWL"
+    },
+    {
+      "id": "LC1-M244",
+      "tier": "medium",
+      "stream": "PMSROWVANPMURGAYOBS"
+    },
+    {
+      "id": "LC1-M245",
+      "tier": "medium",
+      "stream": "MLLSIHDONRFUGEMNLIP"
+    },
+    {
+      "id": "LC1-M246",
+      "tier": "medium",
+      "stream": "GIODNFAUBTYNERWUOFL"
+    },
+    {
+      "id": "LC1-M247",
+      "tier": "medium",
+      "stream": "VOLTSYEVERALXITSMKA"
+    },
+    {
+      "id": "LC1-M248",
+      "tier": "medium",
+      "stream": "MIHDUEBDGASFRYEICDP"
+    },
+    {
+      "id": "LC1-M249",
+      "tier": "medium",
+      "stream": "BRDSIGHNPUSSBMOCWSG"
+    },
+    {
+      "id": "LC1-M250",
+      "tier": "medium",
+      "stream": "DSREHTNEFEDUMDBPASH"
+    },
+    {
+      "id": "LC1-H001",
+      "tier": "hard",
+      "stream": "LPSLOFBUFRCSEHKLDAC"
+    },
+    {
+      "id": "LC1-H002",
+      "tier": "hard",
+      "stream": "DCSISMNHYUGCKPIHEYV"
+    },
+    {
+      "id": "LC1-H003",
+      "tier": "hard",
+      "stream": "TPSTUSMCMOBKTSEUXCD"
+    },
+    {
+      "id": "LC1-H004",
+      "tier": "hard",
+      "stream": "EMMOUPEHDLBOLEUMLKG"
+    },
+    {
+      "id": "LC1-H005",
+      "tier": "hard",
+      "stream": "ELUDEHKCISRDDUYMRPS"
+    },
+    {
+      "id": "LC1-H006",
+      "tier": "hard",
+      "stream": "OLBDOFYNTIRLTKEWHCP"
+    },
+    {
+      "id": "LC1-H007",
+      "tier": "hard",
+      "stream": "HITAFVLLEYTUMHTNYOT"
+    },
+    {
+      "id": "LC1-H008",
+      "tier": "hard",
+      "stream": "NLSOASEMZGRINHUDSGD"
+    },
+    {
+      "id": "LC1-H009",
+      "tier": "hard",
+      "stream": "URLYCEUDAKLONEEZKLS"
+    },
+    {
+      "id": "LC1-H010",
+      "tier": "hard",
+      "stream": "CBIRKEWDCLIHOYPEBSI"
+    },
+    {
+      "id": "LC1-H011",
+      "tier": "hard",
+      "stream": "AHPLAFPUMEBLHOAIPSB"
+    },
+    {
+      "id": "LC1-H012",
+      "tier": "hard",
+      "stream": "KALNXITDAYARVHDEOEB"
+    },
+    {
+      "id": "LC1-H013",
+      "tier": "hard",
+      "stream": "CAOSLMDUPJONIYPUSLR"
+    },
+    {
+      "id": "LC1-H014",
+      "tier": "hard",
+      "stream": "TIFOMLDRELSHWYPIMLP"
+    },
+    {
+      "id": "LC1-H015",
+      "tier": "hard",
+      "stream": "RKYPOECXAFLMBILHEKU"
+    },
+    {
+      "id": "LC1-H016",
+      "tier": "hard",
+      "stream": "RHOSNOKSUPCYNOBJDLE"
+    },
+    {
+      "id": "LC1-H017",
+      "tier": "hard",
+      "stream": "HOPRMMIBAESSNHOYEML"
+    },
+    {
+      "id": "LC1-H018",
+      "tier": "hard",
+      "stream": "WKISIPDURSKOPECPRSU"
+    },
+    {
+      "id": "LC1-H019",
+      "tier": "hard",
+      "stream": "EEBMDTOHIBLLWEGURGS"
+    },
+    {
+      "id": "LC1-H020",
+      "tier": "hard",
+      "stream": "CLSYOKRCEDSTTUHDIQS"
+    },
+    {
+      "id": "LC1-H021",
+      "tier": "hard",
+      "stream": "AMSEZLNOOABKLYUSMOK"
+    },
+    {
+      "id": "LC1-H022",
+      "tier": "hard",
+      "stream": "AOLTTJINWGHAKEPDUPL"
+    },
+    {
+      "id": "LC1-H023",
+      "tier": "hard",
+      "stream": "MOAFYKNUGEERMHLUCGB"
+    },
+    {
+      "id": "LC1-H024",
+      "tier": "hard",
+      "stream": "IRCBHEWRSSOTUKAEMBX"
+    },
+    {
+      "id": "LC1-H025",
+      "tier": "hard",
+      "stream": "FSOORMLITBWREBPVEIK"
+    },
+    {
+      "id": "LC1-H026",
+      "tier": "hard",
+      "stream": "SORCUWELBPKUSLCGAKB"
+    },
+    {
+      "id": "LC1-H027",
+      "tier": "hard",
+      "stream": "UDIOACLHBUKNMFITAFK"
+    },
+    {
+      "id": "LC1-H028",
+      "tier": "hard",
+      "stream": "HFSECOMLDLUISMMRONK"
+    },
+    {
+      "id": "LC1-H029",
+      "tier": "hard",
+      "stream": "YDSUTKYCAILWHLABMUJ"
+    },
+    {
+      "id": "LC1-H030",
+      "tier": "hard",
+      "stream": "NPIPYHCEOSBPBUMLNSI"
+    },
+    {
+      "id": "LC1-H031",
+      "tier": "hard",
+      "stream": "SWERMENGIHUHSNFAXWI"
+    },
+    {
+      "id": "LC1-H032",
+      "tier": "hard",
+      "stream": "EGJDUNKCGESPMNOPKYU"
+    },
+    {
+      "id": "LC1-H033",
+      "tier": "hard",
+      "stream": "YBUHBLERTLWICYRKUSG"
+    },
+    {
+      "id": "LC1-H034",
+      "tier": "hard",
+      "stream": "SEPEHTKMOCUHRLLAYEX"
+    },
+    {
+      "id": "LC1-H035",
+      "tier": "hard",
+      "stream": "QITLUJSMKASXRBUCMPL"
+    },
+    {
+      "id": "LC1-H036",
+      "tier": "hard",
+      "stream": "EMOOSGCFITKRDEPPSGO"
+    },
+    {
+      "id": "LC1-H037",
+      "tier": "hard",
+      "stream": "YPUMLNLAHFLIMLHTOFB"
+    },
+    {
+      "id": "LC1-H038",
+      "tier": "hard",
+      "stream": "FOGYOPNXUSOTKDLASCK"
+    },
+    {
+      "id": "LC1-H039",
+      "tier": "hard",
+      "stream": "VEHLOILGKLANCXEORVI"
+    },
+    {
+      "id": "LC1-H040",
+      "tier": "hard",
+      "stream": "MLASLFXEMAWFSSOANUM"
+    },
+    {
+      "id": "LC1-H041",
+      "tier": "hard",
+      "stream": "OYEMNEUMICHAYNZVEDO"
+    },
+    {
+      "id": "LC1-H042",
+      "tier": "hard",
+      "stream": "UKSYMENVUERTXPIYSWL"
+    },
+    {
+      "id": "LC1-H043",
+      "tier": "hard",
+      "stream": "LHEECAGDLAGHFNIEUVJ"
+    },
+    {
+      "id": "LC1-H044",
+      "tier": "hard",
+      "stream": "NUKYFROPLIKALCHSUOM"
+    },
+    {
+      "id": "LC1-H045",
+      "tier": "hard",
+      "stream": "PPYULEKTLOYLDWISPOK"
+    },
+    {
+      "id": "LC1-H046",
+      "tier": "hard",
+      "stream": "EWHMCIPOYRWKISHMGYN"
+    },
+    {
+      "id": "LC1-H047",
+      "tier": "hard",
+      "stream": "SARSBFEAKXPCUOLEIYB"
+    },
+    {
+      "id": "LC1-H048",
+      "tier": "hard",
+      "stream": "PIWSSROPCOYMSDGEHYP"
+    },
+    {
+      "id": "LC1-H049",
+      "tier": "hard",
+      "stream": "GZKEENICURTKFEHCERT"
+    },
+    {
+      "id": "LC1-H050",
+      "tier": "hard",
+      "stream": "ILWSLESNMESYOFBEOEP"
+    },
+    {
+      "id": "LC1-H051",
+      "tier": "hard",
+      "stream": "MSSUTCKDASSFERVNEWY"
+    },
+    {
+      "id": "LC1-H052",
+      "tier": "hard",
+      "stream": "HRTIDUYLDELTHBIWPEZ"
+    },
+    {
+      "id": "LC1-H053",
+      "tier": "hard",
+      "stream": "IYPHPAUCKRBIEMVHARI"
+    },
+    {
+      "id": "LC1-H054",
+      "tier": "hard",
+      "stream": "UHPNCOODAHWIPCSGOKT"
+    },
+    {
+      "id": "LC1-H055",
+      "tier": "hard",
+      "stream": "LFYLIABJSEDTGEYIRVW"
+    },
+    {
+      "id": "LC1-H056",
+      "tier": "hard",
+      "stream": "DQUSAYNXCORULIDBYTO"
+    },
+    {
+      "id": "LC1-H057",
+      "tier": "hard",
+      "stream": "TARAIHJLTAMFILSBMUW"
+    },
+    {
+      "id": "LC1-H058",
+      "tier": "hard",
+      "stream": "SSIBAKLCJOWRGSEFGTN"
+    },
+    {
+      "id": "LC1-H059",
+      "tier": "hard",
+      "stream": "TFSASNCXOITETWLVIDY"
+    },
+    {
+      "id": "LC1-H060",
+      "tier": "hard",
+      "stream": "SRTSULAOMXENDVHISYS"
+    },
+    {
+      "id": "LC1-H061",
+      "tier": "hard",
+      "stream": "THBERMDWUSOVTYNIMHG"
+    },
+    {
+      "id": "LC1-H062",
+      "tier": "hard",
+      "stream": "CKPSELDSLOFUPFRSYIW"
+    },
+    {
+      "id": "LC1-H063",
+      "tier": "hard",
+      "stream": "YKCORJNAIGYMROECIHF"
+    },
+    {
+      "id": "LC1-H064",
+      "tier": "hard",
+      "stream": "MUSALKMIBSSPOUWLYGI"
+    },
+    {
+      "id": "LC1-H065",
+      "tier": "hard",
+      "stream": "NTECCSIKWOIEMMVOSEE"
+    },
+    {
+      "id": "LC1-H066",
+      "tier": "hard",
+      "stream": "FNSFILLGHUKCMLAWNLK"
+    },
+    {
+      "id": "LC1-H067",
+      "tier": "hard",
+      "stream": "ISTXYONLUSNLSORPPKE"
+    },
+    {
+      "id": "LC1-H068",
+      "tier": "hard",
+      "stream": "ISXEFRLCUABKLLIMYES"
+    },
+    {
+      "id": "LC1-H069",
+      "tier": "hard",
+      "stream": "TSTMUMPRLOCESYTFOUX"
+    },
+    {
+      "id": "LC1-H070",
+      "tier": "hard",
+      "stream": "SHPLUMOTTISAUMKPPOY"
+    },
+    {
+      "id": "LC1-H071",
+      "tier": "hard",
+      "stream": "OONCLGALXASOCHBPIWE"
+    },
+    {
+      "id": "LC1-H072",
+      "tier": "hard",
+      "stream": "NIIMSKWUNEINKRKADFS"
+    },
+    {
+      "id": "LC1-H073",
+      "tier": "hard",
+      "stream": "YEFRRIMSIPUKCNFIEAC"
+    },
+    {
+      "id": "LC1-H074",
+      "tier": "hard",
+      "stream": "OYGCITLUHRASHNKEWME"
+    },
+    {
+      "id": "LC1-H075",
+      "tier": "hard",
+      "stream": "RLSUHYNTMOFHOPAXCHE"
+    },
+    {
+      "id": "LC1-H076",
+      "tier": "hard",
+      "stream": "UDLGIYBODXNYEOLJBIT"
+    },
+    {
+      "id": "LC1-H077",
+      "tier": "hard",
+      "stream": "RTSSEFLMLUSMOSAFFDE"
+    },
+    {
+      "id": "LC1-H078",
+      "tier": "hard",
+      "stream": "CYIKINRCEFEABMWSESK"
+    },
+    {
+      "id": "LC1-H079",
+      "tier": "hard",
+      "stream": "GFUNIONCJSAKRSDERTH"
+    },
+    {
+      "id": "LC1-H080",
+      "tier": "hard",
+      "stream": "MRYMUKCENYOKBUSAJGA"
+    },
+    {
+      "id": "LC1-H081",
+      "tier": "hard",
+      "stream": "RECKIYPEPHMWUIPEQLO"
+    },
+    {
+      "id": "LC1-H082",
+      "tier": "hard",
+      "stream": "NICCOLAXHBSODJRWEEU"
+    },
+    {
+      "id": "LC1-H083",
+      "tier": "hard",
+      "stream": "EFTTHAGINEZSEYTSTAU"
+    },
+    {
+      "id": "LC1-H084",
+      "tier": "hard",
+      "stream": "CMHOPPEKCRHODSOASRR"
+    },
+    {
+      "id": "LC1-H085",
+      "tier": "hard",
+      "stream": "HBTRICMPLOUNECMKHAE"
+    },
+    {
+      "id": "LC1-H086",
+      "tier": "hard",
+      "stream": "NEPERHPKOOGRYSUMLTC"
+    },
+    {
+      "id": "LC1-H087",
+      "tier": "hard",
+      "stream": "LTIRLJEYPOMRXOFYNSI"
+    },
+    {
+      "id": "LC1-H088",
+      "tier": "hard",
+      "stream": "LKYSUHPHMEGENPSPOES"
+    },
+    {
+      "id": "LC1-H089",
+      "tier": "hard",
+      "stream": "UOSPFPAULRIBEVFEDTS"
+    },
+    {
+      "id": "LC1-H090",
+      "tier": "hard",
+      "stream": "PEHOFLDKAWINVSSAEXD"
+    },
+    {
+      "id": "LC1-H091",
+      "tier": "hard",
+      "stream": "ERNICGOYLOZTDSISUPW"
+    },
+    {
+      "id": "LC1-H092",
+      "tier": "hard",
+      "stream": "SCUSPKHOCDOKWOFSODT"
+    },
+    {
+      "id": "LC1-H093",
+      "tier": "hard",
+      "stream": "LFHSUIKCLSEFLNOYACS"
+    },
+    {
+      "id": "LC1-H094",
+      "tier": "hard",
+      "stream": "KSCOJGLNUKHORFTXEDB"
+    },
+    {
+      "id": "LC1-H095",
+      "tier": "hard",
+      "stream": "CIMHEMPYLORIFFPTURM"
+    },
+    {
+      "id": "LC1-H096",
+      "tier": "hard",
+      "stream": "INYHSCWEIMHOLOSCKMU"
+    },
+    {
+      "id": "LC1-H097",
+      "tier": "hard",
+      "stream": "SERTKGIWCNSEPZEWSIB"
+    },
+    {
+      "id": "LC1-H098",
+      "tier": "hard",
+      "stream": "YETPTKUNCSHOYRGNEWK"
+    },
+    {
+      "id": "LC1-H099",
+      "tier": "hard",
+      "stream": "ACWHKESOLLBRIMBCASI"
+    },
+    {
+      "id": "LC1-H100",
+      "tier": "hard",
+      "stream": "GNLISHMCEOOBLRLUFIG"
+    }
+  ]
+}
