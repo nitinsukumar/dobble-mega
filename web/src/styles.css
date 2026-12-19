@@ -164,6 +164,10 @@ h3 { font-size: 17px; font-weight: 600; }
 .card.mono use:not(.sym-ol) { filter: url(#glint-mono); }
 /* url() not drop-shadow(): Safari ignores CSS filter functions on SVG elements */
 .card .face { filter: url(#glint-shadow); }
+/* the spinning group would drag the shadow round and repaint it every frame; the outline carries the look */
+.card.spin .face { filter: none; }
+/* let the outline stroke spill past a symbol's 32x32 viewport */
+symbol { overflow: visible; }
 .card.spin .face { animation: spin 48s linear infinite; transform-origin: 0 0; }
 .card.spin.rev .face { animation-direction: reverse; animation-duration: 56s; }
 @keyframes spin { to { transform: rotate(360deg); } }

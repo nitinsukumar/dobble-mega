@@ -22,8 +22,8 @@ document.body.insertAdjacentHTML(
         <feFuncB type="gamma" amplitude="0.95" exponent="1.35" offset="0"/>
       </feComponentTransfer>
     </filter>
-    <filter id="glint-shadow" x="-5%" y="-5%" width="110%" height="115%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="0.8" stdDeviation="0.7" flood-color="#141a55" flood-opacity="0.3"/>
+    <filter id="glint-shadow" x="-10%" y="-10%" width="120%" height="125%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.8" stdDeviation="1.6" flood-color="#141a55" flood-opacity="0.3"/>
     </filter>
   </svg>`,
 );

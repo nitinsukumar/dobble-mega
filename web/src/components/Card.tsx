@@ -6,9 +6,10 @@ export { CHAOS };
 
 /** symbols live in a circle of this radius inside the 200-unit card */
 const INNER = 92;
-/** outline colour and width: ~1.5 card units on a mid-size (40-unit) glyph, never under 0.8 */
+/** outline colour and width. The underlay is painted under the glyph, so only the outer half of its stroke shows:
+ *  stroke = 2 x the visible band, which is ~1.5 card units on a mid-size (40-unit) glyph, never under 0.8 */
 const OUTLINE = '#1b1f3b';
-const outlineWidth = (side: number) => Math.max(0.8, (1.5 * side) / 40) * (32 / side);
+const outlineWidth = (side: number) => 2 * Math.max(0.8, (1.5 * side) / 40) * (32 / side);
 
 export interface CardProps {
   symbols: readonly number[];
