@@ -13,6 +13,8 @@ import { layoutCard, CHAOS, cardSeed } from './layout.ts';
 
 export const PRIOR = 5;
 export const MIN_SAMPLES = 3;
+/** current-set speed rounds a deck needs before symbol and layout advice covers it */
+export const MIN_DECK_ROUNDS = 20;
 /** rounds needed before the coach has much to say */
 export const COACH_READY_ROUNDS = 60;
 
@@ -64,6 +66,8 @@ export interface Bucket {
 export interface Coach {
   rounds: number;
   speedRounds: number;
+  /** speed rounds on the current symbol set: what the symbol and layout advice is built from */
+  currentSpeedRounds: number;
   ready: boolean;
   /** median ms to find a match, per deck, from rounds you won */
   pace: Partial<Record<DeckId, number>>;
@@ -102,23 +106,34 @@ export function buildCoach(rows: RoundRow[]): Coach {
   const pace: Coach['pace'] = {};
   for (const [deck, list] of byDeck) if (list.length >= 5) pace[deck] = Math.round(median(list.slice(-200)));
 
-  const logBase = new Map<DeckId, number>();
-  for (const deck of new Set(speed.map((r) => r.deck))) {
-    // Mean of log times, so faster and slower balance around "usual" even when
-    // a handful of very slow rounds skew the distribution.
-    const logs = speed.filter((r) => r.deck === deck).map((r) => Math.log(r.ms));
-    logBase.set(deck, logs.reduce((a, b) => a + b, 0) / logs.length);
-  }
+  const baseOf = (list: RoundRow[]) => {
+    const m = new Map<DeckId, number>();
+    for (const deck of new Set(list.map((r) => r.deck))) {
+      // Mean of log times, so faster and slower balance around "usual" even when
+      // a handful of very slow rounds skew the distribution.
+      const logs = list.filter((r) => r.deck === deck).map((r) => Math.log(r.ms));
+      m.set(deck, logs.reduce((a, b) => a + b, 0) / logs.length);
+    }
+    return m;
+  };
+  const logBase = baseOf(speed);
   const resid = (r: RoundRow) => Math.log(r.ms) - logBase.get(r.deck)!;
 
-  // Symbol- and layout-specific advice only trusts rounds from the current set.
-  const current = speed.filter((r) => r.symset === SYMBOL_SET);
+  // Symbol- and layout-specific advice only trusts rounds from the current set, measured
+  // against a baseline from those rounds alone (a new layout shifts everyone's speed).
+  // A deck with too few current-set rounds gets no advice yet.
+  const currentAll = speed.filter((r) => r.symset === SYMBOL_SET);
+  const deckCount = new Map<DeckId, number>();
+  for (const r of currentAll) deckCount.set(r.deck, (deckCount.get(r.deck) ?? 0) + 1);
+  const current = currentAll.filter((r) => deckCount.get(r.deck)! >= MIN_DECK_ROUNDS);
+  const curBase = baseOf(current);
+  const curResid = (r: RoundRow) => Math.log(r.ms) - curBase.get(r.deck)!;
 
   // Per symbol.
   const sym = new Map<number, { sum: number; n: number; ms: number }>();
   for (const r of current) {
     const s = sym.get(r.target) ?? { sum: 0, n: 0, ms: 0 };
-    s.sum += resid(r);
+    s.sum += curResid(r);
     s.n++;
     s.ms += r.ms;
     sym.set(r.target, s);
@@ -132,7 +147,7 @@ export function buildCoach(rows: RoundRow[]): Coach {
   const bucketize = (defs: { key: string; label: string; test: (r: RoundRow) => boolean }[]): Bucket[] =>
     defs.map((d) => {
       const rs = current.filter(d.test);
-      const sum = rs.reduce((a, r) => a + resid(r), 0);
+      const sum = rs.reduce((a, r) => a + curResid(r), 0);
       return { key: d.key, label: d.label, n: rs.length, slower: rs.length ? asFraction(shrink(sum, rs.length)) : 0 };
     });
   const size = bucketize([
@@ -178,7 +193,8 @@ export function buildCoach(rows: RoundRow[]): Coach {
   return {
     rounds: rows.length,
     speedRounds: speed.length,
-    ready: speed.length >= COACH_READY_ROUNDS,
+    currentSpeedRounds: currentAll.length,
+    ready: currentAll.length >= COACH_READY_ROUNDS,
     pace,
     weakest,
     strongest,

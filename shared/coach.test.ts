@@ -155,3 +155,30 @@ test('an all-old-set history gives empty symbol lists and empty buckets', () => 
   assert.equal(c.rounds, 80);
   assert.equal(c.speedRounds, 80);
 });
+
+test('a uniformly faster new layout does not shift current-set symbol advice', () => {
+  const mk = (symset: number, target: number, ms: number, n: number) =>
+    rows([{ target, ms, n }]).map((r) => ({ ...r, symset }));
+  // Old set: everything 30% slower. New set: symbols 1-5 average (2000 ms), 6 and 7 genuinely slower.
+  const old = [1, 2, 3, 4, 5].flatMap((t) => mk(1, t, 2600, 20));
+  const now = [...[1, 2, 3, 4, 5].flatMap((t) => mk(SYMBOL_SET, t, 2000, 20)), ...mk(SYMBOL_SET, 6, 3200, 6), ...mk(SYMBOL_SET, 7, 3200, 6)];
+  const c = buildCoach([...old, ...now]);
+  assert.deepEqual(c.weakest.map((w) => w.symbol).sort(), [6, 7]);
+  assert.equal(c.strongest.length, 0, 'average symbols are not labelled strong');
+  assert.ok(c.size.every((b) => b.slower > -0.5));
+});
+
+test('ready and the matches-needed count follow current-set rounds, and thin decks get no advice', () => {
+  const old = rows([{ target: 1, ms: 2000, n: 90 }]).map((r) => ({ ...r, symset: 1 }));
+  const c = buildCoach(old);
+  assert.equal(c.ready, false);
+  assert.equal(c.speedRounds, 90);
+  assert.equal(c.currentSpeedRounds, 0);
+  const some = rows([{ target: 1, ms: 2000, n: 10 }, { target: 2, ms: 4000, n: 10 }]).slice(0, 19);
+  const thin = buildCoach(some);
+  assert.deepEqual(thin.weakest, []);
+  assert.ok(thin.size.every((b) => b.n === 0), 'under 20 current-set rounds on the deck: no layout advice');
+  assert.equal(thin.currentSpeedRounds, 19);
+  const full = buildCoach(rows([{ target: 1, ms: 2000, n: 60 }]));
+  assert.equal(full.ready, true);
+});

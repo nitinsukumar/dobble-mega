@@ -142,7 +142,7 @@ export function Coach() {
   const paces = (Object.keys(DECKS) as DeckId[]).filter((d) => data.pace[d]);
 
   if (!data.ready) {
-    const have = data.speedRounds;
+    const have = data.currentSpeedRounds;
     return (
       <section className="panel stack">
         <h2>Your coach is warming up</h2>

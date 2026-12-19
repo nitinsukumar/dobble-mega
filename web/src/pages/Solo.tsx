@@ -212,7 +212,7 @@ export function Solo() {
     );
   }
 
-  const coachNeeds = coach ? Math.max(0, COACH_READY_ROUNDS - coach.speedRounds) : null;
+  const coachNeeds = coach ? Math.max(0, COACH_READY_ROUNDS - coach.currentSpeedRounds) : null;
 
   return (
     <Page>
