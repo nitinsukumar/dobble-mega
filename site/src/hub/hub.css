@@ -59,6 +59,11 @@ body { --bg: #eef1ee; --fg: #1b2224; background: var(--bg); }
 .tile-pocket p { color: #6a6157; }
 .tile-pocket .tile-status { color: #b3400f; font-weight: 700; }
 .tile-pocket .tile-go { background: #b3400f; color: #fff; }
+.tile-lastcall { background: #ecdcc0; color: #231a12; border: 2px solid #231a12; }
+.tile-lastcall h2 { font-family: 'Roboto Slab Variable', Georgia, serif; font-weight: 900; letter-spacing: -0.02em; }
+.tile-lastcall p { color: #5b4a39; }
+.tile-lastcall .tile-status { color: #231a12; font-weight: 700; }
+.tile-lastcall .tile-go { background: #231a12; color: #f4e9d5; }
 
 .hub-foot { padding: 18px clamp(18px, 5vw, 56px) max(22px, env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 

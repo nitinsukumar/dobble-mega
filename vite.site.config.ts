@@ -15,11 +15,11 @@ export default defineConfig({
     outDir: '../dist-site',
     emptyOutDir: true,
     target: 'es2022',
-    rollupOptions: { input: { main: resolve('site/index.html'), case: resolve('site/case/index.html'), admin: resolve('site/admin/index.html'), handoff: resolve('site/handoff/index.html'), pocket: resolve('site/pocket/index.html') } },
+    rollupOptions: { input: { main: resolve('site/index.html'), case: resolve('site/case/index.html'), admin: resolve('site/admin/index.html'), handoff: resolve('site/handoff/index.html'), pocket: resolve('site/pocket/index.html'), lastcall: resolve('site/lastcall/index.html') } },
   },
   server: {
     port: 5174,
     host: true,
-    proxy: { '/glint/api': { target: API }, '/case/api': { target: API }, '/handoff/api': { target: API }, '/pocket/api': { target: API }, '/pocket/ws': { target: API, ws: true } },
+    proxy: { '/glint/api': { target: API }, '/case/api': { target: API }, '/handoff/api': { target: API }, '/pocket/api': { target: API }, '/pocket/ws': { target: API, ws: true }, '/lastcall/api': { target: API }, '/lastcall/ws': { target: API, ws: true } },
   },
 });
