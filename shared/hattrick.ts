@@ -7,11 +7,12 @@
  * which would make the three matches one symbol; those deals are skipped.
  */
 import { deckCards, sharedSymbol, type DeckId } from './deck.ts';
+import { WRONG_PENALTY_MS } from './game.ts';
 import { rng } from './rng.ts';
 
 export const HATTRICK_MS = 60_000;
 export const HATTRICK_BONUS_MS = 3000;
-export const HATTRICK_LOCK_MS = 800;
+export const HATTRICK_LOCK_MS = WRONG_PENALTY_MS;
 /** pause after a cleared deal, so the last match can be seen */
 export const HATTRICK_CLEAR_MS = 450;
 export const HATTRICK_COUNTDOWN_MS = 3000;
@@ -118,6 +119,7 @@ export function tapHatTrick(s: HatTrickState, symbol: number, now: number): TapR
     s.wrong++;
     s.wrongSymbols.push(symbol);
     s.lockedUntil = now + HATTRICK_LOCK_MS;
+    s.endsAt = Math.max(now, s.endsAt - WRONG_PENALTY_MS);
     return 'wrong';
   }
   pair.found = true;

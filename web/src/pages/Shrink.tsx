@@ -63,6 +63,9 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
           </div>
         </div>
         <div className="roundinfo">Size {Math.round(scale * 100)}%</div>
+        <div className="cardtimer" aria-hidden="true" title="Every match shrinks the symbols.">
+          <i style={{ transform: `scaleX(${cardLeft / SHRINK_CARD_MS})` }} className={cardLeft < 3000 ? 'low' : ''} />
+        </div>
       </div>
 
       <div className="table">
@@ -70,16 +73,11 @@ export function ShrinkGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
           <Card className={g.cleared === 'timeout' ? 'shake' : 'card-enter'} slot="centre" label="Centre card" {...props(g.cards[1])} />
         </div>
         <div className="slot mine" key={`m${g.draw}`}>
-          <Card className="card-enter" slot="mine" label="Your card" {...props(g.cards[0])} />
+          <Card className="mine card-enter" slot="mine" label="Your card" {...props(g.cards[0])} />
         </div>
       </div>
 
-      <div className="game-bottom">
-        <div className="cardtimer" aria-hidden="true">
-          <i style={{ transform: `scaleX(${cardLeft / SHRINK_CARD_MS})` }} className={cardLeft < 3000 ? 'low' : ''} />
-        </div>
-        <span className="muted small">{g.cleared === 'timeout' ? 'Too slow: a life gone.' : 'Every match shrinks the symbols.'}</span>
-      </div>
+      <span className="sr-only" aria-live="polite">{g.cleared === 'timeout' ? 'Too slow: a life gone.' : ''}</span>
 
       <Countdown count={count} />
 

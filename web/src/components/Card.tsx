@@ -6,8 +6,10 @@ export { CHAOS };
 
 /** symbols live in a circle of this radius inside the 200-unit card */
 const INNER = 92;
-/** a glyph's square side relative to its bounding-circle diameter */
-const GLYPH = 1.0;
+/** outline colour and width. The underlay is painted under the glyph, so only the outer half of its stroke shows:
+ *  stroke = 2 x the visible band, which is ~1.5 card units on a mid-size (40-unit) glyph, never under 0.8 */
+const OUTLINE = '#1b1f3b';
+const outlineWidth = (side: number) => 2 * Math.max(0.8, (1.5 * side) / 40) * (32 / side);
 
 export interface CardProps {
   symbols: readonly number[];
@@ -48,7 +50,8 @@ export const Card = memo(function Card(props: CardProps) {
           {placed.map((p) => {
             const full = p.r * INNER;
             const r = full * (props.scale ?? 1);
-            const side = r * 2 * GLYPH;
+            const side = p.half * INNER * 2 * (props.scale ?? 1);
+            const ow = outlineWidth(side);
             const x = p.x * INNER;
             const y = p.y * INNER;
             const state = props.hit === p.symbol || props.hits?.includes(p.symbol) ? 'hit' : props.bad === p.symbol ? 'bad' : '';
@@ -82,10 +85,22 @@ export const Card = memo(function Card(props: CardProps) {
               >
                 <circle
                   className="halo"
-                  r={r + 3}
+                  r={p.r * INNER * (props.scale ?? 1) + 3}
                   style={state === 'hit' && props.hitColor ? { stroke: props.hitColor, fill: 'transparent' } : undefined}
                 />
                 <g transform={`rotate(${p.rot})`}>
+                  <use
+                    className="sym-ol"
+                    href={`#g${p.symbol}`}
+                    x={-side / 2}
+                    y={-side / 2}
+                    width={side}
+                    height={side}
+                    stroke={OUTLINE}
+                    strokeWidth={ow}
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
+                  />
                   <use href={`#g${p.symbol}`} x={-side / 2} y={-side / 2} width={side} height={side} />
                 </g>
                 {/* never smaller than half the full size, so a tiny symbol is still easy to tap */}

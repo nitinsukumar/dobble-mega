@@ -130,7 +130,9 @@ export interface GameState {
 
 export const COUNTDOWN_MS = 3000;
 export const REVEAL_MS = 750;
-export const WRONG_LOCK_MS = 1000;
+/** a wrong tap locks the tapper out for this long, and in solo timed games costs this much clock */
+export const WRONG_PENALTY_MS = 1000;
+export const WRONG_LOCK_MS = WRONG_PENALTY_MS;
 export const FREEZE_MS = 1600;
 export const STREAK_FOR_REWARD = 3;
 export const MAX_FREEZES = 2;
@@ -223,7 +225,8 @@ export function findPlayer(state: GameState, id: string): PlayerState {
 
 export type ClaimResult =
   | { kind: 'win'; reactionMs: number; earnedFreeze: boolean; bonusMs: number }
-  | { kind: 'wrong'; lockMs: number }
+  /** penaltyMs is the clock time actually removed (0 when none) */
+  | { kind: 'wrong'; lockMs: number; penaltyMs: number }
   | { kind: 'ignored'; reason: 'not-playing' | 'stale' | 'locked' | 'frozen' };
 
 /**
@@ -244,7 +247,14 @@ export function claim(state: GameState, playerId: string, symbol: number, round:
     p.streak = 0;
     p.wrong++;
     if (p.roundWrong.length < 12) p.roundWrong.push(symbol);
-    return { kind: 'wrong', lockMs: WRONG_LOCK_MS };
+    // Solo Sprint only: a shared multiplayer clock is never reduced.
+    let penaltyMs = 0;
+    if (state.config.mode === 'sprint' && state.players.filter((x) => !x.bot).length === 1) {
+      const next = Math.max(now, state.endsAt - WRONG_PENALTY_MS);
+      penaltyMs = state.endsAt - next;
+      state.endsAt = next;
+    }
+    return { kind: 'wrong', lockMs: WRONG_LOCK_MS, penaltyMs };
   }
 
   const reactionMs = Math.max(0, now - state.roundStartedAt);

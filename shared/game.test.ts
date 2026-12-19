@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGame, claim, tick, useFreeze, targetFor, standings, cardSymbols,
-  COUNTDOWN_MS, REVEAL_MS, WRONG_LOCK_MS, FREEZE_MS, SPRINT_STREAK_BONUS_MS,
-  type GameConfig,
+  COUNTDOWN_MS, REVEAL_MS, WRONG_LOCK_MS, WRONG_PENALTY_MS, FREEZE_MS, SPRINT_STREAK_BONUS_MS,
+  type GameConfig, type PlayerInit,
 } from './game.ts';
 import { layoutCard } from './layout.ts';
 import { deckCards, DECK_IDS } from './deck.ts';
@@ -11,7 +11,7 @@ import { deckCards, DECK_IDS } from './deck.ts';
 const base: GameConfig = { mode: 'rush', deck: 'mega', modifiers: { mono: false, spin: false }, rounds: 5, sprintMs: 60000, seed: 42 };
 const two = [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Bo' }];
 
-function started(config = base, players = two) {
+function started(config = base, players: PlayerInit[] = two) {
   const g = createGame(config, players, 0);
   tick(g, COUNTDOWN_MS);
   assert.equal(g.phase, 'playing');
@@ -109,4 +109,79 @@ test('every card of every deck lays out without overlaps', () => {
           assert.ok(Math.hypot(placed[a].x - placed[b].x, placed[a].y - placed[b].y) >= placed[a].r + placed[b].r);
     });
   }
+});
+
+// --- a wrong tap costs one second (Sprint, solo only) ---
+
+const sprintCfg: GameConfig = { ...base, mode: 'sprint', sprintMs: 30_000 };
+const wrongFor = (g: ReturnType<typeof started>, id: string) => {
+  const p = g.players.find((x) => x.id === id)!;
+  return cardSymbols(g, p.card).find((s) => s !== targetFor(g, id))!;
+};
+
+test('the wrong-tap penalty and every lock are one second', () => {
+  assert.equal(WRONG_PENALTY_MS, 1000);
+  assert.equal(WRONG_LOCK_MS, WRONG_PENALTY_MS);
+});
+
+test('solo Sprint: a wrong tap takes one second off the clock', () => {
+  const g = started(sprintCfg, [{ id: 'a', name: 'Ada' }]);
+  const now = COUNTDOWN_MS + 5000;
+  g.endsAt = now + 30_000;
+  const res = claim(g, 'a', wrongFor(g, 'a'), 1, now);
+  assert.deepEqual(res, { kind: 'wrong', lockMs: 1000, penaltyMs: 1000 });
+  assert.equal(g.endsAt, now + 29_000);
+});
+
+test('solo Sprint with bots still counts as solo', () => {
+  const g = started(sprintCfg, [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Bot', bot: 'normal' }]);
+  const now = COUNTDOWN_MS + 5000;
+  g.endsAt = now + 30_000;
+  const res = claim(g, 'a', wrongFor(g, 'a'), 1, now);
+  assert.equal(res.kind === 'wrong' && res.penaltyMs, 1000);
+  assert.equal(g.endsAt, now + 29_000);
+});
+
+test('solo Sprint with under a second left: clock hits zero and the next tick ends the game', () => {
+  const g = started(sprintCfg, [{ id: 'a', name: 'Ada' }]);
+  const now = COUNTDOWN_MS + 5000;
+  g.endsAt = now + 400;
+  const res = claim(g, 'a', wrongFor(g, 'a'), 1, now);
+  assert.deepEqual(res, { kind: 'wrong', lockMs: 1000, penaltyMs: 400 });
+  assert.equal(g.endsAt, now);
+  tick(g, now);
+  assert.equal(g.phase, 'over');
+});
+
+test('multiplayer Sprint: the shared clock is never reduced', () => {
+  const g = started(sprintCfg, two);
+  const now = COUNTDOWN_MS + 5000;
+  g.endsAt = now + 30_000;
+  const res = claim(g, 'a', wrongFor(g, 'a'), 1, now);
+  assert.deepEqual(res, { kind: 'wrong', lockMs: 1000, penaltyMs: 0 });
+  assert.equal(g.endsAt, now + 30_000);
+});
+
+test('Rush and Training: a wrong tap locks for a second and takes no time', () => {
+  for (const mode of ['rush', 'training'] as const) {
+    const g = started({ ...base, mode }, [{ id: 'a', name: 'Ada' }]);
+    const res = claim(g, 'a', wrongFor(g, 'a'), 1, COUNTDOWN_MS + 500);
+    assert.deepEqual(res, { kind: 'wrong', lockMs: 1000, penaltyMs: 0 }, mode);
+    assert.equal(g.endsAt, 0, mode);
+  }
+});
+
+test('a wrong tap in the countdown or the reveal pause costs nothing', () => {
+  const g = createGame(sprintCfg, [{ id: 'a', name: 'Ada' }], 0);
+  const ends = g.endsAt;
+  const w = wrongFor(g as ReturnType<typeof started>, 'a');
+  assert.equal(claim(g, 'a', w, 1, 1000).kind, 'ignored');
+  assert.equal(g.endsAt, ends);
+  tick(g, COUNTDOWN_MS);
+  const t = COUNTDOWN_MS + 1000;
+  assert.equal(claim(g, 'a', targetFor(g, 'a'), 1, t).kind, 'win');
+  const endsAfterWin = g.endsAt;
+  assert.equal(g.phase, 'reveal');
+  assert.equal(claim(g, 'a', w, 1, t + 100).kind, 'ignored');
+  assert.equal(g.endsAt, endsAfterWin);
 });

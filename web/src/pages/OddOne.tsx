@@ -35,7 +35,7 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
 
   return (
     <div className="game">
-      <div className="game-top">
+      <div className="game-top" title="Three cards share a symbol. Tap the one that doesn’t.">
         <LeaveButton onExit={onExit} />
         <div className="players">
           <div className="pchip me" style={{ ['--pc' as string]: 'var(--glint)' }}>
@@ -85,11 +85,9 @@ export function OddOneGame({ deck, mono, onExit }: { deck: DeckId; mono: boolean
         })}
       </div>
 
-      <div className="game-bottom">
-        <span className="muted small" aria-live="polite">
-          {solved ? `They all had the ${SYMBOL_LABELS[g.shared].toLowerCase()}.` : 'Three cards share a symbol. Tap the one that doesn’t.'}
-        </span>
-      </div>
+      <span className="sr-only" aria-live="polite">
+        {solved ? `They all had the ${SYMBOL_LABELS[g.shared].toLowerCase()}.` : ''}
+      </span>
 
       <Countdown count={count} />
 
