@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:site": "vite build -c vite.site.config.ts",
     "dev:site": "vite -c vite.site.config.ts",
-    "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts"
+    "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts",
+    "lastcall:verify": "python3 lastcall-kit/qa/verify.py"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
