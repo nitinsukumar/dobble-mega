@@ -239,10 +239,10 @@ symbol { overflow: visible; }
   display: flex; align-items: center; justify-content: center; gap: var(--gap);
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   /* side by side: half the width, but no taller than the table; 12px leaves room for the ring and shadow */
-  --card: calc(min((100cqw - var(--gap)) / 2, 100cqh) - 12px);
+  --card-size: calc(min((100cqw - var(--gap)) / 2, 100cqh) - 12px);
 }
 .table .slot { position: relative; display: flex; align-items: center; justify-content: center; }
-.table .card { width: var(--card); }
+.table .card { width: var(--card-size); }
 .mine-tag {
   position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); z-index: 3; pointer-events: none;
   padding: 2px 12px; border-radius: 999px; background: var(--glint); color: var(--ink);
@@ -252,7 +252,7 @@ symbol { overflow: visible; }
 .mine-tag.gone { opacity: 0; }
 /* stacked: full width, but no taller than half the table */
 @media (max-aspect-ratio: 1/1) {
-  .table { flex-direction: column; --card: calc(min(100cqw, (100cqh - var(--gap)) / 2) - 12px); }
+  .table { flex-direction: column; --card-size: calc(min(100cqw, (100cqh - var(--gap)) / 2) - 12px); }
 }
 .links { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: visible; }
 .links path { fill: none; stroke: var(--glint); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 8px rgba(255, 200, 58, 0.8)); }
@@ -380,19 +380,29 @@ symbol { overflow: visible; }
 
 /* ---------- hat-trick ---------- */
 /* three in a row, each a third of the width or the full height; stacked on a portrait screen, two over one */
-.table.hat { --card: calc(min((100cqw - 2 * var(--gap)) / 3, 100cqh) - 12px); }
+.table.hat { --card-size: calc(min((100cqw - 2 * var(--gap)) / 3, 100cqh) - 12px); }
 .table.hat .card.cleared { animation: cleared 0.45s ease; }
 @keyframes cleared { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--glint), 0 24px 50px rgba(5, 8, 40, 0.55); } }
 @media (max-aspect-ratio: 1/1) {
-  .table.hat { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: center; align-items: center; --card: calc(min((100cqw - var(--gap)) / 2, (100cqh - var(--gap)) / 2) - 12px); }
+  .table.hat { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: center; align-items: center; --card-size: calc(min((100cqw - var(--gap)) / 2, (100cqh - var(--gap)) / 2) - 12px); }
   .table.hat .slot:nth-child(3) { grid-column: 1 / -1; }
+}
+/* tall and narrow: one column of three beats two-over-one once the table is more than 1.5x as tall as wide
+   (cards (H-2gap)/3 vs (W-gap)/2); the bar takes 52px, so 5/8 of the screen is the practical switch */
+@media (max-aspect-ratio: 5/8) {
+  .table.hat { grid-template-columns: 1fr; --card-size: calc(min(100cqw, (100cqh - 2 * var(--gap)) / 3) - 12px); }
 }
 @media (prefers-reduced-motion: reduce) { .card-back, .table.hat .card.cleared { animation: none; } }
 
 /* ---------- odd one out ---------- */
-.table.odd { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; justify-items: center; --card: calc(min((100cqw - var(--gap)) / 2, (100cqh - var(--gap)) / 2) - 12px); }
+.table.odd { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; justify-items: center; --card-size: calc(min((100cqw - var(--gap)) / 2, (100cqh - var(--gap)) / 2) - 12px); }
 .odd-slot { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; border-radius: 50%; touch-action: manipulation; }
 .odd-slot:focus-visible { outline: 3px solid var(--glint); outline-offset: 4px; }
+/* very wide: a row of four beats 2x2 once the table is more than 2x as wide as tall
+   (cards (W-3gap)/4 vs (H-gap)/2); with the 52px bar that is about 9/5 of the screen */
+@media (min-aspect-ratio: 9/5) {
+  .table.odd { grid-template-columns: repeat(4, auto); --card-size: calc(min((100cqw - 3 * var(--gap)) / 4, 100cqh) - 12px); }
+}
 .table.odd .card.odd-pick { animation: cleared 0.5s ease; box-shadow: 0 0 0 6px var(--glint), 0 24px 50px rgba(5, 8, 40, 0.55); }
 
 /* ---------- shrink ---------- */
