@@ -9,8 +9,8 @@ document.body.insertAdjacentHTML('afterbegin', sprite);
 
 // Greyscale twist. An SVG filter rather than CSS grayscale(), because Safari
 // ignores CSS filter functions on SVG elements. It turns each symbol grey,
-// darkens pale ones so they don't fade into the card, and adds a thin dark
-// outline so the shape carries the match.
+// and darkens pale ones so they don't fade into the card. The dark outline
+// comes from each symbol's underlay in Card, which this filter skips.
 document.body.insertAdjacentHTML(
   'afterbegin',
   `<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -21,10 +21,9 @@ document.body.insertAdjacentHTML(
         <feFuncG type="gamma" amplitude="0.95" exponent="1.35" offset="0"/>
         <feFuncB type="gamma" amplitude="0.95" exponent="1.35" offset="0"/>
       </feComponentTransfer>
-      <feMorphology in="SourceAlpha" operator="dilate" radius="0.7" result="spread"/>
-      <feFlood flood-color="#2a2f4a"/>
-      <feComposite in2="spread" operator="in" result="edge"/>
-      <feMerge><feMergeNode in="edge"/><feMergeNode in="toned"/></feMerge>
+    </filter>
+    <filter id="glint-shadow" x="-5%" y="-5%" width="110%" height="115%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.8" stdDeviation="0.7" flood-color="#141a55" flood-opacity="0.3"/>
     </filter>
   </svg>`,
 );
