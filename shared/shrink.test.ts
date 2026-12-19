@@ -72,15 +72,27 @@ test('matchTimes still records the real time taken, and penaltyMs resets on the 
   assert.equal(s.penaltyMs, 0);
 });
 
-test('a penalty past the remaining card time times the card out on the next tick', () => {
+test('a penalty past the remaining card time clears the card for one life, not two', () => {
   const s = createShrink('mega', 9, 0);
   tickShrink(s, s.startedAt);
   const t = s.dealtAt + SHRINK_CARD_MS - 400;
   assert.equal(tapShrink(s, shrinkWrong(s), t), 'wrong');
   assert.equal(s.lives, 2);
-  tickShrink(s, t);
   assert.equal(s.cleared, 'timeout');
-  assert.equal(s.lives, 1);
+  assert.equal(s.clearedAt, t);
+  tickShrink(s, t + 10);
+  assert.equal(s.lives, 2, 'the timeout does not cost another life');
+  tickShrink(s, t + SHRINK_CLEAR_MS);
+  assert.equal(s.cleared, null, 'next pair dealt');
+  assert.equal(s.lives, 2);
+});
+
+test('a plain timeout, with no penalty involved, still costs a life', () => {
+  const s = createShrink('mega', 9, 0);
+  tickShrink(s, s.startedAt);
+  tickShrink(s, s.dealtAt + SHRINK_CARD_MS);
+  assert.equal(s.cleared, 'timeout');
+  assert.equal(s.lives, 2);
 });
 
 test('a wrong tap in the countdown or the clear pause costs nothing', () => {

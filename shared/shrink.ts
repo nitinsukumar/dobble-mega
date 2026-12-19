@@ -86,8 +86,7 @@ export function tickShrink(s: ShrinkState, now: number): ShrinkState {
   }
   const due = s.dealtAt + SHRINK_CARD_MS - s.penaltyMs;
   if (now >= due) {
-    // A penalty can pull the deadline into the past; show the timeout from now, not from then.
-    s.clearedAt = s.penaltyMs ? now : due;
+    s.clearedAt = due;
     s.cleared = 'timeout';
     loseLife(s, now);
   }
@@ -105,6 +104,12 @@ export function tapShrink(s: ShrinkState, symbol: number, now: number): 'match' 
     s.lockedUntil = now + SHRINK_LOCK_MS;
     s.penaltyMs += WRONG_PENALTY_MS;
     loseLife(s, now);
+    // The penalty can take the card past its deadline. That one mistake already cost
+    // its life, so the card ends here as a timeout without costing a second.
+    if (s.phase === 'playing' && now >= s.dealtAt + SHRINK_CARD_MS - s.penaltyMs) {
+      s.clearedAt = now;
+      s.cleared = 'timeout';
+    }
     return s.lives <= 0 ? 'over' : 'wrong';
   }
   s.score++;

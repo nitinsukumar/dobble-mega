@@ -9,7 +9,7 @@ import { rng } from './rng.ts';
 export type GameEvent =
   | { t: 'phase'; phase: GameState['phase'] }
   | { t: 'win'; playerId: string; symbol: number; reactionMs: number; earnedFreeze: boolean; bonusMs: number }
-  | { t: 'wrong'; playerId: string; symbol: number; lockMs: number }
+  | { t: 'wrong'; playerId: string; symbol: number; lockMs: number; penaltyMs: number }
   | { t: 'freeze'; by: string; ms: number };
 
 export interface RunnerOptions {
@@ -45,13 +45,17 @@ export class GameRunner {
   }
 
   claim(playerId: string, symbol: number, round: number, rtMs?: number): ClaimResult {
+    // Bring the game up to now first, so a tap after the deadline finds it over.
+    this.onClock();
     const res = claim(this.state, playerId, symbol, round, this.now(), rtMs);
     if (res.kind === 'win') {
       this.onEvent({ t: 'win', playerId, symbol, reactionMs: res.reactionMs, earnedFreeze: res.earnedFreeze, bonusMs: res.bonusMs }, this.state);
       this.clearBots();
       this.schedule();
     } else if (res.kind === 'wrong') {
-      this.onEvent({ t: 'wrong', playerId, symbol, lockMs: res.lockMs }, this.state);
+      this.onEvent({ t: 'wrong', playerId, symbol, lockMs: res.lockMs, penaltyMs: res.penaltyMs }, this.state);
+      // A solo Sprint penalty moves the deadline earlier.
+      if (res.penaltyMs > 0) this.schedule();
       const p = this.state.players.find((x) => x.id === playerId);
       if (p?.bot) this.planBot(playerId);
     }
@@ -78,6 +82,11 @@ export class GameRunner {
 
   private onClock() {
     if (this.stopped) return;
+    this.advance();
+    this.schedule();
+  }
+
+  private advance() {
     const before = this.state.phase;
     const round = this.state.round;
     if (tick(this.state, this.now())) {
@@ -87,7 +96,6 @@ export class GameRunner {
       if (this.state.phase === 'playing') this.planAllBots();
       if (this.state.phase === 'over') this.clearBots();
     }
-    this.schedule();
   }
 
   private clearBots() {
