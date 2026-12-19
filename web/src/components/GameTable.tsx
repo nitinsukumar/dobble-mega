@@ -63,6 +63,13 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
   const [muted, setMutedState] = useState(isMuted());
 
   const lastCount = useRef<number | null>(null);
+  /** the "YOUR CARD" tag shows on the first deal only, and fades after 3 s of play */
+  const [tagOn, setTagOn] = useState(true);
+  useEffect(() => {
+    if (view.phase !== 'playing' || view.round > 1) return;
+    const id = setTimeout(() => setTagOn(false), 3000);
+    return () => clearTimeout(id);
+  }, [view.phase, view.round]);
 
   const cards = deckCards(view.config.deck);
   const chaos = CHAOS[view.config.deck];
@@ -216,7 +223,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <div className="players" aria-label="Scores">
-          {view.players.map((p) => (
+          {(compact ? [me, ...view.players.filter((p) => p.id !== you)] : view.players).map((p) => (
             <div
               key={p.id}
               className={`pchip ${p.id === you ? 'me' : ''} ${flash === p.id ? 'flash' : ''} ${p.connected ? '' : 'off'}`}
@@ -238,6 +245,20 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             {Math.min(view.round, view.totalRounds)}/{view.totalRounds}
           </div>
         )}
+        <div className="bar-extra">
+          <div className="streak" aria-label={`Streak ${me.streak}`} title="Three in a row earns a reward">
+            {Array.from({ length: STREAK_FOR_REWARD }, (_, i) => (
+              <i key={i} className={i < streakPips ? 'on' : ''} />
+            ))}
+          </div>
+          {!solo && (
+            <button className="freeze-btn" disabled={me.freezes === 0 || view.phase === 'over'} onClick={onFreeze} aria-label={`Freeze everyone else${me.freezes > 1 ? `, ${me.freezes} ready` : ''}`}>
+              <span aria-hidden="true">❄</span>
+              <span className="freeze-text">Freeze{me.freezes > 1 ? ` ×${me.freezes}` : ''}</span>
+              {me.freezes > 1 && <span className="freeze-n" aria-hidden="true">{me.freezes}</span>}
+            </button>
+          )}
+        </div>
         <button
           className="iconbtn"
           onClick={() => {
@@ -271,6 +292,7 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
                 <circle className="ring" r="96" />
                 <path d="M-6 -4 0 -26 6 -4 28 0 6 4 0 26 -6 4 -28 0Z" fill="var(--glint)" />
               </svg>
+              <span className="back-hint">Find its match on your card</span>
             </div>
           ) : (
           <Card
@@ -289,12 +311,11 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             onPick={pick}
           />
           )}
-          <div className="slot-label">{hidden && view.phase === 'playing' ? 'Find its match on your card' : solo ? 'Next card' : 'Up for grabs'}</div>
         </div>
         <div className="slot mine">
           <Card
             key={`m${myCardIdx}-${shake}`}
-            className={shake ? '' : 'card-enter'}
+            className={`mine ${shake ? '' : 'card-enter'}`}
             slot="mine"
             label="Your card"
             symbols={cards[myCardIdx]}
@@ -310,9 +331,9 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             overlay={overlay}
             onPick={pick}
           />
-          <div className="slot-label">
-            <strong>Your card</strong>
-          </div>
+          {view.phase === 'playing' && view.round <= 1 && (
+            <span className={`mine-tag ${tagOn ? '' : 'gone'}`} aria-hidden="true">YOUR CARD</span>
+          )}
         </div>
         <svg className="links" aria-hidden="true">
           {link?.d ? (
@@ -323,22 +344,6 @@ export function GameTable({ view, you, now, event, colors, onClaim, onFreeze, on
             </g>
           ) : null}
         </svg>
-      </div>
-
-      <div className="game-bottom">
-        <div className="streak" aria-label={`Streak ${me.streak}`} title="Three in a row earns a reward">
-          {Array.from({ length: STREAK_FOR_REWARD }, (_, i) => (
-            <i key={i} className={i < streakPips ? 'on' : ''} />
-          ))}
-        </div>
-        {!solo && (
-          <button className="freeze-btn" disabled={me.freezes === 0 || view.phase === 'over'} onClick={onFreeze}>
-            ❄ Freeze{me.freezes > 1 ? ` ×${me.freezes}` : ''}
-          </button>
-        )}
-        {solo && view.config.mode === 'sprint' && !view.config.modifiers.flash && <span className="muted small">Three in a row adds 2 seconds</span>}
-        {view.config.modifiers.flash && <span className="muted small">The top card shows for a second every 4 seconds. Match it on your card.</span>}
-        {view.config.mode === 'training' && <span className="muted small">No clock. Find each one cleanly.</span>}
       </div>
 
       {count !== null && (

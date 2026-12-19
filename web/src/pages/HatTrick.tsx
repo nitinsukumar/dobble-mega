@@ -56,6 +56,13 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
         <div className={`roundinfo clock ${left < 10000 && g.phase === 'playing' ? 'low' : ''}`} aria-label="Time left">
           {Math.ceil(left / 1000)}s
         </div>
+        <div className="bar-extra" title={`Every two cards share one symbol. Find all three: +${HATTRICK_BONUS_MS / 1000}s.`}>
+          <div className="streak" aria-label={`${found.length} of 3 found`}>
+            {[0, 1, 2].map((i) => (
+              <i key={i} className={i < found.length ? 'on' : ''} />
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="table hat">
@@ -76,15 +83,6 @@ export function HatTrickGame({ deck, mono, onExit }: { deck: DeckId; mono: boole
             />
           </div>
         ))}
-      </div>
-
-      <div className="game-bottom">
-        <div className="streak" aria-label={`${found.length} of 3 found`}>
-          {[0, 1, 2].map((i) => (
-            <i key={i} className={i < found.length ? 'on' : ''} />
-          ))}
-        </div>
-        <span className="muted small">Every two cards share one symbol. Find all three: +{HATTRICK_BONUS_MS / 1000}s.</span>
       </div>
 
       <Countdown count={count} />
