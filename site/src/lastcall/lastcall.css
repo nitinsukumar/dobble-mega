@@ -279,7 +279,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   gap: 10px;
 }
 .lc-card p { margin: 0; }
-.lc-start, .lc-results {
+.lc-start, .lc-results, .lc-lobby {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
   right: max(14px, env(safe-area-inset-right));
@@ -289,7 +289,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   box-sizing: border-box;
   z-index: 5;
 }
-.lc-results { top: 8px; bottom: 8px; max-height: none; align-content: start; }
+.lc-results, .lc-lobby { top: 8px; bottom: 8px; max-height: none; align-content: start; }
 .lc-start-title { font-family: var(--lc-slab); font-weight: 800; font-size: 1.25rem; }
 .lc-out-word { color: var(--lc-accent); }
 .lc-learn { align-self: stretch; }
@@ -306,6 +306,46 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 .lc-w-miss { border-style: dashed; color: var(--lc-ink-2); }
 .lc-res-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .lc-shared { word-break: break-word; }
+
+/* ---------- Live Versus ---------- */
+.lc-field { display: grid; gap: 4px; margin: 0.6rem 0; font-weight: 600; font-size: 0.92rem; }
+.lc-field input, .lc-invite input {
+  height: 48px; border: 2px solid var(--lc-ink); border-radius: 10px; background: var(--lc-tile); color: var(--lc-ink);
+  padding: 0 12px; font: 600 1.05rem var(--lc-sans); min-width: 0;
+}
+.lc-code-input { text-transform: uppercase; letter-spacing: 0.3em; font-family: var(--lc-slab) !important; font-weight: 800 !important; }
+.lc-box { border-top: 2px solid var(--lc-ink); margin-top: 1.2rem; padding-top: 0.4rem; display: grid; gap: 8px; }
+.lc-box h2 { font-family: var(--lc-slab); font-size: 1.15rem; font-weight: 800; margin: 0.4rem 0 0; }
+.lc-tierpick { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.lc-tierpick legend { font-weight: 600; font-size: 0.92rem; padding: 0; margin-bottom: 4px; }
+.lc-tierpick label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
+.lc-tierpick input { width: 20px; height: 20px; accent-color: var(--lc-ink); }
+.lc-err { color: var(--lc-accent); font-weight: 600; min-height: 1.2em; margin: 0; }
+
+.lc-vbar { display: grid; grid-template-columns: 40px 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; }
+.lc-vscores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.lc-vscore { display: grid; grid-template-columns: 1fr auto; align-items: baseline; min-width: 0; padding: 2px 8px; border-radius: 8px; border: 1.5px solid var(--lc-line); }
+.lc-vscore-you { border-color: var(--lc-ink); }
+.lc-vname { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-vtotal { font-family: var(--lc-slab); font-weight: 900; font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lc-vnote { grid-column: 1 / -1; font-size: 0.72rem; font-weight: 700; color: var(--lc-ok); min-height: 1em; line-height: 1; }
+.lc-vpips { grid-column: 2 / -1; }
+.lc-net { font-size: 0.7rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1.5px solid currentColor; }
+.lc-net-online { color: var(--lc-ok); }
+.lc-net-connecting, .lc-net-reconnecting { color: var(--lc-accent); }
+.lc-reveal { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.lc-speed { color: var(--lc-ok); font-weight: 700; }
+.lc-roomcode { font-family: var(--lc-slab); font-weight: 900; font-size: 2.6rem; letter-spacing: 0.18em; line-height: 1; }
+.lc-invite { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.lc-invite input { font-size: 0.85rem; }
+.lc-seats { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.lc-ready { color: var(--lc-ok); font-weight: 800; }
+.lc-final { font-family: var(--lc-slab); font-weight: 900; font-size: 1.6rem; line-height: 1.15; }
+.lc-beats { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.lc-beats th { text-align: left; font-size: 0.75rem; color: var(--lc-ink-2); padding: 2px 4px; }
+.lc-beats td { padding: 3px 4px; border-top: 1px solid var(--lc-line); font-weight: 700; letter-spacing: 0.03em; }
+.lc-beats small { font-weight: 600; color: var(--lc-ink-2); }
+.lc-beat-board { font-family: var(--lc-slab); color: var(--lc-ink-2); }
 
 /* ---------- short screens (landscape, or a small phone with the keyboard up) ---------- */
 @media (max-height: 430px) {
