@@ -291,3 +291,38 @@ test('room games between people move ratings; the Daily Glint is one go per day'
   assert.equal(me.shrinkBest, 9);
   await app.close();
 });
+
+test('rounds are tagged with the symbol set; a pre-symset database upgrades its rows to set 1', async () => {
+  const { mkdtempSync } = await import('node:fs');
+  const { join: pjoin } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { SYMBOL_SET } = await import('../shared/symbols.ts');
+  const file = pjoin(mkdtempSync(pjoin(tmpdir(), 'glint-')), 'symset.db');
+  const cards = deckCards('mega');
+  const entry = { round: 1, playerId: 'you', held: 0, center: 20, target: sharedSymbol(cards[0], cards[20]), won: true, ms: 1500, wrong: [] as number[] };
+
+  let db = new Db(file);
+  db.seedAdmin('Host', 'HOST-CODE-1234');
+  const u = db.signIn('Host', 'HOST-CODE-1234')!.user;
+  const game = {
+    mode: 'sprint', deck: 'mega', modifiers: {}, rounds: 0, roomCode: null, startedAt: 1, endedAt: 2, seed: 7,
+    standings: [{ id: 'you', userId: u.id, name: 'Host', rank: 1, score: 1, bestStreak: 1, avgReactionMs: 1500, fastestMs: 1500, wrong: 0 }],
+    log: [entry],
+  } as never;
+  db.saveGame({ ...(game as object), log: [] } as never); // game 1, no rounds yet
+  // Rewind to the previous schema, then write a row the way the old code did (no symset).
+  const version = (db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  db.sql.exec('ALTER TABLE rounds DROP COLUMN symset');
+  db.sql.exec(`PRAGMA user_version = ${version - 1}`);
+  db.sql.prepare('INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (1, ?, ?, ?, 1, 5, 0, 20, 1, 1700, ?, 1, 0.5)').run(u.id, 'sprint', 'mega', '[]');
+  db.sql.close();
+
+  db = new Db(file);
+  assert.equal((db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, version, 'migrated forward');
+  assert.deepEqual(db.coachRows(u.id).map((r) => r.symset), [1], 'the old row is set 1');
+
+  assert.equal(SYMBOL_SET, 2);
+  db.saveGame(game);
+  assert.deepEqual(db.coachRows(u.id).map((r) => r.symset), [1, SYMBOL_SET], 'a new game is recorded at the current set');
+  db.sql.close();
+});

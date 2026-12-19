@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import type { Standing, RoundEntry } from '../shared/game.ts';
 import type { DeckId } from '../shared/deck.ts';
 import { roundFeatures, type RoundRow } from '../shared/coach.ts';
+import { SYMBOL_SET } from '../shared/symbols.ts';
 
 export interface User {
   id: number;
@@ -293,6 +294,8 @@ export class Db {
        );`,
       // Word Handoff: the word bank stays hidden until asked for (2 = shown in ranked play, +15 s)
       `ALTER TABLE wh_runs ADD COLUMN bank_shown INTEGER NOT NULL DEFAULT 0;`,
+      // Glint: which symbol set a round was played with (rows before this are set 1)
+      `ALTER TABLE rounds ADD COLUMN symset INTEGER NOT NULL DEFAULT 1;`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -592,13 +595,13 @@ export class Db {
       if (g.log?.length && !g.modifiers.flash) {
         const users = new Map(g.standings.filter((s) => s.userId).map((s) => [s.id, s.userId!]));
         const insR = this.sql.prepare(
-          'INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge, symset) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         );
         for (const e of g.log) {
           const userId = users.get(e.playerId);
           if (!userId) continue;
           const f = roundFeatures(g.deck, g.seed, e.held, e.center, e.target);
-          insR.run(gameId, userId, g.mode, g.deck, e.round, e.target, e.held, e.center, e.won ? 1 : 0, e.ms, JSON.stringify(e.wrong), f.sizeRel, f.edge);
+          insR.run(gameId, userId, g.mode, g.deck, e.round, e.target, e.held, e.center, e.won ? 1 : 0, e.ms, JSON.stringify(e.wrong), f.sizeRel, f.edge, SYMBOL_SET);
         }
       }
       return { id: gameId, ratings };
@@ -653,13 +656,13 @@ export class Db {
   coachRows(userId: number, limit = 3000): RoundRow[] {
     const rows = this.sql
       .prepare(
-        `SELECT game_id, mode, deck, target, won, ms, wrong, size_rel, edge FROM rounds
+        `SELECT game_id, mode, deck, target, won, ms, wrong, size_rel, edge, symset FROM rounds
          WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
       )
-      .all(userId, limit) as { game_id: number; mode: string; deck: DeckId; target: number; won: number; ms: number; wrong: string; size_rel: number; edge: number }[];
+      .all(userId, limit) as { game_id: number; mode: string; deck: DeckId; target: number; won: number; ms: number; wrong: string; size_rel: number; edge: number; symset: number }[];
     return rows.reverse().map((r) => ({
       gameId: r.game_id, mode: r.mode, deck: r.deck, target: r.target, won: !!r.won, ms: r.ms,
-      wrong: JSON.parse(r.wrong), sizeRel: r.size_rel, edge: r.edge,
+      wrong: JSON.parse(r.wrong), sizeRel: r.size_rel, edge: r.edge, symset: r.symset,
     }));
   }
 

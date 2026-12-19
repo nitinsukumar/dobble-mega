@@ -8,6 +8,7 @@
  * only learn your time when you win, which would make hard symbols look easy.
  */
 import { deckCards, type DeckId } from './deck.ts';
+import { SYMBOL_SET } from './symbols.ts';
 import { layoutCard, CHAOS, cardSeed } from './layout.ts';
 
 export const PRIOR = 5;
@@ -27,6 +28,8 @@ export interface RoundRow {
   sizeRel: number;
   /** target's distance from the card centre (0 centre, 1 rim), larger of the two cards */
   edge: number;
+  /** which symbol set the round was played with; older sets' symbols and layouts don't carry over */
+  symset: number;
 }
 
 /** Where the target sat on the two cards, recomputed from the game seed. */
@@ -108,9 +111,12 @@ export function buildCoach(rows: RoundRow[]): Coach {
   }
   const resid = (r: RoundRow) => Math.log(r.ms) - logBase.get(r.deck)!;
 
+  // Symbol- and layout-specific advice only trusts rounds from the current set.
+  const current = speed.filter((r) => r.symset === SYMBOL_SET);
+
   // Per symbol.
   const sym = new Map<number, { sum: number; n: number; ms: number }>();
-  for (const r of speed) {
+  for (const r of current) {
     const s = sym.get(r.target) ?? { sum: 0, n: 0, ms: 0 };
     s.sum += resid(r);
     s.n++;
@@ -125,7 +131,7 @@ export function buildCoach(rows: RoundRow[]): Coach {
 
   const bucketize = (defs: { key: string; label: string; test: (r: RoundRow) => boolean }[]): Bucket[] =>
     defs.map((d) => {
-      const rs = speed.filter(d.test);
+      const rs = current.filter(d.test);
       const sum = rs.reduce((a, r) => a + resid(r), 0);
       return { key: d.key, label: d.label, n: rs.length, slower: rs.length ? asFraction(shrink(sum, rs.length)) : 0 };
     });
@@ -142,7 +148,7 @@ export function buildCoach(rows: RoundRow[]): Coach {
 
   // Confusions come from every mode: a wrong tap is informative wherever it happens.
   const conf = new Map<string, { target: number; tapped: number; count: number }>();
-  for (const r of rows) {
+  for (const r of rows.filter((x) => x.symset === SYMBOL_SET)) {
     for (const w of r.wrong) {
       const k = `${r.target}:${w}`;
       const c = conf.get(k) ?? { target: r.target, tapped: w, count: 0 };

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, claim, tick, targetFor, cardSymbols, COUNTDOWN_MS, REVEAL_MS, type GameConfig } from './game.ts';
 import { planBotMove } from './bots.ts';
+import { SYMBOL_SET } from './symbols.ts';
 import { buildCoach, roundFeatures, type RoundRow } from './coach.ts';
 import { rng } from './rng.ts';
 import { deckCards } from './deck.ts';
@@ -84,7 +85,7 @@ function rows(spec: { target: number; ms: number; n: number }[], deck: 'mega' = 
   let gameId = 1;
   return spec.flatMap((s) =>
     Array.from({ length: s.n }, (_, i) => ({
-      gameId: gameId + Math.floor(i / 10), deck, mode: 'sprint', target: s.target, won: true, ms: s.ms, wrong: [], sizeRel: 1, edge: 0.5,
+      gameId: gameId + Math.floor(i / 10), deck, mode: 'sprint', target: s.target, won: true, ms: s.ms, wrong: [], sizeRel: 1, edge: 0.5, symset: SYMBOL_SET,
     })),
   );
 }
@@ -122,4 +123,35 @@ test('buckets and trend balance around usual, even with a few very slow rounds',
   assert.ok(signs.includes(-1) || signs.every((x) => x === 0), 'not every bucket can be slower than usual');
   const t = c.trend.map((p) => p.slower);
   assert.ok(Math.min(...t) < 0.2 && Math.max(...t) > -0.2);
+});
+
+test('old-set rounds feed pace, trend and counts but not symbol or layout advice', () => {
+  const OLD = 1;
+  const mk = (symset: number, target: number, ms: number, n: number) =>
+    rows([{ target, ms, n }]).map((r) => ({ ...r, symset, wrong: [5] }));
+  // Symbol 9 looks very slow, but only in the old set; symbol 1 is steady in the current set.
+  const hist = [...mk(OLD, 9, 6000, 30), ...mk(OLD, 1, 2000, 30), ...mk(SYMBOL_SET, 1, 2000, 30), ...mk(SYMBOL_SET, 2, 2000, 30)];
+  const c = buildCoach(hist);
+  assert.equal(c.rounds, 120);
+  assert.equal(c.speedRounds, 120);
+  assert.ok(c.pace.mega, 'pace uses every row');
+  assert.ok(c.trend.length > 0, 'trend uses every row');
+  assert.equal(c.weakest.find((w) => w.symbol === 9), undefined);
+  assert.equal(c.strongest.find((w) => w.symbol === 9), undefined);
+  assert.ok(!c.focus.includes(9));
+  assert.ok(c.confusions.every((x) => x.target !== 9), 'old-set confusions dropped');
+  assert.equal(c.size.reduce((a, b) => a + b.n, 0), 60, 'buckets count current-set rows only');
+  assert.equal(c.position.reduce((a, b) => a + b.n, 0), 60);
+});
+
+test('an all-old-set history gives empty symbol lists and empty buckets', () => {
+  const old = rows([{ target: 1, ms: 2000, n: 40 }, { target: 2, ms: 3000, n: 40 }]).map((r) => ({ ...r, symset: 1, wrong: [4] }));
+  const c = buildCoach(old);
+  assert.deepEqual(c.weakest, []);
+  assert.deepEqual(c.strongest, []);
+  assert.deepEqual(c.confusions, []);
+  assert.deepEqual(c.focus, []);
+  assert.ok(c.size.every((b) => b.n === 0) && c.position.every((b) => b.n === 0));
+  assert.equal(c.rounds, 80);
+  assert.equal(c.speedRounds, 80);
 });
