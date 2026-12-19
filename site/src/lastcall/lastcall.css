@@ -111,8 +111,8 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   left: 0;
   right: 0;
   top: var(--vvtop, 0px);
-  height: var(--vvh, 100vh);
-  height: var(--vvh, 100dvh);
+  height: min(var(--vvh, 100vh), 100vh);
+  height: min(var(--vvh, 100dvh), 100dvh);
   display: flex;
   flex-direction: column;
   padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -148,7 +148,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 
 /* ---------- the rail ---------- */
 .lc-railbox {
-  --step: min(64px, calc((min(100vw, 34rem) - 34px) / 5.7));
+  --step: min(64px, calc((min(100vw, 34rem) - 34px) / 6));
   --tile: calc(var(--step) - 7px);
   position: relative;
   padding: 18px 0 20px;
@@ -222,18 +222,8 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   font-size: 4rem;
   background: color-mix(in srgb, var(--lc-paper) 78%, transparent);
 }
-.lc-locked {
-  position: absolute;
-  left: 0;
-  top: -2px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--lc-ok);
-  border: 2px solid var(--lc-ok);
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-
+.lc-timer { display: grid; grid-template-columns: 1fr 4ch; align-items: center; gap: 8px; }
+.lc-timer span { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
 .lc-fuse { height: 4px; border-radius: 2px; background: var(--lc-line); overflow: hidden; }
 .lc-fuse i { display: block; height: 100%; background: var(--lc-ink); transform-origin: left; animation: lc-fuse linear forwards; }
 @keyframes lc-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -259,17 +249,6 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 .lc-input::placeholder { text-transform: none; letter-spacing: 0; font: 500 1rem var(--lc-sans); color: var(--lc-ink-2); }
 .lc-go { height: 54px; min-width: 76px; border-radius: 12px; border: 0; background: var(--lc-ink); color: var(--lc-paper-2); font: 800 1.05rem var(--lc-sans); cursor: pointer; touch-action: manipulation; }
 .lc-go:disabled { opacity: 0.4; }
-.lc-tap {
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  border: 2px dashed var(--lc-ink);
-  background: color-mix(in srgb, var(--lc-paper-2) 92%, transparent);
-  font: 800 1.05rem var(--lc-sans);
-  color: var(--lc-ink);
-  cursor: pointer;
-}
-
 /* ---------- cards over the stage ---------- */
 .lc-card {
   background: var(--lc-paper-2);
@@ -280,7 +259,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
   gap: 10px;
 }
 .lc-card p { margin: 0; }
-.lc-start, .lc-results, .lc-lobby {
+.lc-results, .lc-lobby {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
   right: max(14px, env(safe-area-inset-right));
@@ -301,6 +280,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 .lc-res-score { font-family: var(--lc-slab); font-size: 1.1rem; }
 .lc-res-score b { font-size: 3rem; font-weight: 900; margin-right: 6px; }
 .lc-res-words { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-word-board { display: flex; flex-wrap: wrap; gap: 4px; border-inline-start: 2px solid var(--lc-line); padding-inline-start: 4px; }
 .lc-w { border: 1.5px solid var(--lc-ink); border-radius: 8px; padding: 3px 8px; font-weight: 700; letter-spacing: 0.04em; font-size: 0.92rem; }
 .lc-w small { font-weight: 600; color: var(--lc-ink-2); }
 .lc-w-rescue { border-color: var(--lc-accent); }
@@ -350,7 +330,7 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 
 /* ---------- short screens (landscape, or a small phone with the keyboard up) ---------- */
 @media (max-height: 430px) {
-  .lc-railbox { --step: min(52px, calc((min(100vw, 34rem) - 34px) / 5.7)); padding: 14px 0 16px; }
+  .lc-railbox { --step: min(52px, calc((min(100vw, 34rem) - 34px) / 6)); padding: 14px 0 16px; }
   .lc-score { font-size: 1.5rem; }
   .lc-input, .lc-go { height: 46px; }
   .lc-below { min-height: 0; }

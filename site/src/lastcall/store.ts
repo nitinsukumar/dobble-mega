@@ -10,7 +10,7 @@ export interface SoloRun {
   /** a Daily already finished on this date: played, not recorded */
   replay: boolean;
 }
-export interface DailyRecord { runId: string; version: string; score: number; words: (string | null)[] }
+export interface DailyRecord { runId: string; version: string; score: number; words: string[][] }
 export interface Store { best: Partial<Record<Tier, number>>; daily: Record<string, DailyRecord> }
 
 const KEY = 'lastcall.v1';
@@ -48,7 +48,10 @@ export function loadStore(storage: Storage | null = localStore()): Store {
     for (const [date, v] of Object.entries(r.daily as Record<string, unknown>)) {
       const d = v as Partial<DailyRecord> | null;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !d || typeof d.runId !== 'string' || typeof d.version !== 'string' || !isScore(d.score)) continue;
-      const words = Array.isArray(d.words) ? d.words.map((w) => (typeof w === 'string' ? w : null)) : [];
+      // v1 saved a single string or null for each board. Keep previous Daily results readable.
+      const words = Array.isArray(d.words) ? d.words.map((w) =>
+        typeof w === 'string' ? [w] : Array.isArray(w) ? w.filter((entry) => typeof entry === 'string') : [],
+      ) : [];
       out.daily[date] = { runId: d.runId, version: d.version, score: d.score, words };
     }
   }
@@ -64,7 +67,7 @@ function save(s: Store, storage: Storage | null) {
 }
 
 /** Records a finished Solo run: the first Daily per date, and the best score per tier. */
-export function recordFinish(run: SoloRun, score: number, words: (string | null)[], storage: Storage | null = localStore()) {
+export function recordFinish(run: SoloRun, score: number, words: string[][], storage: Storage | null = localStore()) {
   const s = loadStore(storage);
   let firstDaily = false;
   if (run.daily && !run.replay && !s.daily[run.daily]) {

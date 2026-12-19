@@ -10,9 +10,10 @@ import { recordFinish, type SoloRun } from './store.ts';
 
 export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; match: Match; onReplay(): void; onAnother?: () => void }) {
   const pack = getPack();
-  const played = match.accepted.map((b) => b[0]?.word ?? null);
+  const perBoard = match.accepted.map((b) => b[0]);
+  const played = perBoard.map((words) => words.map(({ word }) => word));
   const score = totals(match)[0];
-  const rescues = match.accepted.filter((b) => b[0]?.rescue).length;
+  const rescues = perBoard.flat().filter(({ rescue }) => rescue).length;
   const miss = useMemo(() => bestMiss(run.stream, played, pack), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Recorded once, when this result first shows.
   const [rec] = useState(() => recordFinish(run, score, played));
@@ -47,14 +48,12 @@ export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; mat
         {!rec.firstDaily && rec.newBest && <> New best for {TIER_NAME[run.tier]}.</>}
       </p>
       <ol className="lc-res-words" aria-label="Your words">
-        {played.map((w, i) => (
-          <li key={i} className={w ? (match.accepted[i][0]!.rescue ? 'lc-w lc-w-rescue' : 'lc-w') : 'lc-w lc-w-miss'}>
-            {w ? (
-              <>
-                {w} <small>+{match.accepted[i][0]!.points}</small>
-              </>
-            ) : (
-              <span aria-label="missed">—</span>
+        {perBoard.map((words, i) => (
+          <li key={i} className="lc-word-board" aria-label={`Board ${i + 1}`}>
+            {words.length ? words.map(({ word, points, rescue }) => (
+              <span key={word} className={rescue ? 'lc-w lc-w-rescue' : 'lc-w'}>{word} <small>+{points}</small></span>
+            )) : (
+              <span className="lc-w lc-w-miss" aria-label="missed">—</span>
             )}
           </li>
         ))}
@@ -62,11 +61,10 @@ export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; mat
       <p className="lc-res-miss">
         {miss ? (
           <>
-            Best chance missed: on <b>{boardAt(run.stream, miss.beat).split('').join(' ')}</b>, <b>{miss.best}</b> was worth {miss.bestPoints}
-            {miss.played ? `, ${miss.gain} more than ${miss.played}.` : ' and you didn’t play a word.'}
+            You could also have played <b>{miss.best}</b> for +{miss.bestPoints} on <b>{boardAt(run.stream, miss.beat).split('').join(' ')}</b>.
           </>
         ) : (
-          'You didn’t miss any points. Every word was the best on its board.'
+          'You found every word on these boards.'
         )}
       </p>
       <div className="lc-res-actions">

@@ -38,9 +38,10 @@ test('Last Call opens and returns to the cached Game Hub offline', async ({ brow
     await page.getByRole('link', { name: 'Last Call', exact: true }).click();
     await expect(page.getByRole('link', { name: /Play the Daily/ })).toBeVisible({ timeout: 4000 });
     await page.getByRole('link', { name: /^Easy/ }).click();
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Your word' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Your word' }).fill('a');
+    await expect(page.getByLabel('Seconds left')).toBeVisible();
     await page.getByRole('link', { name: 'Game Hub', exact: true }).click();
     await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(6);
   } finally {

@@ -1,4 +1,5 @@
 import { Link } from 'wouter';
+import { BEATS, BEAT_MS, GRACE_MS, MATCH_MS } from '../../../shared/lastcall.ts';
 import { PageNav } from './bits.tsx';
 
 export function HelpPage() {
@@ -7,12 +8,11 @@ export function HelpPage() {
       <PageNav />
       <h1>How Last Call works</h1>
       <ul className="lc-rules">
-        <li>Five letters sit on a rail. Every 4 seconds the left one leaves and the next letter slides in from the right. A run is 15 letters, one minute.</li>
-        <li>Make one word of 3 to 5 letters from the rail before each letter leaves. Any order. Each tile once; two of the same letter let you use it twice.</li>
-        <li>A word scores one point per letter, plus 2 if it uses the leaving letter. That’s a rescue.</li>
-        <li>You can’t repeat a word within a run. Wrong words cost nothing: fix it and try again until the letter leaves.</li>
-        <li>Typing when the letter leaves? If you’d already started a word on that board, you get a quarter of a second to finish it.</li>
-        <li>Live Versus: you and a friend get the same rail. You see when they lock in, and their word once the letter has gone. The first to score on a letter gets +1, unless you were within a tenth of a second of each other.</li>
+        <li>Each board stays for {BEAT_MS / 1000} seconds. Then the left tile leaves and the next one slides in. There are {BEATS} boards in a {MATCH_MS / 60_000}-minute run.</li>
+        <li>Play as many 3- to 5-letter words as you can on each board. Tap Add word or press Enter after each one. The tiles are available again for your next word.</li>
+        <li>Each word scores a point per letter, plus 2 if it uses the leaving tile. Use each tile once per word and each word once per run.</li>
+        <li>Wrong words cost nothing. Edit the spelling and try again. If you’ve typed at least two available letters when the board changes, you get {GRACE_MS / 1000} more second to finish that word.</li>
+        <li>In Live Versus, you get the same boards as your friend. Each player’s words appear after the board ends. The first valid word earns +1 unless you both played within a tenth of a second.</li>
       </ul>
       <p>Last Call uses a built-in English word list.</p>
       <p className="lc-quiet">The Daily is the same for everyone and changes at midnight UTC. Your results stay on this device.</p>

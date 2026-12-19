@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import Fastify, { type FastifyInstance } from 'fastify';
 import websocket from '@fastify/websocket';
 import WebSocket from 'ws';
-import { parsePack, type Pack } from '../shared/lastcall.ts';
-import { normalizeCode, type ClientMsg, type RoomView, type ServerMsg } from '../shared/lastcall-proto.ts';
+import { BEAT_MS, GRACE_MS, MATCH_MS, parsePack, type Pack } from '../shared/lastcall.ts';
+import { normalizeCode, RULES_VERSION, type ClientMsg, type RoomView, type ServerMsg } from '../shared/lastcall-proto.ts';
 import { registerLastCall } from './lastcall.ts';
 
 const kit = (p: string) => readFileSync(new URL(`../lastcall-kit/${p}`, import.meta.url), 'utf8');
@@ -71,7 +71,7 @@ async function client(): Promise<Client> {
   await new Promise((r) => ws.on('open', r));
   const c: Client = {
     ws, log, closed,
-    send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)),
+    send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify({ rulesVersion: RULES_VERSION, ...m })),
     wait: (t, pred) => new Promise((resolve, reject) => {
       const look = () => {
         for (let i = cursor; i < log.length; i++) {
@@ -177,7 +177,7 @@ test('a disconnected player must ready up again before the match starts', async 
   await a.wait('snap', (m) => m.view.phase === 'countdown');
 });
 
-test('both ready → same start instant and rail; the opponent sees only "locked" until settlement', async () => {
+test('both ready → same start instant and rail; the opponent sees that a word scored but not the word until settlement', async () => {
   const { a, b } = await pair();
   const startAt = await start(a, b);
   assert.equal(startAt, clock + 3000);
@@ -190,17 +190,17 @@ test('both ready → same start instant and rail; the opponent sees only "locked
   a.send({ t: 'submit', matchId: id, beat: 0, attemptId: 'x1', text: 'rash' });
   const ack = await a.wait('ack');
   assert.deepEqual(ack.ack, { attemptId: 'x1', beat: 0, ok: true, word: 'RASH', points: 6 });
-  const seen = await b.wait('snap', (m) => m.view.match!.beats[0].locked[0]);
-  assert.equal(seen.view.match!.beats[0].words[0], null);
+  const seen = await b.wait('snap', (m) => m.view.match!.beats[0].scored[0]);
+  assert.deepEqual(seen.view.match!.beats[0].words[0], []);
   assert.equal(seen.view.match!.beats[0].points[0], 0);
-  assert.equal(a.view().match!.beats[0].words[0], 'RASH');
-  await advance(startAt + 4250);
+  assert.deepEqual(a.view().match!.beats[0].words[0], ['RASH']);
+  await advance(startAt + BEAT_MS + GRACE_MS);
   const settled = await b.wait('snap', (m) => m.view.match!.beats[0].settled);
-  assert.deepEqual(settled.view.match!.beats[0].words, ['RASH', null]);
+  assert.deepEqual(settled.view.match!.beats[0].words, [['RASH'], []]);
   assert.deepEqual(settled.view.match!.totals, [7, 0]);
 });
 
-test('reconnect after a lock restores it, takes over the old socket, and a retry cannot score twice', async () => {
+test('reconnect restores words, accepts another, and a retry cannot score twice', async () => {
   const { a, b, code, ta } = await pair();
   const startAt = await start(a, b);
   await advance(startAt);
@@ -213,18 +213,20 @@ test('reconnect after a lock restores it, takes over the old socket, and a retry
   a2.send({ t: 'resume', code, token: ta });
   const snap = await a2.wait('snap');
   assert.equal(snap.view.you, 0);
-  assert.equal(snap.view.match!.beats[0].locked[0], true);
-  assert.equal(snap.view.match!.beats[0].words[0], 'RASH');
+  assert.equal(snap.view.match!.beats[0].scored[0], true);
+  assert.deepEqual(snap.view.match!.beats[0].words[0], ['RASH']);
   assert.equal((await a.wait('error')).code, 'taken');
   await a.closed;
   a2.send({ t: 'submit', matchId: id, beat: 0, attemptId: 'r1', text: 'RASH' });
   assert.equal((await a2.wait('ack')).ack.ok, true);
   a2.send({ t: 'submit', matchId: id, beat: 0, attemptId: 'r2', text: 'TRASH' });
-  const locked = (await a2.wait('ack')).ack;
-  assert.equal(!locked.ok && locked.error, 'locked');
-  await advance(startAt + 4250);
+  const another = (await a2.wait('ack')).ack;
+  assert.equal(another.ok, true);
+  const scored = await a2.wait('snap', (m) => m.view.match!.beats[0].words[0].length === 2);
+  assert.deepEqual(scored.view.match!.beats[0].words[0], ['RASH', 'TRASH']);
+  await advance(startAt + BEAT_MS + GRACE_MS);
   await b.wait('snap', (m) => m.view.match!.beats[0].settled);
-  assert.deepEqual(b.view().match!.totals, [7, 0]);
+  assert.deepEqual(b.view().match!.totals, [14, 0]);
 });
 
 test('resume during the countdown keeps the start; resume during grace drops the unconfirmed draft', async () => {
@@ -237,10 +239,10 @@ test('resume during the countdown keeps the start; resume during grace drops the
   assert.equal(s.view.match!.startAt, startAt);
   await advance(startAt);
   const id = s.view.match!.id;
-  clock = startAt + 3950;
+  clock = startAt + BEAT_MS - 50;
   a2.send({ t: 'draft', matchId: id, beat: 0, text: 'RA' });
   await flush();
-  clock = startAt + 4010;
+  clock = startAt + BEAT_MS + 10;
   const a3 = await client();
   a3.send({ t: 'resume', code, token: ta });
   await a3.wait('snap');
@@ -254,10 +256,10 @@ test('a draft sent before the bell lets the word finish in grace over the socket
   const startAt = await start(a, b);
   await advance(startAt);
   const id = a.view().match!.id;
-  clock = startAt + 3950;
+  clock = startAt + BEAT_MS - 50;
   a.send({ t: 'draft', matchId: id, beat: 0, text: 'ra' });
   await flush();
-  clock = startAt + 4100;
+  clock = startAt + BEAT_MS + 100;
   a.send({ t: 'draft', matchId: id, beat: 0, text: 'ras' });
   a.send({ t: 'submit', matchId: id, beat: 0, attemptId: 'g2', text: 'RASH' });
   assert.equal((await a.wait('ack')).ack.ok, true);
@@ -275,14 +277,14 @@ test('the match ends on time with one final result, and a rematch resets everyth
   b.send({ t: 'submit', matchId: first.id, beat: 0, attemptId: 'm2', text: 'RASH' });
   await b.wait('ack');
   b.ws.close(); // a dropped player: the match still completes
-  await advance(startAt + 60_249);
+  await advance(startAt + MATCH_MS + GRACE_MS - 1);
   assert.equal(a.view().phase, 'playing');
-  await advance(startAt + 60_250);
+  await advance(startAt + MATCH_MS + GRACE_MS);
   const fin = await a.wait('snap', (m) => m.view.phase === 'finished');
   assert.deepEqual(fin.view.match!.totals, [5, 6]);
   assert.equal(fin.view.match!.winner, 1);
   assert.equal(fin.view.seats[1]!.connected, false);
-  await advance(startAt + 70_000);
+  await advance(startAt + MATCH_MS + GRACE_MS + 1000);
   assert.equal(a.log.filter((m) => m.t === 'snap' && m.view.phase === 'finished' && m.view.match!.beats.every((x) => x.settled)).length >= 1, true);
   const finals = new Set(a.log.filter((m) => m.t === 'snap' && m.view.phase === 'finished').map((m) => (m as { rev: number }).rev));
   assert.equal(finals.size, 1, 'one final result');
@@ -296,7 +298,7 @@ test('rematch needs both, picks a different run, resets words; a stale match id 
   clock = startAt + 1000;
   a.send({ t: 'submit', matchId: old.id, beat: 0, attemptId: 's1', text: 'STAR' });
   await a.wait('ack');
-  await advance(startAt + 60_250);
+  await advance(startAt + MATCH_MS + GRACE_MS);
   await a.wait('snap', (m) => m.view.phase === 'finished');
   a.send({ t: 'rematch' });
   await b.wait('snap', (m) => m.view.seats[0]!.rematch);
@@ -315,7 +317,7 @@ test('rematch needs both, picks a different run, resets words; a stale match id 
   // STAR was used in the old match only: the new match accepts it
   a.send({ t: 'submit', matchId: next.id, beat: 0, attemptId: 's3', text: 'STAR' });
   assert.equal((await a.wait('ack')).ack.ok, true);
-  await advance(next.startAt + 4250);
+  await advance(next.startAt + BEAT_MS + GRACE_MS);
   await b.wait('snap', (m) => m.view.match!.beats[0].settled);
   assert.deepEqual(b.view().match!.totals, [5, 0]);
 });
@@ -340,4 +342,13 @@ test('health', async () => {
   const r = await app.inject('/lastcall/api/health');
   assert.equal(r.statusCode, 200);
   assert.equal(r.json().ok, true);
+});
+
+test('a cached client on old rules gets a reload message before taking a seat', async () => {
+  const c = await client();
+  c.send(JSON.stringify({ t: 'create', name: 'Old tab', tier: 'easy' }));
+  const err = await c.wait('error');
+  assert.equal(err.code, 'version');
+  assert.match(err.message, /Reload/);
+  assert.equal(c.log.some((message) => message.t === 'seated'), false);
 });

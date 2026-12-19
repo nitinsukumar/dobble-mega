@@ -86,37 +86,20 @@ test('legal words respect tiles and used words', () => {
   assert.ok(!legalWords('HSTAR', new Set(['TRASH']), pack.words).includes('TRASH'));
 });
 
-test('best missed opportunity', () => {
+test('the best missed word is extra and cannot be one already played elsewhere', () => {
   const stream = 'HSTAREXXXXXXXXXXXXX';
-  const played: (string | null)[] = Array(15).fill(null);
-  played[0] = 'STAR';
+  const played: string[][] = [['STAR', 'RASH'], ['STARE']];
   const miss = bestMiss(stream, played, pack)!;
-  // beat 0 best is TRASH 7 (familiar) vs STAR 4 → gain 3; beat 1 missed entirely: STARE-family 7 → gain 7
-  assert.equal(miss.beat, 1);
-  assert.equal(miss.played, null);
-  assert.equal(miss.gain, miss.bestPoints);
+  assert.equal(miss.beat, 0);
+  assert.equal(miss.best, 'TRASH');
   assert.equal(miss.bestPoints, 7);
-  // ties among 7-pointers: familiar first, then ASCII order
-  const sevens = legalWords('STARE', new Set(['STAR']), pack.words).filter((w) => checkWord('STARE', w, new Set(), pack.words).ok && w.length === 5 && w.includes('S'));
-  const fam = sevens.filter((w) => pack.familiar.has(w)).sort();
-  assert.equal(miss.best, (fam.length ? fam : sevens.sort())[0]);
+  const next = bestMiss(stream, [['STAR', 'RASH', 'TRASH'], ['STARE']], pack)!;
+  assert.ok(!['STAR', 'RASH', 'TRASH', 'STARE'].includes(next.best));
 });
 
-test('best miss tie-breaks to the earliest beat and returns null when nothing was missed', () => {
+test('best miss tie-breaks to the earliest board and returns null when no word remains', () => {
   const stream = 'HSTARHSTARHSTARHSTA';
-  const played: (string | null)[] = Array(15).fill(null);
-  const m = bestMiss(stream, played, pack)!;
-  assert.equal(m.beat, 0);
-  // play the best word every beat → nothing missed (each board may change, so derive from bestMiss itself)
-  const s2 = 'HSTARE' + 'X'.repeat(13);
-  const best: (string | null)[] = [];
-  const used = new Set<string>();
-  for (let i = 0; i < 15; i++) {
-    const b = boardAt(s2, i);
-    const ws = legalWords(b, used, pack.words).map((w) => ({ w, p: (checkWord(b, w, new Set(), pack.words) as { points: number }).points }));
-    ws.sort((x, y) => y.p - x.p);
-    best.push(ws[0]?.w ?? null);
-    if (ws[0]) used.add(ws[0].w);
-  }
-  assert.equal(bestMiss(s2, best, pack), null);
+  assert.equal(bestMiss(stream, [[], []], pack)!.beat, 0);
+  const played = [legalWords('HSTAR', new Set(), pack.words)];
+  assert.equal(bestMiss(stream, played, pack), null);
 });

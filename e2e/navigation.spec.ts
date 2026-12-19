@@ -38,9 +38,8 @@ for (const [game, origin, path] of entries) {
 test('Last Call can return to the hub during an active run on a small screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 390 });
   await page.goto(`${LAST_CALL}/lastcall/practice/easy`);
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.locator('.lc-count')).toBeVisible();
-  await expect(page.locator('.lc-count')).toBeHidden({ timeout: 5000 });
+  await page.getByRole('textbox', { name: 'Your word' }).fill('a');
+  await expect(page.getByLabel('Seconds left')).toBeVisible();
   const home = page.getByRole('link', { name: 'Game Hub', exact: true });
   await expect(home).toBeInViewport({ timeout: 2500 });
   await home.click();

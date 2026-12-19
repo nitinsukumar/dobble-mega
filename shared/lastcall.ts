@@ -6,8 +6,8 @@
 export const VERSION = 'lc-en-v1';
 export const BOARD = 5;
 export const BEATS = 15;
-export const BEAT_MS = 4000;
-export const GRACE_MS = 250;
+export const BEAT_MS = 12_000;
+export const GRACE_MS = 1_000;
 export const COUNTDOWN_MS = 3000;
 export const SPEED_TIE_MS = 100;
 export const MATCH_MS = BEATS * BEAT_MS;
@@ -149,24 +149,17 @@ export function bestWord(board: string, used: ReadonlySet<string>, pack: Pack): 
   return best && { word: best.word, points: best.points };
 }
 
-export interface Miss { beat: number; best: string; bestPoints: number; played: string | null; gain: number }
+export interface Miss { beat: number; best: string; bestPoints: number }
 
-/** The single most useful missed opportunity across completed beats (played[i] = accepted word on beat i). */
-export function bestMiss(stream: string, played: (string | null)[], pack: Pack): Miss | null {
-  const used = new Set<string>();
+/** The highest-scoring extra word that was available and never played in this run. */
+export function bestMiss(stream: string, played: readonly (readonly string[])[], pack: Pack): Miss | null {
+  const used = new Set(played.flat());
   let top: Miss | null = null;
   for (let i = 0; i < Math.min(played.length, BEATS); i++) {
-    const board = boardAt(stream, i);
-    const best = bestWord(board, used, pack);
-    const w = played[i];
-    const got = w ? pointsFor(board, w) : 0;
-    if (best && best.points - got > 0 && (!top || best.points - got > top.gain)) {
-      top = { beat: i, best: best.word, bestPoints: best.points, played: w, gain: best.points - got };
+    const best = bestWord(boardAt(stream, i), used, pack);
+    if (best && (!top || best.points > top.bestPoints)) {
+      top = { beat: i, best: best.word, bestPoints: best.points };
     }
-    if (w) used.add(w);
   }
   return top;
 }
-
-export const rescueCount = (stream: string, played: (string | null)[]) =>
-  played.filter((w, i) => w && w.includes(stream[i])).length;

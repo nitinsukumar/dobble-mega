@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BEATS, BEAT_MS, COUNTDOWN_MS, GRACE_MS, TIERS, parsePack, type Pack, type Tier } from '../shared/lastcall.ts';
-import { forgetDrafts, isOver, newMatch, noteDraft, submitWord, settleUntil, totals, type Match, type Seat } from '../shared/lastcall-match.ts';
+import { wordPoints, forgetDrafts, isOver, newMatch, noteDraft, submitWord, settleUntil, totals, type Match, type Seat } from '../shared/lastcall-match.ts';
 import {
   CODE_LENGTH, CODE_LETTERS, cleanName, normalizeCode,
-  type BeatView, type ClientMsg, type ErrorCode, type MatchView, type Phase, type RoomView, type ServerMsg,
+  RULES_VERSION, type BeatView, type ClientMsg, type ErrorCode, type MatchView, type Phase, type RoomView, type ServerMsg,
 } from '../shared/lastcall-proto.ts';
 
 /**
@@ -126,12 +126,12 @@ export function registerLastCall(app: FastifyInstance, opts: LastCallOptions = {
       const s = m.settled[i];
       beats.push(
         s
-          ? { settled: true, locked: acc.map(Boolean), words: s.words, points: s.points, speed: s.speed }
+          ? { settled: true, scored: acc.map((words) => words.length > 0), words: s.words, points: s.points, speed: s.speed }
           : {
               settled: false,
-              locked: acc.map(Boolean),
-              words: acc.map((a, k) => (k === you ? a?.word ?? null : null)),
-              points: acc.map((a, k) => (k === you ? a?.points ?? 0 : 0)),
+              scored: acc.map((words) => words.length > 0),
+              words: acc.map((words, k) => (k === you ? words.map((a) => a.word) : [])),
+              points: acc.map((words, k) => (k === you ? wordPoints(words) : 0)),
               speed: null,
             },
       );
@@ -271,10 +271,10 @@ export function registerLastCall(app: FastifyInstance, opts: LastCallOptions = {
           return send({ t: 'ack', matchId: msg.matchId, ack: { attemptId: msg.attemptId, beat: msg.beat, ok: false, error: 'stale' } });
         }
         let changed = catchUp(r);
-        const before = mr.m.accepted[msg.beat]?.[me] ?? null;
+        const before = mr.m.accepted[msg.beat]?.[me].length ?? 0;
         const ack = submitWord(mr.m, me, msg.beat, msg.attemptId, msg.text, now() - mr.startAt, pack.words);
         send({ t: 'ack', matchId: mr.id, ack });
-        if (ack.ok && !before) changed = true;
+        if (ack.ok && mr.m.accepted[msg.beat]?.[me].length !== before) changed = true;
         if (changed) broadcast(r);
         return;
       }
@@ -312,6 +312,9 @@ export function registerLastCall(app: FastifyInstance, opts: LastCallOptions = {
             return handleSeated(r, bound.seat, msg, conn.send, bad);
           }
 
+          if ((msg.t === 'create' || msg.t === 'join' || msg.t === 'resume') && msg.rulesVersion !== RULES_VERSION) {
+            return fail('version', 'Reload Last Call to use the current rules.');
+          }
           if (msg.t === 'create') {
             if (!isTier(msg.tier)) return bad();
             const r: Room = {

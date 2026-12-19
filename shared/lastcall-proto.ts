@@ -4,8 +4,8 @@ import type { Ack, Seat } from './lastcall-match.ts';
 
 export type Phase = 'lobby' | 'countdown' | 'playing' | 'finished';
 export interface SeatView { name: string; connected: boolean; ready: boolean; rematch: boolean }
-/** Unsettled beats show the opponent only as locked; words and points appear once the beat settles. */
-export interface BeatView { settled: boolean; locked: boolean[]; words: (string | null)[]; points: number[]; speed: Seat | null }
+/** Opponent words and points appear only after the board settles. */
+export interface BeatView { settled: boolean; scored: boolean[]; words: string[][]; points: number[]; speed: Seat | null }
 export interface MatchView {
   id: string;
   runId: string;
@@ -32,10 +32,12 @@ export interface RoomView {
   serverNow: number;
 }
 
+export const RULES_VERSION = 2;
+
 export type ClientMsg =
-  | { t: 'create'; name: string; tier: Tier }
-  | { t: 'join'; code: string; name: string }
-  | { t: 'resume'; code: string; token: string }
+  | { t: 'create'; name: string; tier: Tier; rulesVersion?: number }
+  | { t: 'join'; code: string; name: string; rulesVersion?: number }
+  | { t: 'resume'; code: string; token: string; rulesVersion?: number }
   | { t: 'tier'; tier: Tier }
   | { t: 'ready'; ready: boolean }
   | { t: 'rematch' }
@@ -44,7 +46,7 @@ export type ClientMsg =
   | { t: 'draft'; matchId: string; beat: number; text: string }
   | { t: 'submit'; matchId: string; beat: number; attemptId: string; text: string };
 
-export type ErrorCode = 'invalid' | 'expired' | 'full' | 'taken' | 'bad';
+export type ErrorCode = 'invalid' | 'expired' | 'full' | 'taken' | 'bad' | 'version';
 export type ServerMsg =
   | { t: 'seated'; code: string; seat: Seat; token: string }
   | { t: 'snap'; rev: number; view: RoomView }

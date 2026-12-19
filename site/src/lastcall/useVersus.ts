@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Ack } from '../../../shared/lastcall-match.ts';
-import type { ClientMsg, ErrorCode, RoomView, ServerMsg } from '../../../shared/lastcall-proto.ts';
+import { RULES_VERSION, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../../../shared/lastcall-proto.ts';
 import { attemptId } from './input.ts';
 import { acceptSnap, estimateOffset } from './versusSync.ts';
 
@@ -72,7 +72,7 @@ export function useVersus(start: ClientMsg) {
       setNet(tries ? 'reconnecting' : 'connecting');
       const samples: { c0: number; s: number; c1: number }[] = [];
       s.onopen = () => {
-        s.send(JSON.stringify(hello.current));
+        s.send(JSON.stringify({ ...hello.current, rulesVersion: RULES_VERSION }));
         for (let i = 0; i < 5; i++) setTimeout(() => s.readyState === WebSocket.OPEN && s.send(JSON.stringify({ t: 'ping', c: performance.now() })), i * 150);
       };
       s.onmessage = (e) => {
@@ -112,7 +112,7 @@ export function useVersus(start: ClientMsg) {
           case 'error':
             if (m.code === 'bad') break;
             dead.current = true;
-            if (m.code !== 'taken' && code.current) saveSeat(code.current, null);
+            if (m.code !== 'taken' && m.code !== 'version' && code.current) saveSeat(code.current, null);
             setError({ code: m.code, message: m.message });
             s.close();
             break;

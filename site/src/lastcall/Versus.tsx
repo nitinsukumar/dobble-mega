@@ -5,7 +5,7 @@ import type { Seat } from '../../../shared/lastcall-match.ts';
 import { normalizeCode, type ClientMsg, type RoomView } from '../../../shared/lastcall-proto.ts';
 import { PageNav, Pips, TIER_NAME } from './bits.tsx';
 import { copyText } from './input.ts';
-import { PlaySurface, type Lock } from './PlaySurface.tsx';
+import { PlaySurface } from './PlaySurface.tsx';
 import { savedName, savedSeat, saveName, useVersus, type Net } from './useVersus.ts';
 import { useViewport } from './useViewport.ts';
 
@@ -168,9 +168,7 @@ function RoomSession({ start }: { start: ClientMsg }) {
   const { view, net, error, send, submit, leave, serverNow } = useVersus(start);
   const inputRef = useRef<HTMLInputElement>(null);
   const [clock, setClock] = useState<Clock>({ phase: 'lobby', beat: 0, count: 0, inBeat: 0 });
-  const locks = useRef(new Map<string, Lock>());
   const lastDraft = useRef<{ beat: number; text: string; at: number } | null>(null);
-  const [, force] = useState(0);
 
   // Once the server gives a new room its code, show that code in the address bar.
   useEffect(() => {
@@ -195,7 +193,7 @@ function RoomSession({ start }: { start: ClientMsg }) {
         const beat = Math.min(BEATS - 1, Math.floor(t / BEAT_MS));
         c = { phase: 'playing', beat, count: 0, inBeat: Math.min(BEAT_MS, t - beat * BEAT_MS) };
       }
-      setClock((p) => (p.phase === c.phase && p.beat === c.beat && p.count === c.count ? p : c));
+      setClock((p) => (p.phase === c.phase && p.beat === c.beat && p.count === c.count && Math.floor(p.inBeat / 1000) === Math.floor(c.inBeat / 1000) ? p : c));
       raf = requestAnimationFrame(loop);
     };
     loop();
@@ -229,17 +227,10 @@ function RoomSession({ start }: { start: ClientMsg }) {
   const stream = match?.stream ?? 'LASTCALLLASTCALLLAS';
   const beat = clock.beat;
   const playing = clock.phase === 'playing';
-  const lockKey = (b: number) => `${match?.id}:${b}`;
-  const lockOf = (b: number): Lock | null => {
-    const local = locks.current.get(lockKey(b));
-    if (local) return local;
-    const bv = match?.beats[b];
-    const w = bv?.words[you];
-    return bv && w ? { word: w, points: bv.points[you] } : null;
-  };
   const focus = () => inputRef.current?.focus({ preventScroll: true });
   const settled = match ? match.beats.map((b, i) => ({ ...b, i })).filter((b) => b.settled) : [];
   const lastSettled = settled[settled.length - 1];
+  const yourWords = match?.beats[beat]?.words[you].length ?? 0;
 
   const top = (
     <div className="lc-vbar" data-run={match?.runId} data-match={match?.id}>
@@ -247,11 +238,16 @@ function RoomSession({ start }: { start: ClientMsg }) {
         ✕
       </Link>
       <div className="lc-vscores">
-        <Score name={me?.name ?? 'You'} you total={match?.totals[you] ?? 0} />
+        <Score
+          name={me?.name ?? 'You'}
+          you
+          total={match?.totals[you] ?? 0}
+          note={playing && yourWords ? `${yourWords} ${yourWords === 1 ? 'word' : 'words'}` : ''}
+        />
         <Score
           name={opp?.name ?? 'Waiting…'}
           total={match?.totals[them] ?? 0}
-          note={!opp ? '' : !opp.connected ? 'Offline' : match && playing && match.beats[beat]?.locked[them] && !match.beats[beat].settled ? 'Locked in' : ''}
+          note={!opp ? '' : !opp.connected ? 'Offline' : match && playing && match.beats[beat]?.scored[them] && !match.beats[beat].settled ? 'Found a word' : ''}
         />
       </div>
       <NetPill net={net} />
@@ -263,11 +259,11 @@ function RoomSession({ start }: { start: ClientMsg }) {
     lastSettled && (clock.phase === 'playing' || clock.phase === 'wait') ? (
       <span className="lc-prev lc-reveal">
         <span>
-          You {lastSettled.words[you] ? <b>{lastSettled.words[you]}</b> : 'missed'} +{lastSettled.points[you]}
+          You {lastSettled.words[you].length ? <b>{lastSettled.words[you].join(', ')}</b> : 'missed'} +{lastSettled.points[you]}
           {lastSettled.speed === you && <span className="lc-speed"> (+1 first)</span>}
         </span>
         <span>
-          {opp?.name ?? 'They'} {lastSettled.words[them] ? <b>{lastSettled.words[them]}</b> : 'missed'} +{lastSettled.points[them]}
+          {opp?.name ?? 'They'} {lastSettled.words[them].length ? <b>{lastSettled.words[them].join(', ')}</b> : 'missed'} +{lastSettled.points[them]}
           {lastSettled.speed === them && <span className="lc-speed"> (+1 first)</span>}
         </span>
       </span>
@@ -309,26 +305,19 @@ function RoomSession({ start }: { start: ClientMsg }) {
       inBeat={clock.inBeat}
       inputRef={inputRef}
       canGrace={(old, draft) => {
-        // The server decides; this only keeps the field for the 250 ms the server would accept.
+        // The server decides; this only keeps the field for the grace window the server would accept.
         const d = lastDraft.current;
         const bell = (match?.startAt ?? 0) + (old + 1) * BEAT_MS;
         return !!d && d.beat === old && d.at < bell && feasiblePrefix(boardAt(stream, old), d.text) && draft.startsWith(d.text);
       }}
-      lockOf={lockOf}
+      session={match?.id}
       onDraft={(text, b) => {
         if (!match) return;
         const n = normalize(text);
         lastDraft.current = { beat: b, text: 'word' in n ? n.word : '', at: serverNow() };
         send({ t: 'draft', matchId: match.id, beat: b, text });
       }}
-      onSubmit={async (text, b) => {
-        const ack = await submit(match!.id, b, text);
-        if (ack.ok) {
-          locks.current.set(lockKey(ack.beat), { word: ack.word, points: ack.points });
-          force((x) => x + 1);
-        }
-        return ack;
-      }}
+      onSubmit={(text, b) => submit(match!.id, b, text)}
       top={top}
       onHubLeave={leave}
       below={below}
@@ -419,7 +408,7 @@ function Lobby({ view, send, focus, onLeave }: { view: RoomView; send(m: ClientM
       >
         {me.ready ? 'Not ready yet' : 'I’m ready'}
       </button>
-      <p className="lc-quiet">The countdown starts when you’re both ready.</p>
+      <p className="lc-quiet">The countdown starts when you’re both ready. You’ll get {BEAT_MS / 1000} seconds and can play multiple words on each board.</p>
       <button type="button" className="lc-linkbtn" onClick={onLeave}>
         Leave room
       </button>
@@ -452,10 +441,10 @@ function Final({ view, send, focus, onLeave }: { view: RoomView; send(m: ClientM
             <tr key={i}>
               <td className="lc-beat-board">{boardAt(m.stream, i)}</td>
               <td>
-                {b.words[you] ?? '—'} <small>+{b.points[you]}</small>
+                {b.words[you].join(', ') || '—'} <small>+{b.points[you]}</small>
               </td>
               <td>
-                {b.words[them] ?? '—'} <small>+{b.points[them]}</small>
+                {b.words[them].join(', ') || '—'} <small>+{b.points[them]}</small>
               </td>
             </tr>
           ))}

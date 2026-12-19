@@ -1,20 +1,20 @@
 /**
- * The Last Call match reducer: beats, the bell, grace, locks, speed points and settlement.
+ * The Last Call match reducer: beats, the bell, grace, submissions, speed points and settlement.
  * Fed timestamped events (ms since the match start). The server feeds it monotonic receipt
  * times; Solo feeds it local performance.now() times. Neither ever trusts a claimed score.
  *
- * Beat i is the half-open interval [4000i, 4000(i+1)). Its grace is [B, B+250) where
- * B = 4000(i+1), and it settles at B+250.
+ * Each board accepts distinct words until its bell. One eligible draft may finish in grace,
+ * after which the board settles and Versus compares each player's first accepted word.
  */
 import { BEATS, BEAT_MS, GRACE_MS, SPEED_TIE_MS, boardAt, checkWord, feasiblePrefix, normalize, type WordError } from './lastcall.ts';
 
 export type Seat = 0 | 1;
-export type Reject = WordError | 'late' | 'locked' | 'early' | 'over' | 'stale';
+export type Reject = WordError | 'late' | 'early' | 'over' | 'stale';
 export type Ack =
   | { attemptId: string; beat: number; ok: true; word: string; points: number }
   | { attemptId: string; beat: number; ok: false; error: Reject };
 export interface Accepted { word: string; points: number; t: number; rescue: boolean }
-export interface Settled { beat: number; words: (string | null)[]; points: number[]; speed: Seat | null }
+export interface Settled { beat: number; words: string[][]; points: number[]; speed: Seat | null }
 
 interface SeatState {
   used: Set<string>;
@@ -29,7 +29,7 @@ export interface Match {
   stream: string;
   seats: 1 | 2;
   /** accepted[beat][seat] */
-  accepted: (Accepted | null)[][];
+  accepted: Accepted[][][];
   settled: Settled[];
   seat: SeatState[];
 }
@@ -38,7 +38,7 @@ export function newMatch(stream: string, seats: 1 | 2): Match {
   return {
     stream,
     seats,
-    accepted: Array.from({ length: BEATS }, () => Array<Accepted | null>(seats).fill(null)),
+    accepted: Array.from({ length: BEATS }, () => Array.from({ length: seats }, () => [])),
     settled: [],
     seat: Array.from({ length: seats }, () => ({ used: new Set<string>(), draft: null, relinquished: new Set<number>(), acks: new Map<string, Ack>() })),
   };
@@ -77,7 +77,7 @@ function graceable(m: Match, seat: Seat, beat: number, t: number): string | null
   const s = m.seat[seat];
   const bell = bellOf(beat);
   if (beat < 0 || beat >= BEATS || t < bell || t >= bell + GRACE_MS) return null;
-  if (s.relinquished.has(beat) || m.accepted[beat][seat]) return null;
+  if (s.relinquished.has(beat)) return null;
   const d = s.draft;
   if (!d || d.beat !== beat || d.t >= bell) return null;
   return feasiblePrefix(boardAt(m.stream, beat), d.text) ? d.text : null;
@@ -111,30 +111,31 @@ function judge(m: Match, seat: Seat, beat: number, attemptId: string, text: stri
     const prefix = beat === cur - 1 ? graceable(m, seat, beat, t) : null;
     if (prefix === null || !upper(text).startsWith(prefix)) return no('late');
   }
-  if (m.accepted[beat][seat]) return no('locked');
   const r = checkWord(boardAt(m.stream, beat), text, s.used, words);
   if (!r.ok) return no(r.error);
-  m.accepted[beat][seat] = { word: r.word, points: r.points, t, rescue: r.rescue };
+  m.accepted[beat][seat].push({ word: r.word, points: r.points, t, rescue: r.rescue });
   s.used.add(r.word);
   if (s.draft?.beat === beat) s.draft = null;
   return { attemptId, beat, ok: true, word: r.word, points: r.points };
 }
+
+export const wordPoints = (words: readonly Accepted[]) => words.reduce((n, word) => n + word.points, 0);
 
 /** Settles every beat whose grace has closed by t; returns the beats settled by this call. */
 export function settleUntil(m: Match, t: number): Settled[] {
   const out: Settled[] = [];
   for (let i = m.settled.length; i < BEATS && t >= bellOf(i) + GRACE_MS; i++) {
     const acc = m.accepted[i];
-    const points = acc.map((a) => a?.points ?? 0);
+    const points = acc.map(wordPoints);
     let speed: Seat | null = null;
     if (m.seats === 2) {
-      const [a, b] = acc;
+      const [a, b] = acc.map((words) => words[0]);
       if (a && !b) speed = 0;
       else if (b && !a) speed = 1;
       else if (a && b && Math.abs(a.t - b.t) > SPEED_TIE_MS) speed = a.t < b.t ? 0 : 1;
       if (speed !== null) points[speed] += 1;
     }
-    const s: Settled = { beat: i, words: acc.map((a) => a?.word ?? null), points, speed };
+    const s: Settled = { beat: i, words: acc.map((words) => words.map((a) => a.word)), points, speed };
     m.settled.push(s);
     out.push(s);
   }

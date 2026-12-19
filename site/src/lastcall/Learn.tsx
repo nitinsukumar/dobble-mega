@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { boardAt, checkWord } from '../../../shared/lastcall.ts';
+import { BEAT_MS, boardAt, checkWord } from '../../../shared/lastcall.ts';
 import type { Ack } from '../../../shared/lastcall-match.ts';
 import { getPack } from './content.ts';
-import { PlaySurface, type Lock } from './PlaySurface.tsx';
+import { PlaySurface } from './PlaySurface.tsx';
 import { useViewport } from './useViewport.ts';
 
 /** An untimed two-beat rehearsal. Its words and state never touch scored runs or storage. */
@@ -27,17 +27,16 @@ export function LearnPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [beat, setBeat] = useState(0);
   const [started, setStarted] = useState(false);
-  const [locks, setLocks] = useState<(Lock | null)[]>([null, null]);
+  const [played, setPlayed] = useState<{ word: string; points: number }[][]>([[], []]);
   const used = useRef(new Set<string>());
-  const lock = locks[beat];
+  const last = played[beat].at(-1);
   const board = boardAt(STREAM, beat);
 
   function submit(text: string, b: number): Ack {
-    if (locks[b]) return { attemptId: 'learn', beat: b, ok: false, error: 'locked' };
     const r = checkWord(boardAt(STREAM, b), text, used.current, getPack().words);
     if (!r.ok) return { attemptId: 'learn', beat: b, ok: false, error: r.error };
     used.current.add(r.word);
-    setLocks((l) => l.map((x, i) => (i === b ? { word: r.word, points: r.points } : x)));
+    setPlayed((boards) => boards.map((list, i) => i === b ? [...list, { word: r.word, points: r.points }] : list));
     return { attemptId: 'learn', beat: b, ok: true, word: r.word, points: r.points };
   }
 
@@ -46,8 +45,8 @@ export function LearnPage() {
     card = (
       <div className="lc-card lc-learn">
         <p className="lc-start-title">How to play</p>
-        <p>Five letters sit on the rail. Every 4 seconds the left one leaves and the small one on the right slides in.</p>
-        <p>Make one word of 3 to 5 letters from the rail each time. No clock in this practice.</p>
+        <p>Five letters sit on the rail. Every {BEAT_MS / 1000} seconds the left one leaves and the small one on the right slides in.</p>
+        <p>Make as many 3- to 5-letter words as you can from each board. Take your time in this rehearsal.</p>
         <button
           type="button"
           className="lc-btn lc-btn-main"
@@ -63,7 +62,7 @@ export function LearnPage() {
         </button>
       </div>
     );
-  } else if (!lock) {
+  } else if (!last) {
     card = (
       <div className="lc-card lc-learn lc-learn-tip">
         <p>{beat === 0 ? 'Make a word from H S T A R. Try STAR, RASH or TRASH, or any word you see.' : 'The H slid off and E came in. Try STARE for 7: it uses the leaving S.'}</p>
@@ -73,17 +72,15 @@ export function LearnPage() {
       </div>
     );
   } else {
-    const missed = beat === 1 && lock.word !== 'STARE' ? ' STARE would have scored 7.' : beat === 0 ? ' STAR earns 4, RASH 6 and TRASH 7.' : '';
     card = (
       <div className="lc-card lc-learn lc-learn-tip">
         <p>
-          <b>{explain(board, lock.word, lock.points)}</b>
-          {missed}
+          <b>{explain(board, last.word, last.points)}</b>
         </p>
         {beat === 0 ? (
-          <p>The letter on the left is leaving. Words that use it score 2 more. Watch the small next letter to plan ahead.</p>
+          <p>Try another word on this board, or advance. Each word that uses the leaving letter scores 2 extra points.</p>
         ) : (
-          <p>In a real run the letters move on their own every 4 seconds, 15 times. Words can’t be repeated within a run.</p>
+          <p>Try another word here too. In a timed run each board stays for {BEAT_MS / 1000} seconds, and each word counts once per run.</p>
         )}
         {beat === 0 ? (
           <button
@@ -120,7 +117,6 @@ export function LearnPage() {
       untimed
       inputRef={inputRef}
       canGrace={() => false}
-      lockOf={(b) => locks[b] ?? null}
       onDraft={() => {}}
       onSubmit={submit}
       top={
@@ -131,7 +127,7 @@ export function LearnPage() {
           <div className="lc-bar-mid">
             <span className="lc-bar-title">How to play</span>
           </div>
-          <div className="lc-score">{locks.reduce((s, l) => s + (l?.points ?? 0), 0)}</div>
+          <div className="lc-score">{played.flat().reduce((s, word) => s + word.points, 0)}</div>
         </div>
       }
       below={card}

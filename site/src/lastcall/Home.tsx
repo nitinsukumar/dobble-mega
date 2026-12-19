@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import { TIERS, utcDateKey } from '../../../shared/lastcall.ts';
+import { BEAT_MS, TIERS, utcDateKey } from '../../../shared/lastcall.ts';
 import { TIER_NAME, Wordmark } from './bits.tsx';
 import { loadStore } from './store.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
@@ -17,7 +17,7 @@ export function HomePage() {
       <h1 className="lc-hero">
         <Wordmark />
       </h1>
-      <p className="lc-lede">Five letters on a moving rail. One word before each one leaves.</p>
+      <p className="lc-lede">Five letters. {BEAT_MS / 1000} seconds to make as many words as you can.</p>
 
       <Link href="/daily" className="lc-daily">
         <span className="lc-daily-label">{done ? 'Replay today’s Daily' : 'Play the Daily'}</span>

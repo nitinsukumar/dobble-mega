@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { BEATS, COUNTDOWN_MS, dailyRunId, utcDateKey, type Tier } from '../../../shared/lastcall.ts';
-import { graceBeat, newMatch, noteDraft, settleUntil, submitWord, type Match } from '../../../shared/lastcall-match.ts';
+import { BEAT_MS, dailyRunId, utcDateKey, type Tier } from '../../../shared/lastcall.ts';
+import { graceBeat, newMatch, noteDraft, settleUntil, submitWord, wordPoints, type Match } from '../../../shared/lastcall-match.ts';
 import { getPack } from './content.ts';
 import { attemptId } from './input.ts';
 import { PlaySurface } from './PlaySurface.tsx';
@@ -26,7 +26,7 @@ export function practiceRun(tier: Tier): SoloRun {
   return { runId: run.id, version: pack.version, tier, stream: run.stream, daily: null, replay: false };
 }
 
-const total = (m: Match) => m.accepted.reduce((s, b) => s + (b[0]?.points ?? 0), 0);
+const total = (m: Match) => m.accepted.reduce((s, b) => s + wordPoints(b[0]), 0);
 
 /** One Solo run on the shared reducer, timed by local monotonic time. */
 function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun }) {
@@ -35,20 +35,33 @@ function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun 
   const match = useRef<Match>(newMatch(run.stream, 1));
   const inputRef = useRef<HTMLInputElement>(null);
   const [t0, setT0] = useState<number | null>(null);
+  const startTime = useRef<number | null>(null);
   const [clock, setClock] = useState<Clock | null>(null);
+  const [session, nextSession] = useReducer((n: number) => n + 1, 0);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const m = match.current;
-  const tNow = () => (t0 === null ? -COUNTDOWN_MS : performance.now() - t0 - COUNTDOWN_MS);
+  const tNow = () => startTime.current === null ? 0 : performance.now() - startTime.current;
 
-  // Start, Replay and Another all focus the field inside the tap itself (the input stays
-  // mounted under the results), so phone keyboards open without a second tap.
-  function start(r: SoloRun = run) {
-    inputRef.current?.focus({ preventScroll: true });
-    if (!r.daily) setLastPractice(r.tier, r.runId);
+  function reset(r: SoloRun) {
     if (r !== run) setRun(r);
     match.current = newMatch(r.stream, 1);
+    startTime.current = null;
     setClock(null);
-    setT0(performance.now());
+    setT0(null);
+    nextSession();
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
+  function draft(text: string, beat: number) {
+    if (startTime.current === null) {
+      if (!/[A-Za-z]/.test(text)) return;
+      const now = performance.now();
+      startTime.current = now;
+      setT0(now);
+      setClock(phaseAt(0));
+      if (!run.daily) setLastPractice(run.tier, run.runId);
+    }
+    noteDraft(m, 0, beat, text, tNow());
   }
   const done = clock?.phase === 'done';
   useEffect(() => {
@@ -59,9 +72,11 @@ function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun 
     if (t0 === null) return;
     let raf = 0;
     const loop = () => {
+      cancelAnimationFrame(raf);
       const c = phaseAt(performance.now() - t0);
       if (settleUntil(m, c.t).length) bump();
-      setClock((p) => (p && p.phase === c.phase && p.beat === c.beat && p.count === c.count ? p : c));
+      setClock((p) => p && p.phase === c.phase && p.beat === c.beat
+        && Math.floor(p.inBeat / 1000) === Math.floor(c.inBeat / 1000) ? p : c);
       if (c.phase !== 'done') raf = requestAnimationFrame(loop);
     };
     loop();
@@ -83,12 +98,13 @@ function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun 
       stream={run.stream}
       beat={beat}
       playing={playing}
-      countdown={clock?.phase === 'countdown' ? clock.count : null}
+      countdown={null}
+      ready={t0 === null}
+      session={session}
       inBeat={clock?.inBeat ?? 0}
       inputRef={inputRef}
       canGrace={(old) => graceBeat(m, 0, tNow()) === old}
-      lockOf={(b) => m.accepted[b]?.[0] ?? null}
-      onDraft={(text, b) => noteDraft(m, 0, b, text, tNow())}
+      onDraft={draft}
       onSubmit={(text, b) => {
         const ack = submitWord(m, 0, b, attemptId(), text, tNow(), getPack().words);
         if (ack.ok) bump();
@@ -111,9 +127,9 @@ function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun 
       below={
         last ? (
           <span className="lc-prev">
-            {last.words[0] ? (
+            {last.words[0].length ? (
               <>
-                <b>{last.words[0]}</b> +{last.points[0]}
+                <b>{last.words[0].join(', ')}</b> +{last.points[0]}
               </>
             ) : (
               'Missed that one'
@@ -121,26 +137,18 @@ function SoloGame({ first, next }: { first: () => SoloRun; next?: () => SoloRun 
           </span>
         ) : null
       }
+      notice={t0 === null ? (
+        <>Your first letter starts the clock. Play any number of words in {BEAT_MS / 1000} seconds per board.</>
+      ) : undefined}
       overlay={
         done ? (
           <Results
             key={t0}
             run={run}
             match={m}
-            onReplay={() => start(run.daily ? { ...run, replay: true } : { ...run })}
-            onAnother={next && (() => start(next()))}
+            onReplay={() => reset(run.daily ? { ...run, replay: true } : { ...run })}
+            onAnother={next && (() => reset(next()))}
           />
-        ) : t0 === null ? (
-          <div className="lc-card lc-start">
-            <p className="lc-start-title">{title}</p>
-            <p>
-              {BEATS} letters, 4 seconds each. One word per letter. Use the <b className="lc-out-word">leaving</b> letter for +2.
-            </p>
-            <button type="button" className="lc-btn lc-btn-main" onClick={() => start()}>
-              Start
-            </button>
-            {run.daily && run.replay && <p className="lc-quiet">You’ve played today’s Daily. This replay won’t change your result.</p>}
-          </div>
         ) : null
       }
     />

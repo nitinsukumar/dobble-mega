@@ -1,11 +1,12 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { BEATS, BEAT_MS, GRACE_MS, MATCH_MS } from '../shared/lastcall.ts';
 
-// Real cadence: 3 s countdown, 15 letters of 4 s, 250 ms grace. A full run is about 64 s.
-test.setTimeout(180_000);
+// Live Versus uses production timing. Solo tests advance the browser clock between boards.
+test.setTimeout(MATCH_MS + 80_000);
 test.describe.configure({ mode: 'parallel' });
 
-const BASE = 'http://127.0.0.1:8843/lastcall';
+const BASE = `${process.env.LC_E2E_ORIGIN ?? 'http://127.0.0.1:8843'}/lastcall`;
 const WORDS = readFileSync(new URL('../lastcall-kit/content/words.txt', import.meta.url), 'utf8').split('\n').filter(Boolean);
 const fits = (board: string, w: string) => {
   const a = [...board];
@@ -25,7 +26,7 @@ async function board(page: Page): Promise<string> {
 }
 /** Waits for the rail to move past `prev`, then returns the new board. */
 async function nextBoard(page: Page, prev: string): Promise<string> {
-  await page.waitForFunction((p) => !document.querySelector('.lc-sr')?.textContent?.includes(`Letters ${p.split('').join(' ')}.`), prev, { timeout: 6_000 });
+  await page.waitForFunction((p) => !document.querySelector('.lc-sr')?.textContent?.includes(`Letters ${p.split('').join(' ')}.`), prev, { timeout: BEAT_MS + 3_000 });
   return board(page);
 }
 const watch = (page: Page) => page.on('pageerror', (e) => { throw new Error(`page error: ${e.message}`); });
@@ -39,15 +40,14 @@ async function context(browser: Browser): Promise<[BrowserContext, Page]> {
 
 test('a full Solo practice run scores exactly what was played', async ({ browser }) => {
   const [ctx, page] = await context(browser);
+  await page.clock.install();
   await page.goto(`${BASE}/practice/easy`);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('textbox', { name: 'Your word' }).click();
   await expect(page.locator('.lc-input')).toBeFocused();
-  await expect(page.locator('.lc-count')).toBeVisible();
-  await expect(page.locator('.lc-count')).toBeHidden({ timeout: 5_000 });
   const used = new Set<string>();
   let expected = 0;
   let b = await board(page);
-  for (let beat = 0; beat < 15; beat++) {
+  for (let beat = 0; beat < BEATS; beat++) {
     if (beat !== 4) {
       // a wrong word first: it costs nothing and keeps the draft
       if (beat === 1) {
@@ -57,38 +57,42 @@ test('a full Solo practice run scores exactly what was played', async ({ browser
         await expect(page.locator('.lc-input')).toHaveValue('zzz');
         await page.locator('.lc-input').fill('');
       }
-      const w = legal(b, used).sort((x, y) => x.length - y.length)[0];
-      await page.keyboard.type(w.toLowerCase());
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.lc-status')).toContainText(`${w} +${points(b, w)}`);
-      await expect(page.locator('.lc-input')).toHaveValue('');
-      await expect(page.locator('.lc-input')).toBeFocused();
-      used.add(w);
-      expected += points(b, w);
+      const candidates = legal(b, used).sort((x, y) => x.length - y.length).slice(0, beat === 0 ? 2 : 1);
+      expect(candidates.length).toBeGreaterThan(0);
+      for (const w of candidates) {
+        await page.keyboard.type(w.toLowerCase());
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.lc-status')).toContainText(`${w} +${points(b, w)}`);
+        await expect(page.locator('.lc-input')).toHaveValue('');
+        await expect(page.locator('.lc-input')).toBeFocused();
+        used.add(w);
+        expected += points(b, w);
+      }
     }
-    if (beat < 14) b = await nextBoard(page, b);
+    if (beat < BEATS - 1) {
+      await page.clock.fastForward(BEAT_MS);
+      b = await nextBoard(page, b);
+    }
   }
+  await page.clock.fastForward(BEAT_MS + GRACE_MS + 100);
   await expect(page.locator('.lc-results')).toBeVisible({ timeout: 6_000 });
   await expect(page.locator('.lc-res-score b')).toHaveText(String(expected));
   await expect(page.locator('.lc-w-miss')).toHaveCount(1);
-  await expect(page.locator('.lc-res-miss')).toContainText(/Best chance missed|didn’t miss/);
+  await expect(page.locator('.lc-res-miss')).toContainText(/You could also have played|You found every word/);
   await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
   await ctx.close();
 });
 
 test('typing through the bell: an eligible word finishes on the old board; a one-letter draft is cleared', async ({ browser }) => {
   const [ctx, page] = await context(browser);
+  await page.clock.install();
   await page.goto(`${BASE}/practice/easy`);
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.locator('.lc-count')).toBeVisible();
-  await expect(page.locator('.lc-count')).toBeHidden({ timeout: 5_000 });
+  await page.getByRole('textbox', { name: 'Your word' }).click();
   const b0 = await board(page);
-  const w = legal(b0, new Set()).filter((x) => x.length >= 4).sort((x, y) => y.length - x.length)[0];
-  // Start the word on beat 0, then let the bell ring mid-word.
-  await page.waitForTimeout(2_000);
+  const w = legal(b0, new Set()).sort((x, y) => y.length - x.length)[0];
   await page.keyboard.type(w.slice(0, 2));
-  // The grace lasts 250 ms, so watch for it frame by frame inside the page.
-  await page.waitForFunction(() => document.querySelector('.lc-status')?.textContent === 'Finishing previous word…', null, { polling: 'raf', timeout: 4_000 });
+  await page.clock.fastForward(BEAT_MS + 400);
+  await expect(page.locator('.lc-status')).toHaveText('Finishing previous word…');
   expect(await page.locator('.lc-input').inputValue()).toBe(w.slice(0, 2));
   await page.keyboard.type(w.slice(2));
   await page.keyboard.press('Enter');
@@ -98,8 +102,8 @@ test('typing through the bell: an eligible word finishes on the old board; a one
   await expect(page.locator('.lc-input')).toHaveValue('');
   await expect(page.locator('.lc-score')).toHaveText(String(points(b0, w)));
   // Beat 1: a single letter is not a prefix worth keeping, so the bell clears it at once.
-  await page.waitForTimeout(1_500);
   await page.keyboard.type(b1[1].toLowerCase());
+  await page.clock.fastForward(BEAT_MS);
   await nextBoard(page, b1);
   await expect(page.locator('.lc-input')).toHaveValue('');
   await expect(page.locator('.lc-status')).not.toHaveText('Finishing previous word…');
@@ -127,25 +131,58 @@ test('the rehearsal: STAR for 4, then STARE for 7', async ({ browser }) => {
 test('the first Daily result survives reload and a higher replay score', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-19T10:00:00Z') });
   await page.goto(`${BASE}/daily`);
-  await page.getByRole('button', { name: 'Start' }).click();
-  await page.clock.fastForward(64_000);
+  const input = page.getByRole('textbox', { name: 'Your word' });
+  await input.fill('z');
+  await page.clock.fastForward(MATCH_MS + GRACE_MS + 100);
   const results = page.getByRole('dialog', { name: 'Results' });
   await expect(results).toContainText('Saved as today’s result');
   await expect(results.locator('.lc-res-score')).toHaveText('0 points');
 
   await page.reload();
-  await expect(page.getByText('You’ve played today’s Daily.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).click();
-  await page.clock.fastForward(3_100);
+  await expect(page.getByText('replay (not counted)', { exact: false })).toBeVisible();
   const word = legal(await board(page), new Set())[0];
-  await page.keyboard.type(word);
-  await page.keyboard.press('Enter');
+  await input.fill(word);
+  await input.press('Enter');
   await expect(page.locator('.lc-status')).toContainText(`${word} +`);
-  await page.clock.fastForward(61_000);
+  await page.clock.fastForward(MATCH_MS + GRACE_MS + 100);
   await expect(results).toContainText('Replay (not counted)');
   await expect(results.locator('.lc-res-score')).not.toHaveText('0 points');
   await results.getByRole('link', { name: 'Last Call menu' }).click();
   await expect(page.getByText('You scored 0 on 2026-12-19')).toBeVisible();
+});
+
+test('iPhone WebKit can tap the real field, add multiple words, and keep the board for at least ten seconds', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'webkit', 'iPhone WebKit input flow');
+  const ctx = await browser.newContext({ ...devices['iPhone 14'], serviceWorkers: 'block' });
+  try {
+    const page = await ctx.newPage();
+    await page.clock.install();
+    await page.goto(`${BASE}/practice/easy`);
+    const input = page.getByRole('textbox', { name: 'Your word' });
+    const b = await board(page);
+    const [first, second] = legal(b, new Set());
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.clock.fastForward(BEAT_MS + 1000);
+    expect(await board(page)).toBe(b);
+    await expect(page.getByLabel('Seconds left')).toHaveCount(0);
+
+    await page.keyboard.type(first.toLowerCase());
+    await expect(page.getByLabel('Seconds left')).toHaveText('12 s');
+    await page.getByRole('button', { name: 'Add word' }).tap();
+    await expect(page.locator('.lc-status')).toContainText(`${first} +${points(b, first)}`);
+    await expect(input).toHaveValue('');
+    await input.blur();
+    await page.clock.fastForward(10_000);
+    expect(await board(page)).toBe(b);
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type(second.toLowerCase());
+    await input.press('Enter');
+    await expect(page.locator('.lc-score')).toHaveText(String(points(b, first) + points(b, second)));
+  } finally {
+    await ctx.close();
+  }
 });
 
 interface Duel { a: Page; b: Page; ctxs: BrowserContext[]; code: string }
@@ -187,7 +224,7 @@ async function readyUp(d: Duel) {
 
 const totals = async (p: Page) => (await p.locator('.lc-vtotal').allTextContents()).map(Number);
 
-test('a real duel: shared board, simultaneous word, empty beat, reconnect after a lock, final totals, rematch', async ({ browser }) => {
+test('a real duel: shared board, simultaneous word, empty beat, reconnect after scoring, final totals, rematch', async ({ browser }) => {
   const d = await duel(browser, 'code');
   const { a, b } = d;
   await readyUp(d);
@@ -201,29 +238,35 @@ test('a real duel: shared board, simultaneous word, empty beat, reconnect after 
   await Promise.all([a.keyboard.press('Enter'), b.keyboard.press('Enter')]);
   for (const p of [a, b]) await expect(p.locator('.lc-status')).toContainText(`${w0} +${points(bd, w0)}`);
 
-  // Beat 1: nobody plays. The reveal of beat 0 shows both words.
+  const extra = legal(bd, new Set([w0]))[0];
+  await a.keyboard.type(extra);
+  await a.keyboard.press('Enter');
+  await expect(a.locator('.lc-vnote').first()).toHaveText('2 words');
+  await expect(b.locator('.lc-vnote').nth(1)).toHaveText('Found a word');
+  await expect(b.locator('.lc-reveal')).toHaveCount(0);
+
+  // The reveal lists both of Ann's words and Bo's one word.
   bd = await nextBoard(a, bd);
-  for (const p of [a, b]) await expect(p.locator('.lc-reveal')).toContainText(w0, { timeout: 2_000 });
+  for (const p of [a, b]) await expect(p.locator('.lc-reveal')).toContainText(w0, { timeout: GRACE_MS + 2_000 });
   expect((await a.locator('.lc-reveal').textContent())!.split(w0).length - 1).toBe(2);
 
-  // Beat 2: Ann locks a word, then reloads. The lock comes back, and Bo sees only "Locked in".
+  // Beat 2: Ann scores then reloads. Her word count returns and Bo learns the word only at settlement.
   bd = await nextBoard(a, bd);
-  const used = new Set([w0]);
+  const used = new Set([w0, extra]);
   const w2 = legal(bd, used)[0];
   await a.keyboard.type(w2);
   await a.keyboard.press('Enter');
   await expect(a.locator('.lc-status')).toContainText(`${w2} +`);
-  await expect(b.locator('.lc-vnote').nth(1)).toHaveText('Locked in');
-  await expect(b.locator('.lc-reveal')).not.toContainText(w2);
+  await expect(b.locator('.lc-vnote').nth(1)).toHaveText('Found a word');
+  await expect(b.locator('.lc-reveal')).toContainText('missed');
   await a.reload();
-  await expect(a.locator('.lc-locked')).toBeVisible({ timeout: 3_000 });
-  await expect(a.locator('.lc-status')).toContainText(`Locked in: ${w2}`);
+  await expect(a.locator('.lc-vnote').first()).toHaveText('1 word', { timeout: 3_000 });
   await expect(a.locator('.lc-net')).toHaveText('Online');
   bd = await nextBoard(b, bd);
-  await expect(b.locator('.lc-reveal')).toContainText(w2, { timeout: 2_000 });
+  await expect(b.locator('.lc-reveal')).toContainText(w2, { timeout: GRACE_MS + 2_000 });
 
   // The rest runs to time with no words; both phones agree on the result.
-  for (const p of [a, b]) await expect(p.locator('.lc-final')).toBeVisible({ timeout: 60_000 });
+  for (const p of [a, b]) await expect(p.locator('.lc-final')).toBeVisible({ timeout: MATCH_MS });
   const ta = await totals(a);
   const tb = await totals(b);
   expect(ta).toEqual([tb[1], tb[0]]);
