@@ -247,7 +247,7 @@ function RoomSession({ start }: { start: ClientMsg }) {
   const lastSettled = settled[settled.length - 1];
 
   const top = (
-    <div className="lc-vbar">
+    <div className="lc-vbar" data-run={match?.runId} data-match={match?.id}>
       <Link href="/" className="lc-back" aria-label="Leave the game (you can come back with the room link)">
         ✕
       </Link>

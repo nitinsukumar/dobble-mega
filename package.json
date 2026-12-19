@@ -19,7 +19,9 @@
     "build:site": "vite build -c vite.site.config.ts",
     "dev:site": "vite -c vite.site.config.ts",
     "handoff:check": "node --disable-warning=ExperimentalWarning scripts/handoff-check.ts",
-    "lastcall:verify": "python3 lastcall-kit/qa/verify.py"
+    "lastcall:verify": "python3 lastcall-kit/qa/verify.py",
+    "test:e2e": "npm run e2e",
+    "e2e:lastcall": "npm run build && playwright test e2e/lastcall.spec.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
