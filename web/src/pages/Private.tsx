@@ -12,10 +12,10 @@ export function Private() {
   return (
     <Page bare>
       <section className="stack" style={{ maxWidth: 560, paddingTop: 'clamp(16px, 6vw, 64px)' }}>
-        <h1>A private table</h1>
+        <h1>Sign in to play</h1>
         <p className="lede" style={{ maxWidth: '40ch' }}>
-          Glint is a spot-the-match game for a small circle of friends.{' '}
-          {noGoogle ? 'To play, open the invite link someone in the circle sent you.' : 'If you’re in the circle, sign in with Google.'}
+          Glint is a spot-the-match game for friends.{' '}
+          {noGoogle ? 'To play, open the invite link someone sent you.' : 'Sign in with Google to play. One sign-in works for every game on the site.'}
         </p>
         {!noGoogle && !signIn && <GoogleSignIn onUnavailable={() => setNoGoogle(true)} />}
         {signIn ? (

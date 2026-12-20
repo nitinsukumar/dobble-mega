@@ -4,6 +4,7 @@ import { PuzzleScreen } from './PuzzleScreen.tsx';
 import { findPuzzle, usePack } from './pack.ts';
 import { recordSolve, setTutorialDone } from './progress.ts';
 import { Loading } from './Loading.tsx';
+import { reportPlay } from '../activity.ts';
 
 /**
  * The opening: the original tower, played twice. A quick full slide rings E then G; the very
@@ -34,7 +35,10 @@ export function LearnPage({ onDone }: { onDone?: () => void }) {
       intro={s.intro}
       coach={tries >= 2 ? s.coach : undefined}
       hints={false}
-      onSolved={(r) => recordSolve(s.id, r)}
+      onSolved={(r) => {
+        recordSolve(s.id, r);
+        reportPlay({ game: 'bellwether', mode: 'learn', label: `Lesson ${step + 1}`, score: r.attempts, result: 'solved' });
+      }}
       events={{ attempt: (n) => setTries(n) }}
       solvedActions={() =>
         step === 0 ? (

@@ -41,11 +41,11 @@ function loadScript(): Promise<void> {
   return script;
 }
 
-type Step = { kind: 'button' } | { kind: 'name'; credential: string; suggested: string; email: string } | { kind: 'waiting'; firstName: string };
+type Step = { kind: 'button' } | { kind: 'name'; credential: string; suggested: string; email: string };
 
 /**
- * "Sign in with Google", plus the two things that can follow: picking a name
- * the first time, or being told the host needs to let you in.
+ * "Sign in with Google", plus picking a name the first time. Anyone with a
+ * Google account can join.
  */
 export function GoogleSignIn({ invite, onDone, onUnavailable }: { invite?: string; onDone?(): void; onUnavailable?(): void }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -70,8 +70,7 @@ export function GoogleSignIn({ invite, onDone, onUnavailable }: { invite?: strin
     try {
       finish(await api.google(credential, { name: chosen, invite }), credential);
     } catch (e) {
-      if (e instanceof ApiError && e.body.pending) setStep({ kind: 'waiting', firstName: String(e.body.firstName ?? '') });
-      else setError(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Check your connection and try again.');
+      setError(e instanceof ApiError ? e.message : 'Couldn’t reach the server. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -103,21 +102,6 @@ export function GoogleSignIn({ invite, onDone, onUnavailable }: { invite?: strin
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.kind]);
-
-  if (step.kind === 'waiting') {
-    return (
-      <div className="panel stack" style={{ maxWidth: 460, gap: 10 }}>
-        <h2>{step.firstName ? `Nearly there, ${step.firstName}` : 'Nearly there'}</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          These games are for a small circle, and you’re not on the list yet. The host can see you asked. Once they let you in, sign in with
-          Google again.
-        </p>
-        <button className="btn btn-ghost" onClick={() => setStep({ kind: 'button' })}>
-          Try again
-        </button>
-      </div>
-    );
-  }
 
   if (step.kind === 'name') {
     return (

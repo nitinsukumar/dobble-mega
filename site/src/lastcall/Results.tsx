@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { bestMiss, boardAt } from '../../../shared/lastcall.ts';
 import { totals, type Match } from '../../../shared/lastcall-match.ts';
@@ -6,6 +6,7 @@ import { TIER_NAME } from './bits.tsx';
 import { getPack } from './content.ts';
 import { copyText } from './input.ts';
 import { shareText } from './share.ts';
+import { reportPlay } from '../activity.ts';
 import { recordFinish, type SoloRun } from './store.ts';
 
 export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; match: Match; onReplay(): void; onAnother?: () => void }) {
@@ -18,6 +19,18 @@ export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; mat
   // Recorded once, when this result first shows.
   const [rec] = useState(() => recordFinish(run, score, played));
   const [shared, setShared] = useState('');
+  // Reported once per finished run (Solo remounts this per run; the ref survives StrictMode's second effect pass).
+  const reported = useRef(false);
+  useEffect(() => {
+    if (reported.current) return;
+    reported.current = true;
+    reportPlay({
+      game: 'lastcall',
+      mode: run.daily ? 'daily' : 'practice',
+      label: (run.daily ? `Daily ${run.daily}` : `${TIER_NAME[run.tier]} tier`).slice(0, 60),
+      score,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function share() {
     const text = shareText(run, score, rescues);

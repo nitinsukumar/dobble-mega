@@ -10,7 +10,11 @@ import { oppChimeOn, onSoundChange, ringOpp, setOppChime, wake } from './sound.t
 import type { Tower } from './tower.ts';
 import { Ghost, NAME_KEY, VersusClient, savedSeat } from './versus.ts';
 import { Loading } from './Loading.tsx';
+import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
+
+/** Rounds already reported (room code + round; a rematch is a new round), so a re-render never reports twice. */
+const reported = new Set<string>();
 
 const storedName = () => localStorage.getItem(NAME_KEY) ?? '';
 
@@ -220,6 +224,21 @@ function Duel({ client, view, puzzle }: { client: VersusClient; view: RoomView; 
   const countdown = view.phase === 'countdown' || (now && now < t0) ? Math.max(0, Math.ceil((t0 - (now || client.serverNow())) / 1000)) : 0;
   const left = view.endsAt && view.phase === 'playing' ? Math.max(0, Math.ceil((view.endsAt - (now || client.serverNow())) / 1000)) : null;
   const result = view.result;
+  const finalKey = result ? `${view.code}:${view.round}` : null;
+  useEffect(() => {
+    if (!result || !finalKey || reported.has(finalKey)) return;
+    // Nobody rang it (timeout) or the round was abandoned: not a finished play.
+    if (result.winner === null && result.reason !== 'tie') return;
+    reported.add(finalKey);
+    reportPlay({
+      game: 'bellwether',
+      mode: 'versus',
+      label: `vs ${them?.name ?? 'friend'}`.slice(0, 60),
+      score: me.solvedAt !== null ? Math.round(seconds(me.solvedAt) * 100) / 100 : null,
+      result: result.reason === 'tie' ? 'draw' : result.winner === view.you ? 'won' : 'lost',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalKey]);
   const verdict = !result
     ? null
     : result.reason === 'tie'

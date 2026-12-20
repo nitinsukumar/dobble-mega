@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { startOf, type State } from '../../../shared/pocket.ts';
 import type { PlayView, Seat } from '../../../shared/pocket-duel.ts';
 import { sfx } from '../../../web/src/sound.ts';
+import { reportPlay } from '../activity.ts';
 import type { BoardView } from './api.ts';
 import { Board } from './Board.tsx';
 import { NextIn } from './DuelBits.tsx';
@@ -119,6 +120,8 @@ export function Score({ view }: { view: PhaseProps['view'] }) {
 }
 
 const FRESH_FINISH_MS = 2000;
+/** Duel rooms already reported (a rematch is a new room code), so a re-render or remount never reports twice. */
+const reported = new Set<string>();
 
 export function Finished({ view, api }: PhaseProps) {
   const out = outcomeOf(view) ?? 'draw';
@@ -131,6 +134,13 @@ export function Finished({ view, api }: PhaseProps) {
     else if (out === 'lose') sfx.lose();
     else sfx.fit();
   }, [out]);
+  // Once per finished match, and only when it ends in front of us, not on a reload into an old result.
+  useEffect(() => {
+    if (!fresh || !out || reported.has(view.code)) return;
+    reported.add(view.code);
+    reportPlay({ game: 'pocket', mode: 'duel', label: `vs ${oppName(view)}`.slice(0, 60), result: out === 'win' ? 'won' : out === 'lose' ? 'lost' : 'draw' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.code]);
   const them = otherSeat(view.you);
   const ask = () => {
     sfx.unlock();

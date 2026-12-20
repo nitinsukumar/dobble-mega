@@ -3,6 +3,7 @@ import { PuzzleScreen } from './PuzzleScreen.tsx';
 import { findPuzzle, nextPuzzle, usePack } from './pack.ts';
 import { recordSolve } from './progress.ts';
 import { Loading } from './Loading.tsx';
+import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
 
 export function PathPage({ id }: { id: string }) {
@@ -25,7 +26,10 @@ export function PathPage({ id }: { id: string }) {
       puzzle={p}
       heading={<><b>{p.id}</b><span>{p.tier}</span></>}
       back={`/towers?tier=${p.tier}`}
-      onSolved={(s) => recordSolve(p.id, s)}
+      onSolved={(s) => {
+        recordSolve(p.id, s);
+        reportPlay({ game: 'bellwether', mode: 'path', label: `${p.id} \u00b7 ${p.tier}`, score: s.attempts, result: 'solved' });
+      }}
       solvedActions={(s, replay) => (
         <>
           <button type="button" className="bw-btn" onClick={replay}>Replay</button>

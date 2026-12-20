@@ -6,6 +6,7 @@ import type { Standing, RoundEntry } from '../shared/game.ts';
 import type { DeckId } from '../shared/deck.ts';
 import { roundFeatures, type RoundRow } from '../shared/coach.ts';
 import { SYMBOL_SET } from '../shared/symbols.ts';
+import { ALL_GAMES, type ActivityEvent, type ActivitySummary, type AnyGame, type GameTally } from '../shared/activity.ts';
 
 export interface User {
   id: number;
@@ -296,6 +297,19 @@ export class Db {
       `ALTER TABLE wh_runs ADD COLUMN bank_shown INTEGER NOT NULL DEFAULT 0;`,
       // Glint: which symbol set a round was played with (rows before this are set 1)
       `ALTER TABLE rounds ADD COLUMN symset INTEGER NOT NULL DEFAULT 1;`,
+      // Plays reported by games that keep progress on the phone (Pocket Letter, Bellwether, Last Call)
+      `CREATE TABLE activity (
+         id INTEGER PRIMARY KEY,
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         game TEXT NOT NULL,
+         mode TEXT NOT NULL,
+         label TEXT,
+         score INTEGER,
+         result TEXT,
+         at INTEGER NOT NULL
+       );
+       CREATE INDEX activity_user ON activity(user_id, at);
+       CREATE INDEX activity_at ON activity(at);`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -427,47 +441,11 @@ export class Db {
     return r?.added_by ?? null;
   }
 
-  allowEmail(adminId: number, email: string, note = '') {
-    const e = normEmail(email);
-    this.sql
-      .prepare('INSERT INTO allowed_emails (email, added_by, note, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET note = excluded.note')
-      .run(e, adminId, note.slice(0, 40), Date.now());
-    this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(e);
-  }
-
-  disallowEmail(email: string) {
-    this.sql.prepare('DELETE FROM allowed_emails WHERE email = ?').run(normEmail(email));
-  }
-
-  /** Emails let in that nobody has signed in with yet. */
-  allowedPending() {
-    return this.sql
-      .prepare(
-        `SELECT a.email, a.note, a.created_at AS createdAt FROM allowed_emails a
-         WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = a.email) ORDER BY a.created_at DESC`,
-      )
-      .all();
-  }
-
-  requestJoin(email: string, name: string) {
-    this.sql
-      .prepare('INSERT INTO join_requests (email, name, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name, created_at = excluded.created_at')
-      .run(normEmail(email), name.slice(0, 60), Date.now());
-  }
-
-  joinRequests() {
-    return this.sql.prepare('SELECT email, name, created_at AS createdAt FROM join_requests ORDER BY created_at DESC LIMIT 50').all();
-  }
-
-  dismissRequest(email: string) {
-    this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(normEmail(email));
-  }
-
   /**
-   * A new player signing in with Google. Needs either an allowed email or an
-   * invite code. Errors: 'taken' name, 'invite' (no way in).
+   * A new player signing in with Google. Anyone with a Google account may join;
+   * an invite link only records who brought them. Error: 'taken' name.
    */
-  createGoogleUser(name: string, sub: string, email: string, inviteCode?: string): { user: User; token: string } | { error: 'invite' | 'taken' } {
+  createGoogleUser(name: string, sub: string, email: string, inviteCode?: string): { user: User; token: string } | { error: 'taken' } {
     return this.tx(() => {
       let invitedBy = this.allowedBy(email);
       if (invitedBy === null && inviteCode) {
@@ -477,14 +455,12 @@ export class Db {
           this.sql.prepare('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?').run(inv.code);
         }
       }
-      if (invitedBy === null) return { error: 'invite' as const };
       if (this.nameTaken(name)) return { error: 'taken' as const };
       const now = Date.now();
       const r = this.sql
         .prepare('INSERT INTO users (name, recovery_hash, created_at, last_seen, invited_by, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(name, hash(newToken()), now, now, invitedBy, sub, normEmail(email));
       const id = Number(r.lastInsertRowid);
-      this.sql.prepare('DELETE FROM join_requests WHERE email = ?').run(normEmail(email));
       return { user: { id, name, createdAt: now, isAdmin: false }, token: this.newSession(id) };
     });
   }
@@ -500,17 +476,97 @@ export class Db {
     return !!this.sql.prepare('SELECT 1 FROM users WHERE name = ?').get(name);
   }
 
+  /**
+   * Everything anyone did, from every game, as one list: Glint games, Word Handoff
+   * runs, Case Closed episodes and plays the phone games reported.
+   */
+  private static readonly EVENTS = `
+    SELECT gp.user_id AS uid, 'glint' AS game, g.mode AS mode, g.deck AS detail, gp.score AS score,
+           gp.rank AS rank, g.player_count AS players, NULL AS result, g.ended_at AS at
+      FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.user_id IS NOT NULL
+    UNION ALL
+    SELECT user_id, 'handoff', kind, difficulty, NULL, NULL, NULL, status, COALESCE(finished_at, updated_at)
+      FROM wh_runs WHERE user_id IS NOT NULL
+    UNION ALL
+    SELECT user_id, 'case', 'episode', episode, json_extract(state, '$.done'), NULL, NULL,
+           CASE WHEN json_extract(state, '$.solved') THEN 'solved' ELSE 'playing' END, updated_at
+      FROM case_progress
+    UNION ALL
+    SELECT user_id, game, mode, label, score, NULL, NULL, result, at FROM activity`;
+
   members() {
-    return this.sql
+    const counts = new Map<number, { counts: Record<AnyGame, number>; plays: number; last: number }>();
+    for (const r of this.sql.prepare(`SELECT uid, game, COUNT(*) AS n, MAX(at) AS last FROM (${Db.EVENTS}) GROUP BY uid, game`).all() as {
+      uid: number; game: AnyGame; n: number; last: number;
+    }[]) {
+      let c = counts.get(r.uid);
+      if (!c) counts.set(r.uid, (c = { counts: Object.fromEntries(ALL_GAMES.map((g) => [g, 0])) as Record<AnyGame, number>, plays: 0, last: 0 }));
+      c.counts[r.game] = r.n;
+      c.plays += r.n;
+      c.last = Math.max(c.last, r.last);
+    }
+    return (this.sql
       .prepare(
         `SELECT u.id, u.name, u.email, u.created_at AS createdAt, u.last_seen AS lastSeen, u.is_admin AS isAdmin,
-                u.disabled_at AS disabledAt, i.name AS invitedBy,
-                (SELECT COUNT(*) FROM game_players gp WHERE gp.user_id = u.id) AS games
-         FROM users u LEFT JOIN users i ON i.id = u.invited_by
-         ORDER BY u.disabled_at IS NOT NULL, u.last_seen DESC`,
+                u.disabled_at AS disabledAt, i.name AS invitedBy
+         FROM users u LEFT JOIN users i ON i.id = u.invited_by`,
       )
-      .all()
-      .map((r) => ({ ...r, isAdmin: !!r.isAdmin, disabled: r.disabledAt !== null }));
+      .all() as { id: number; lastSeen: number | null; disabledAt: number | null; isAdmin: number }[])
+      .map((r) => {
+        const c = counts.get(r.id);
+        return {
+          ...r,
+          isAdmin: !!r.isAdmin,
+          disabled: r.disabledAt !== null,
+          counts: c?.counts ?? (Object.fromEntries(ALL_GAMES.map((g) => [g, 0])) as Record<AnyGame, number>),
+          plays: c?.plays ?? 0,
+          lastActive: Math.max(r.lastSeen ?? 0, c?.last ?? 0) || null,
+        };
+      })
+      .sort((a, b) => Number(a.disabled) - Number(b.disabled) || (b.lastActive ?? 0) - (a.lastActive ?? 0));
+  }
+
+  /** The host's overview: who's been around, and how much each game is played. */
+  activitySummary(now = Date.now()): ActivitySummary {
+    const day = now - 24 * 3600_000;
+    const week = now - 7 * 24 * 3600_000;
+    const games = Object.fromEntries(ALL_GAMES.map((g) => [g, { total: 0, week: 0, players: 0 }])) as Record<AnyGame, GameTally>;
+    for (const r of this.sql
+      .prepare(`SELECT game, COUNT(*) AS total, SUM(at >= ?) AS week, COUNT(DISTINCT CASE WHEN at >= ? THEN uid END) AS players FROM (${Db.EVENTS}) GROUP BY game`)
+      .all(week, week) as { game: AnyGame; total: number; week: number; players: number }[]) {
+      games[r.game] = { total: r.total, week: r.week ?? 0, players: r.players };
+    }
+    const active = (since: number) =>
+      (this.sql
+        .prepare(
+          `SELECT COUNT(*) AS n FROM users u WHERE u.disabled_at IS NULL
+             AND (u.last_seen >= ? OR EXISTS (SELECT 1 FROM (${Db.EVENTS}) e WHERE e.uid = u.id AND e.at >= ?))`,
+        )
+        .get(since, since) as { n: number }).n;
+    return { activeDay: active(day), activeWeek: active(week), games };
+  }
+
+  /** One player's recent plays across every game, newest first. */
+  memberActivity(userId: number, limit = 60): ActivityEvent[] {
+    return this.sql
+      .prepare(`SELECT game, mode, detail, score, rank, players, result, at FROM (${Db.EVENTS}) WHERE uid = ? ORDER BY at DESC LIMIT ?`)
+      .all(userId, limit) as unknown as ActivityEvent[];
+  }
+
+  /** Everyone's recent plays, newest first, with who played. */
+  recentActivity(limit = 60): (ActivityEvent & { userId: number; name: string })[] {
+    return this.sql
+      .prepare(
+        `SELECT e.uid AS userId, u.name, e.game, e.mode, e.detail, e.score, e.rank, e.players, e.result, e.at
+         FROM (${Db.EVENTS}) e JOIN users u ON u.id = e.uid ORDER BY e.at DESC LIMIT ?`,
+      )
+      .all(limit) as unknown as (ActivityEvent & { userId: number; name: string })[];
+  }
+
+  recordActivity(userId: number, game: string, mode: string, label: string | null, score: number | null, result: string | null, at = Date.now()) {
+    this.sql
+      .prepare('INSERT INTO activity (user_id, game, mode, label, score, result, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, game, mode, label, score, result, at);
   }
 
   /** Removes someone from the circle (their history stays) or lets them back in. */

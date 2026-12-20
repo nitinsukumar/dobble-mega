@@ -9,6 +9,7 @@ import { Result, type RevealState } from './Result.tsx';
 import { appStorage, writeSave, type Opened } from './save.ts';
 import { loadProgress, nextUnsolved, recordFinish, recordPar, saveProgress, tally } from './progress.ts';
 import { usePocketGame } from './useGame.ts';
+import { reportPlay } from '../activity.ts';
 
 const WIN_BEAT_MS = 900;
 
@@ -77,6 +78,7 @@ function Run({ opened, path, onAgain }: RunProps) {
       setProgress(next);
       setFirstSolve(!cur.solved[board.id]);
       setNewBest(next.bestUnassisted[board.id] !== cur.bestUnassisted[board.id]);
+      if (!startedWon) reportPlay({ game: 'pocket', mode: 'path', label: `Puzzle ${board.n ?? board.id}`.slice(0, 60), score: g.moves.length, result: 'solved' });
     }
     fetchReveal();
     timer.current = window.setTimeout(() => {

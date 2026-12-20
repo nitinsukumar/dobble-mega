@@ -13,6 +13,7 @@ import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
+import { ACTIVITY_MODES, ACTIVITY_RESULTS, type ActivityGame } from '../shared/activity.ts';
 import { DECK_IDS, deckCards, sharedSymbol, type DeckId } from '../shared/deck.ts';
 import { buildCoach } from '../shared/coach.ts';
 import { isBotLevel, type RoundEntry, type Standing } from '../shared/game.ts';
@@ -151,6 +152,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   const rooms = new Rooms(db);
   app.addHook('onClose', async () => rooms.stop());
   const allow = limiter(30, 10 * 60_000);
+  const playLimit = limiter(120, 10 * 60_000);
 
   const bearer = (h: string | undefined) => (h?.startsWith('Bearer ') ? h.slice(7) : undefined);
 
@@ -166,7 +168,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
           return reply.code(429).send({ error: 'Too many tries. Wait ten minutes and try again.' });
         }
         req.user = db.userByToken(bearer(req.headers.authorization));
-        if (!cfg.open && !req.user) return reply.code(401).send({ error: 'This is a private table. Ask for an invite link.' });
+        if (!cfg.open && !req.user) return reply.code(401).send({ error: 'Sign in to play.' });
       });
       const admin = (req: FastifyRequest) => req.user?.isAdmin === true;
 
@@ -176,9 +178,8 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
 
       /**
        * Sign in with Google. Known accounts go straight in; the host's email is
-       * tied to the host account; new people need their email let in by the host
-       * (or an invite link), then pick a name. Anyone else is asked to wait and
-       * shows up in the host's circle as wanting to join.
+       * tied to the host account; anyone else with a Google account picks a name
+       * and is in. Removing someone from the circle is how the host keeps them out.
        */
       api.post<{ Body: { credential?: string; name?: string; invite?: string } }>(
         '/auth/google',
@@ -198,22 +199,13 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
             if (host !== null) return db.linkGoogle(host, id.sub, id.email);
           }
           const invite = String(req.body?.invite ?? '');
-          const allowed = db.allowedBy(id.email) !== null || (invite !== '' && db.inviteInfo(invite) !== null);
-          if (!allowed) {
-            db.requestJoin(id.email, id.name);
-            return reply.code(403).send({ error: 'waiting', pending: true, firstName: id.givenName });
-          }
           const name = String(req.body?.name ?? '').trim().replace(/\s+/g, ' ');
           if (!name) return { needName: true, suggested: suggestName(id.givenName), email: id.email };
           if (!NAME_RE.test(name)) {
             return reply.code(400).send({ error: 'Use 2–20 letters or numbers. Spaces, dots, dashes and underscores are fine in the middle.' });
           }
           const res = db.createGoogleUser(name, id.sub, id.email, invite || undefined);
-          if ('error' in res) {
-            return res.error === 'taken'
-              ? reply.code(409).send({ error: `${name} is taken. Pick another name.` })
-              : reply.code(403).send({ error: 'This invite link has been used or has expired. Ask for a new one.' });
-          }
+          if ('error' in res) return reply.code(409).send({ error: `${name} is taken. Pick another name.` });
           return res;
         },
       );
@@ -317,6 +309,23 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
         return { id };
       });
 
+      // ---------- plays from games that keep progress on the phone ----------
+
+      /** Pocket Letter, Bellwether and Last Call report each finished play so the host can see it. */
+      api.post<{ Body: { game?: string; mode?: string; label?: string; score?: number; result?: string; at?: number } }>('/activity', async (req, reply) => {
+        const b = req.body ?? {};
+        const game = String(b.game) as ActivityGame;
+        if (!(game in ACTIVITY_MODES) || !ACTIVITY_MODES[game].includes(String(b.mode))) return reply.code(400).send({ error: 'Unknown game or mode' });
+        if (b.result != null && !ACTIVITY_RESULTS.includes(String(b.result))) return reply.code(400).send({ error: 'Unknown result' });
+        if (!playLimit(String(req.user!.id))) return reply.code(429).send({ error: 'Too many plays at once.' });
+        const score = Number.isFinite(Number(b.score)) && b.score != null ? Math.max(-1e6, Math.min(1e6, Math.round(Number(b.score)))) : null;
+        // Plays held offline by the service worker arrive late: keep when they happened, within a week.
+        const now = Date.now();
+        const at = Number.isFinite(Number(b.at)) ? Math.min(now, Math.max(now - 7 * 24 * 3600_000, Math.round(Number(b.at)))) : now;
+        db.recordActivity(req.user!.id, game, String(b.mode), String(b.label ?? '').slice(0, 60) || null, score, b.result == null ? null : String(b.result), at);
+        return { ok: true };
+      });
+
       // ---------- the Daily Glint ----------
 
       api.get('/daily', async (req) => ({ ...db.daily(req.user!.id, dayKey()), deck: DAILY_DECK, ms: DAILY_MS }));
@@ -332,27 +341,17 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
 
       api.get('/admin/circle', async (req, reply) => {
         if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
-        return { members: db.members(), invites: db.pendingInvites(), allowed: db.allowedPending(), requests: db.joinRequests(), google: !!google };
+        return { members: db.members(), summary: db.activitySummary(), invites: db.pendingInvites(), google: !!google };
       });
 
-      api.post<{ Body: { email?: string; note?: string } }>('/admin/allowed', async (req, reply) => {
+      api.get('/admin/activity', async (req, reply) => {
         if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
-        const email = String(req.body?.email ?? '').trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return reply.code(400).send({ error: 'That doesn’t look like an email address.' });
-        db.allowEmail(req.user!.id, email, String(req.body?.note ?? '').trim());
-        return { ok: true };
+        return { events: db.recentActivity() };
       });
 
-      api.delete<{ Params: { email: string } }>('/admin/allowed/:email', async (req, reply) => {
+      api.get<{ Params: { id: string } }>('/admin/members/:id/activity', async (req, reply) => {
         if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
-        db.disallowEmail(req.params.email);
-        return { ok: true };
-      });
-
-      api.delete<{ Params: { email: string } }>('/admin/requests/:email', async (req, reply) => {
-        if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
-        db.dismissRequest(req.params.email);
-        return { ok: true };
+        return { events: db.memberActivity(Number(req.params.id)) };
       });
 
       api.post<{ Body: { note?: string } }>('/admin/invites', async (req, reply) => {

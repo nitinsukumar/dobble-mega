@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { BEATS, BEAT_MS, GRACE_MS, TIERS, boardAt, feasiblePrefix, normalize, type Tier } from '../../../shared/lastcall.ts';
 import type { Seat } from '../../../shared/lastcall-match.ts';
 import { normalizeCode, type ClientMsg, type RoomView } from '../../../shared/lastcall-proto.ts';
+import { reportPlay } from '../activity.ts';
 import { PageNav, Pips, TIER_NAME } from './bits.tsx';
 import { copyText } from './input.ts';
 import { PlaySurface } from './PlaySurface.tsx';
@@ -416,12 +417,27 @@ function Lobby({ view, send, focus, onLeave }: { view: RoomView; send(m: ClientM
   );
 }
 
+/** Matches already reported (a rematch is a new match id), so a re-render or remount never reports twice. */
+const reported = new Set<string>();
+
 function Final({ view, send, focus, onLeave }: { view: RoomView; send(m: ClientMsg): void; focus(): void; onLeave(): void }) {
   const m = view.match!;
   const you = view.you;
   const them = (you === 0 ? 1 : 0) as Seat;
   const opp = view.seats[them];
   const oppName = opp?.name ?? 'They';
+  useEffect(() => {
+    if (m.winner === null || reported.has(m.id)) return;
+    reported.add(m.id);
+    reportPlay({
+      game: 'lastcall',
+      mode: 'versus',
+      label: `vs ${oppName}`.slice(0, 60),
+      score: m.totals[you],
+      result: m.winner === 'draw' ? 'draw' : m.winner === you ? 'won' : 'lost',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.id]);
   const head =
     m.winner === 'draw' ? `Draw, ${m.totals[you]} all` : m.winner === you ? `You win ${m.totals[you]} to ${m.totals[them]}` : `${oppName} wins ${m.totals[them]} to ${m.totals[you]}`;
   return (

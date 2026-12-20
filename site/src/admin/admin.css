@@ -29,3 +29,44 @@
 .panel .plist li { background: var(--bg); border-color: transparent; }
 .btn-danger { background: transparent; color: var(--error); border-color: var(--line); }
 .input { background: var(--panel); }
+
+/* Players and activity */
+.adm-sum { margin: 0; font-size: 17px; line-height: 1.45; max-width: 60ch; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.adm-table th, .adm-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+.adm-table th:first-child { text-align: left; }
+.adm-table thead th { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.adm-table tbody th { font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.plist li.adm-member { display: block; padding: 0; }
+.adm-member-head {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+}
+.adm-member-head:focus-visible { outline: 2px solid var(--glint); outline-offset: 2px; }
+.adm-member-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.adm-member-who .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-member-name { font-weight: 700; }
+.adm-member-total { font-size: 14px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.adm-member-total strong { color: var(--ink, inherit); font-size: 17px; }
+.adm-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 12px 10px 56px; }
+.adm-chips li, .plist .adm-chips li { display: inline-block; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+.adm-chips strong { font-variant-numeric: tabular-nums; }
+.adm-member-more { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 14px 56px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) {
+  .adm-chips, .adm-member-more { padding-left: 12px; }
+}
+
+.adm-events { display: flex; flex-direction: column; gap: 12px; }
+.adm-events h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.adm-events ul { list-style: none; margin: 0; padding: 0; }
+.adm-events li, .plist .adm-events li { display: flex; align-items: baseline; background: none; border: 0; border-radius: 0; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.adm-events li:last-child, .plist .adm-events li:last-child { border-bottom: 0; }
+.adm-ev-game { font-weight: 600; }
+.adm-ev-meta { display: flex; gap: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm-ev-meta time { min-width: 4.5em; text-align: right; }
+aside .adm-events { max-height: 70vh; overflow: auto; }
+
+.adm-invites { border-top: 1px solid var(--line); padding-top: 14px; }
+.adm-invites summary { cursor: pointer; font-weight: 600; }

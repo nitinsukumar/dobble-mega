@@ -8,6 +8,7 @@ import { SoundButton } from './SoundButton.tsx';
 import type { PuzzleRunner } from './runner.ts';
 import { wake } from './sound.ts';
 import { allMarks, markKey, recordSolve } from './progress.ts';
+import { reportPlay } from '../activity.ts';
 
 const groups = [
   { title: 'Timing', towers: STORM_TOWERS.filter((p) => !p.conditions.breeze && !p.conditions.gust && !decoyBell(p)) },
@@ -106,7 +107,10 @@ export function StormPage({ id }: { id: string }) {
       puzzle={puzzle}
       heading={<><b>{puzzle.title}</b><span>Tower {index + 1} of {STORM_TOWERS.length}</span></>}
       back="/storm"
-      onSolved={(solve) => recordSolve(puzzle.id, solve)}
+      onSolved={(solve) => {
+        recordSolve(puzzle.id, solve);
+        reportPlay({ game: 'bellwether', mode: 'storm', label: puzzle.title.slice(0, 60), score: solve.attempts, result: 'solved' });
+      }}
       solvedActions={(solve, replay) => (
         <>
           <button type="button" className="bw-btn" onClick={replay}>Replay</button>

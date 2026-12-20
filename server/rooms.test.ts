@@ -179,7 +179,7 @@ test('upgrading a first-release database keeps users, history and their sign-in'
   assert.equal(db.profile(me.id).sprintBest.mega, 21);
 });
 
-test('Google sign-in: host email links the host, allowed emails pick a name, strangers wait', async () => {
+test('Google sign-in: host email links the host; anyone else picks a name and is in', async () => {
   const { db, admin } = circle();
   // Fake Google: the credential is the JSON of who signed in.
   const verify = async (c: string) => {
@@ -203,34 +203,86 @@ test('Google sign-in: host email links the host, allowed emails pick a name, str
   assert.equal(host.json().user.id, admin.user.id);
   assert.equal((await g(id('h1', 'hostperson@gmail.com'))).json().user.id, admin.user.id, 'and again by Google id');
 
-  // A stranger is turned away and shows up as a request.
-  const s = await g(id('s1', 'stranger@gmail.com'));
-  assert.equal(s.statusCode, 403);
-  assert.equal(s.json().pending, true);
-  const auth = { authorization: `Bearer ${admin.token}` };
-  let view = (await app.inject({ method: 'GET', url: '/glint/api/admin/circle', headers: auth })).json();
-  assert.deepEqual(view.requests.map((r: { email: string }) => r.email), ['stranger@gmail.com']);
-
-  // The host lets them in; they pick a name and are in.
-  await app.inject({ method: 'POST', url: '/glint/api/admin/allowed', headers: auth, payload: { email: 'Stranger@gmail.com' } });
+  // Someone nobody let in: no waiting, they pick a name and are in.
   const ask = await g(id('s1', 'stranger@gmail.com'));
+  assert.equal(ask.statusCode, 200);
   assert.equal(ask.json().needName, true);
   assert.equal(ask.json().suggested, 'Asha');
   assert.equal((await g(id('s1', 'stranger@gmail.com'), { name: 'Host' })).statusCode, 409, 'name taken');
   const made = await g(id('s1', 'stranger@gmail.com'), { name: 'Asha' });
   assert.equal(made.statusCode, 200);
+  assert.equal(made.json().user.isAdmin, false, 'new people are never the host');
   assert.equal((await g(id('s1', 'stranger@gmail.com'))).json().user.name, 'Asha', 'next time straight in');
-  view = (await app.inject({ method: 'GET', url: '/glint/api/admin/circle', headers: auth })).json();
-  assert.equal(view.requests.length, 0);
-  assert.equal(view.allowed.length, 0, 'used emails leave the pending list');
-
-  // An invite link also lets a new Google account in.
-  const inv = db.createInvite(admin.user.id, 'for Ravi');
-  assert.equal((await g(id('r1', 'ravi@example.com', 'Ravi'), { invite: inv.code, name: 'Ravi' })).statusCode, 200);
 
   // Removed people can't get back in with Google.
+  const auth = { authorization: `Bearer ${admin.token}` };
   await app.inject({ method: 'POST', url: `/glint/api/admin/members/${made.json().user.id}`, headers: auth, payload: { disabled: true } });
   assert.equal((await g(id('s1', 'stranger@gmail.com'))).statusCode, 403);
+  await app.close();
+});
+
+test('plays from every game reach the host: counts, last active and a recent list', async () => {
+  const { db, admin, join } = circle();
+  const ada = join('Ada');
+  const app = buildServer(db);
+  const as = (token: string) => ({ authorization: `Bearer ${token}` });
+  const report = (payload: object, token = ada.token) => app.inject({ method: 'POST', url: '/glint/api/activity', headers: as(token), payload });
+
+  // Games that keep progress on the phone report finished plays.
+  assert.equal((await report({ game: 'lastcall', mode: 'daily', label: 'Daily 12', score: 54 })).statusCode, 200);
+  assert.equal((await report({ game: 'bellwether', mode: 'versus', label: 'vs Bo', result: 'won' })).statusCode, 200);
+  assert.equal((await report({ game: 'pocket', mode: 'path', label: 'Puzzle 4', score: 9 })).statusCode, 200);
+  const held = Date.now() - 3600_000;
+  assert.equal((await report({ game: 'lastcall', mode: 'practice', label: 'Played offline', score: 30, at: held })).statusCode, 200);
+  assert.equal((await report({ game: 'tetris', mode: 'daily' })).statusCode, 400, 'unknown game');
+  assert.equal((await report({ game: 'lastcall', mode: 'nope' })).statusCode, 400, 'unknown mode');
+  assert.equal((await report({ game: 'lastcall', mode: 'daily', result: 'cheated' })).statusCode, 400, 'unknown result');
+  assert.equal((await app.inject({ method: 'POST', url: '/glint/api/activity', payload: { game: 'lastcall', mode: 'daily' } })).statusCode, 401);
+
+  // Games the server already keeps: Glint, Word Handoff, Case Closed.
+  const st = { id: 'you', name: 'Ada', userId: ada.user.id, rank: 1, score: 21, bestStreak: 3, avgReactionMs: 900, fastestMs: 500, wrong: 0 };
+  db.saveGame({ mode: 'sprint', deck: 'mega', modifiers: { mono: false, spin: false }, rounds: 0, roomCode: null, startedAt: 1, endedAt: 2, seed: 1, standings: [st] });
+  db.sql
+    .prepare("INSERT INTO wh_runs (owner, user_id, puzzle_id, puzzle_version, difficulty, kind, status, started_at, finished_at, updated_at) VALUES (?, ?, 'p1', 1, 'easy', 'daily', 'done', 3, 4, 4)")
+    .run(`u${ada.user.id}`, ada.user.id);
+  db.saveCaseProgress(ada.user.id, 'ep1', { done: 2, stars: [] });
+
+  const circleView = await app.inject({ method: 'GET', url: '/glint/api/admin/circle', headers: as(admin.token) });
+  assert.equal(circleView.statusCode, 200);
+  const view = circleView.json();
+  const row = view.members.find((m: { name: string }) => m.name === 'Ada');
+  assert.deepEqual(row.counts, { glint: 1, handoff: 1, case: 1, pocket: 1, bellwether: 1, lastcall: 2 });
+  assert.equal(row.plays, 7);
+  assert.ok(row.lastActive >= Date.now() - 60_000, 'reporting a play counts as being active');
+  assert.equal(view.summary.games.lastcall.week, 2);
+  assert.equal(view.summary.games.glint.total, 1);
+  assert.ok(view.summary.activeWeek >= 1);
+  assert.equal('requests' in view, false, 'nobody waits to be let in any more');
+
+  const list = await app.inject({ method: 'GET', url: `/glint/api/admin/members/${ada.user.id}/activity`, headers: as(admin.token) });
+  assert.equal(list.statusCode, 200);
+  const events = list.json().events as { game: string; mode: string; detail: string | null; score: number | null; result: string | null; at: number }[];
+  assert.equal(events.length, 7);
+  assert.equal(events.find((e) => e.detail === 'Played offline')!.at, held, 'a play held offline keeps its time');
+  assert.deepEqual(events.map((e) => e.at), [...events.map((e) => e.at)].sort((a, b) => b - a), 'newest first');
+  assert.deepEqual(
+    events.find((e) => e.detail === 'Daily 12'),
+    { ...events.find((e) => e.detail === 'Daily 12')!, mode: 'daily', detail: 'Daily 12', score: 54 },
+  );
+  assert.equal(events.find((e) => e.game === 'bellwether')!.result, 'won');
+  assert.equal(events.find((e) => e.game === 'handoff')!.result, 'done');
+  assert.equal(events.find((e) => e.game === 'case')!.score, 2, 'chapters done');
+  assert.equal(events.find((e) => e.game === 'glint')!.mode, 'sprint');
+
+  assert.equal((await app.inject({ method: 'GET', url: `/glint/api/admin/members/${ada.user.id}/activity`, headers: as(ada.token) })).statusCode, 403);
+
+  // Everyone's recent plays in one feed, with who played.
+  const feed = await app.inject({ method: 'GET', url: '/glint/api/admin/activity', headers: as(admin.token) });
+  assert.equal(feed.statusCode, 200);
+  const all = feed.json().events as { name: string; userId: number; at: number }[];
+  assert.equal(all.length, 7);
+  assert.ok(all.every((e) => e.name === 'Ada' && e.userId === ada.user.id));
+  assert.equal((await app.inject({ method: 'GET', url: '/glint/api/admin/activity', headers: as(ada.token) })).statusCode, 403);
   await app.close();
 });
 
@@ -312,8 +364,10 @@ test('rounds are tagged with the symbol set; a pre-symset database upgrades its 
   db.saveGame({ ...(game as object), log: [] } as never); // game 1, no rounds yet
   // Rewind to the previous schema, then write a row the way the old code did (no symset).
   const version = (db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  // (the activity table came after symset, so it goes too)
+  db.sql.exec('DROP TABLE activity');
   db.sql.exec('ALTER TABLE rounds DROP COLUMN symset');
-  db.sql.exec(`PRAGMA user_version = ${version - 1}`);
+  db.sql.exec(`PRAGMA user_version = ${version - 2}`);
   db.sql.prepare('INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (1, ?, ?, ?, 1, 5, 0, 20, 1, 1700, ?, 1, 0.5)').run(u.id, 'sprint', 'mega', '[]');
   db.sql.close();
 

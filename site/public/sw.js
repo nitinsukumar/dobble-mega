@@ -16,6 +16,7 @@ const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [
   { method: 'POST', re: /^\/glint\/api\/games$/, reply: { id: 0, queued: true } },
+  { method: 'POST', re: /^\/glint\/api\/activity$/, reply: { ok: true, queued: true } },
   { method: 'PUT', re: /^\/case\/api\/episodes\/[^/]+\/progress$/, reply: { queued: true }, coalesce: true },
 ];
 

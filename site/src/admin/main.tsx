@@ -60,8 +60,8 @@ function Admin() {
         ) : (
           <>
             <section className="adm-section">
-              <h2>The circle</h2>
-              <p className="muted adm-lede">Who can sign in. One circle covers every game on the site.</p>
+              <h2>Who’s playing</h2>
+              <p className="muted adm-lede">Every player and every game on the site, newest first.</p>
               <Circle />
             </section>
           </>

@@ -4,6 +4,7 @@ import { PuzzleScreen } from './PuzzleScreen.tsx';
 import { usePack } from './pack.ts';
 import { dailyRecs, recordSolve, saveDaily, type DailyRec } from './progress.ts';
 import { Loading } from './Loading.tsx';
+import { reportPlay } from '../activity.ts';
 
 /** One tower per UTC date for everyone. Retries are free; the result counts attempts and simulated swing time. */
 export function DailyPage() {
@@ -46,6 +47,7 @@ export function DailyPage() {
       }}
       onSolved={(s) => {
         recordSolve(puzzle.id, s);
+        reportPlay({ game: 'bellwether', mode: 'daily', label: `Daily ${date}`, score: s.attempts, result: 'solved' });
         const cur = dailyRecs()[date];
         if (!cur?.solved) keep({ id: puzzle.id, attempts: s.attempts, solved: { ...s, at: Date.now() }, assisted: s.assisted });
       }}

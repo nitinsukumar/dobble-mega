@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Standing, RoundEntry } from '../../shared/game.ts';
 import type { Coach } from '../../shared/coach.ts';
+import type { ActivityEvent, ActivitySummary, AnyGame } from '../../shared/activity.ts';
 
 export type { Coach };
 
@@ -88,15 +89,14 @@ export const api = {
     call<GoogleResult>('/auth/google', { method: 'POST', body: JSON.stringify({ credential, ...extra }) }),
   daily: () => call<Daily>('/daily'),
   dailyStart: () => call<{ day: string; seed: number; deck: string; ms: number }>('/daily/start', { method: 'POST', body: '{}' }),
-  allowEmail: (email: string, note = '') => call<{ ok: true }>('/admin/allowed', { method: 'POST', body: JSON.stringify({ email, note }) }),
-  disallowEmail: (email: string) => call<{ ok: true }>(`/admin/allowed/${encodeURIComponent(email)}`, { method: 'DELETE' }),
-  dismissRequest: (email: string) => call<{ ok: true }>(`/admin/requests/${encodeURIComponent(email)}`, { method: 'DELETE' }),
   createUser: (name: string, invite: string) =>
     call<{ user: SessionUser; token: string; recoveryCode: string }>('/users', { method: 'POST', body: JSON.stringify({ name, invite }) }),
   invite: (code: string) => call<{ invitedBy: string }>(`/invites/${encodeURIComponent(code)}`),
   signOut: () => call<{ ok: true }>('/signout', { method: 'POST', body: '{}' }),
   coach: () => call<Coach>('/me/coach'),
   circle: () => call<Circle>('/admin/circle'),
+  memberActivity: (id: number) => call<{ events: ActivityEvent[] }>(`/admin/members/${id}/activity`),
+  recentActivity: () => call<{ events: (ActivityEvent & { userId: number; name: string })[] }>('/admin/activity'),
   createInvite: (note: string) => call<{ code: string; expiresAt: number }>('/admin/invites', { method: 'POST', body: JSON.stringify({ note }) }),
   revokeInvite: (code: string) => call<{ ok: true }>(`/admin/invites/${code}`, { method: 'DELETE' }),
   setMemberDisabled: (id: number, disabled: boolean) =>
@@ -163,14 +163,15 @@ export interface Circle {
     email: string | null;
     createdAt: number;
     lastSeen: number | null;
+    lastActive: number | null;
     isAdmin: boolean;
     disabled: boolean;
     invitedBy: string | null;
-    games: number;
+    counts: Record<AnyGame, number>;
+    plays: number;
   }[];
+  summary: ActivitySummary;
   invites: { code: string; note: string | null; createdAt: number; expiresAt: number; usesLeft: number }[];
-  allowed: { email: string; note: string | null; createdAt: number }[];
-  requests: { email: string; name: string; createdAt: number }[];
   google: boolean;
 }
 
