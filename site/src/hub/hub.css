@@ -70,6 +70,7 @@ body { background: #eef1ee; }
 .tile-pocket { --cover: #f3d3b8; }
 .tile-bellwether { --cover: #1d3a3c; }
 .tile-lastcall { --cover: #ebd9b6; }
+.tile-excuse { --cover: #d5ddd6; }
 .tile-case h2 { font-family: 'Courier Prime', ui-monospace, monospace; letter-spacing: 0; }
 .tile-handoff h2, .tile-lastcall h2 { font-family: 'Roboto Slab Variable', Georgia, serif; }
 .tile-bellwether h2 { font-family: Georgia, serif; letter-spacing: -0.02em; }

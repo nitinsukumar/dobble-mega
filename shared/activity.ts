@@ -1,16 +1,17 @@
 /** Games that keep progress on the phone report finished plays so the host can see them. */
-export type ActivityGame = 'pocket' | 'bellwether' | 'lastcall';
+export type ActivityGame = 'pocket' | 'bellwether' | 'lastcall' | 'excuse';
 
 export const ACTIVITY_MODES: Record<ActivityGame, readonly string[]> = {
   pocket: ['path', 'duel'],
   bellwether: ['daily', 'path', 'learn', 'storm', 'versus'],
   lastcall: ['daily', 'practice', 'versus'],
+  excuse: ['solo', 'together'],
 };
 
 export const ACTIVITY_RESULTS: readonly string[] = ['won', 'lost', 'draw', 'solved'];
 
 /** Every game on the site, in the order the host's page lists them. */
-export const ALL_GAMES = ['glint', 'handoff', 'case', 'pocket', 'bellwether', 'lastcall'] as const;
+export const ALL_GAMES = ['glint', 'handoff', 'case', 'pocket', 'bellwether', 'lastcall', 'excuse'] as const;
 export type AnyGame = (typeof ALL_GAMES)[number];
 
 /** One thing a player did, from any game. */

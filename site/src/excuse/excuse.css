@@ -1,0 +1,29 @@
+body.excuse { margin: 0; background: #17404c; color: #fff; font-family: 'Figtree Variable', system-ui, sans-serif; overscroll-behavior: none; }
+.ex-stage { display: grid; place-items: center; height: 100dvh; overflow: hidden; background: #17404c; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ex-stage canvas { display: block; width: min(100vw, calc(100dvh * 9 / 16)); aspect-ratio: 9 / 16; touch-action: none; }
+.ex-card {
+  position: fixed; inset: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; gap: 22px;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); background: rgb(18 52 62 / 0.86);
+}
+.ex-card > * { width: 100%; max-width: 360px; }
+.ex-top { display: flex; align-items: center; justify-content: space-between; }
+.ex-top .game-hub-link { color: #fff; }
+.ex-card h1 { margin: 2vh 0 0; font: 800 46px/1 'Figtree Variable', system-ui, sans-serif; letter-spacing: -0.03em; color: #fff; }
+.ex-card h2 { margin: 0 0 8px; font: 700 16px/1.3 'Figtree Variable', system-ui, sans-serif; color: #ffc93c; }
+.ex-card p { margin: 0; }
+.ex-lede { font-size: 18px; line-height: 1.4; }
+.ex-best { font-weight: 700; color: #ffc93c; }
+.ex-result { display: grid; gap: 10px; }
+.ex-score { font-size: 96px; font-weight: 800; line-height: 0.95; letter-spacing: -0.04em; color: #ffc93c; }
+.ex-actions { display: grid; gap: 10px; }
+.ex-card button { font: 700 18px/1.2 'Figtree Variable', system-ui, sans-serif; cursor: pointer; }
+.ex-go, .ex-second { min-height: 54px; border: 0; border-radius: 12px; }
+.ex-go { background: #ffc93c; color: #17404c; }
+.ex-second { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.5); }
+.ex-card .ex-quiet { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; font-size: 15px; }
+.ex-card .ex-link { padding: 6px 0; border: 0; background: none; color: #ffc93c; font-size: inherit; text-decoration: underline; }
+.ex-card :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.ex-board, .ex-people { margin: 0; padding: 0; list-style: none; }
+.ex-board li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
+.ex-people li { display: grid; padding: 6px 0; line-height: 1.35; }
+.ex-people span, .ex-note { color: #d3e0df; }

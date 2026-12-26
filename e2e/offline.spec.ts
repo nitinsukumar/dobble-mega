@@ -43,7 +43,7 @@ test('Last Call opens and returns to the cached Game Hub offline', async ({ brow
     await page.getByRole('textbox', { name: 'Your word' }).fill('a');
     await expect(page.getByLabel('Seconds left')).toBeVisible();
     await page.getByRole('link', { name: 'Game Hub', exact: true }).click();
-    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(6);
+    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(7);
   } finally {
     await context.close();
   }
@@ -61,7 +61,7 @@ test('a warmed Bellwether tower and the Game Hub still open offline', async ({ b
     await page.reload();
     await expect(page.getByRole('slider')).toBeVisible();
     await page.getByRole('link', { name: 'Game Hub', exact: true }).click();
-    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(6);
+    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(7);
   } finally {
     await context.close();
   }

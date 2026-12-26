@@ -66,7 +66,7 @@ export function Circle() {
           </tbody>
         </table>
         <p className="muted small" style={{ margin: '-8px 0 0' }}>
-          Pocket Letter, Bellwether and Last Call are counted from this update on. Plays only count when the player is signed in.
+          Pocket Letter, Bellwether and Last Call are counted from 20 December 2026 on. Plays only count when the player is signed in.
         </p>
 
         <div>

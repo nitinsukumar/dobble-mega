@@ -11,6 +11,7 @@ import { registerHandoff, type HandoffOptions } from './handoff.ts';
 import { registerPocket, type PocketOptions } from './pocket.ts';
 import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
+import { registerExcuse } from './excuse.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
 import { ACTIVITY_MODES, ACTIVITY_RESULTS, type ActivityGame } from '../shared/activity.ts';
@@ -311,7 +312,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
 
       // ---------- plays from games that keep progress on the phone ----------
 
-      /** Pocket Letter, Bellwether and Last Call report each finished play so the host can see it. */
+      /** Pocket Letter, Bellwether, Last Call and Excuse Me report each finished play so the host can see it. */
       api.post<{ Body: { game?: string; mode?: string; label?: string; score?: number; result?: string; at?: number } }>('/activity', async (req, reply) => {
         const b = req.body ?? {};
         const game = String(b.game) as ActivityGame;
@@ -411,6 +412,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   registerPocketDuel(app, db, pocketPacks, { ...(fakeNow && { now: fakeNow }), ...duelTimersFromEnv(), ...opts.pocketDuel });
   registerBellwether(app, opts.bellwether);
   registerLastCall(app, opts.lastCall);
+  registerExcuse(app, db);
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
@@ -456,6 +458,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/lastcall/') && !path.startsWith('/lastcall/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('lastcall/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/excuse/') && !path.startsWith('/excuse/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('excuse/index.html', DIST_SITE);
+      }
       reply.code(404).send({ error: 'Not found' });
     });
   }
@@ -466,6 +471,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/pocket', (_req, reply) => reply.redirect('/pocket/'));
     app.get('/bellwether', (_req, reply) => reply.redirect('/bellwether/'));
     app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
+    app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
 

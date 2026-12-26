@@ -96,6 +96,29 @@ function LastCallArt() {
   );
 }
 
+function ExcuseArt() {
+  const people: [number, number, number, string][] = [[42, 44, 20, '#b4641c'], [150, 38, -35, '#c2408f'], [58, 92, 60, '#23705a'], [152, 94, 10, '#4a4fa3']];
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect width="200" height="140" fill="#d5ddd6" />
+      <rect width="200" height="16" fill="#ffc93c" />
+      <rect y="124" width="200" height="16" fill="#ffc93c" />
+      <rect x="112" width="40" height="16" fill="#2f9e60" />
+      <path d="M96 78C98 52 126 52 131 22" fill="none" stroke="#17404c" strokeWidth="3" strokeDasharray="2 7" strokeLinecap="round" />
+      {people.map(([x, y, a, c]) => (
+        <g key={c} transform={`translate(${x} ${y}) rotate(${a})`}>
+          <ellipse rx="16" ry="10" fill={c} />
+          <circle r="7.5" fill="#33231c" />
+        </g>
+      ))}
+      <g transform="translate(96 92)">
+        <ellipse rx="17" ry="11" fill="#e4352b" stroke="#fff" strokeWidth="4" />
+        <circle r="8" fill="#33231c" />
+      </g>
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -155,6 +178,7 @@ const GAMES: {
   { id: 'pocket', name: 'Pocket Letter', Art: PocketArt, description: 'Swap one letter at a time to fit the theme.', detail: '600 puzzles and live duels', filters: ['word', 'versus'] },
   { id: 'bellwether', name: 'Bellwether', Art: BellwetherArt, description: 'Swing a brass ball to ring three bells in order.', detail: '600 towers and live races', filters: ['daily', 'versus'] },
   { id: 'lastcall', name: 'Last Call', Art: LastCallArt, description: 'Make a word before the next letter leaves.', detail: 'Daily, practice and live versus', filters: ['word', 'daily', 'versus'] },
+  { id: 'excuse', name: 'Excuse Me', Art: ExcuseArt, description: 'Cross the busy station without bumping anyone.', detail: 'Beat your best, or two on one phone', filters: ['versus'] },
 ];
 
 function Hub() {
@@ -204,7 +228,7 @@ function Hub() {
         </ul>
       </main>
 
-      <footer className="hub-foot">Private. Only people on the list can sign in.</footer>
+      <footer className="hub-foot">Sign in with Google to keep your scores and play with friends.</footer>
       {signIn && <SignInDialog onClose={() => setSignIn(false)} />}
     </div>
   );

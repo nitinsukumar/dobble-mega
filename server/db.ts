@@ -310,6 +310,13 @@ export class Db {
        );
        CREATE INDEX activity_user ON activity(user_id, at);
        CREATE INDEX activity_at ON activity(at);`,
+      // Excuse Me: each player's latest walk, and how many people their walks have stopped
+      `CREATE TABLE excuse_walks (
+         user_id INTEGER PRIMARY KEY REFERENCES users(id),
+         path TEXT NOT NULL,
+         stopped INTEGER NOT NULL DEFAULT 0,
+         at INTEGER NOT NULL
+       );`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -567,6 +574,44 @@ export class Db {
     this.sql
       .prepare('INSERT INTO activity (user_id, game, mode, label, score, result, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(userId, game, mode, label, score, result, at);
+  }
+
+  // ---------- Excuse Me ----------
+
+  saveExcuseWalk(userId: number, path: number[]) {
+    this.sql
+      .prepare('INSERT INTO excuse_walks (user_id, path, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET path = excluded.path, at = excluded.at')
+      .run(userId, JSON.stringify(path), Date.now());
+  }
+
+  /** The latest walks of other players, most recent first. */
+  excuseWalks(exceptUser: number, limit: number): { userId: number; name: string; path: number[] }[] {
+    const rows = this.sql
+      .prepare(
+        `SELECT w.user_id AS userId, u.name, w.path FROM excuse_walks w JOIN users u ON u.id = w.user_id
+         WHERE w.user_id != ? AND u.disabled_at IS NULL ORDER BY w.at DESC, w.user_id LIMIT ?`,
+      )
+      .all(exceptUser, limit) as { userId: number; name: string; path: string }[];
+    return rows.map((r) => ({ userId: r.userId, name: r.name, path: JSON.parse(r.path) as number[] }));
+  }
+
+  excuseCredit(userId: number) {
+    this.sql.prepare('UPDATE excuse_walks SET stopped = stopped + 1 WHERE user_id = ?').run(userId);
+  }
+
+  excuseStopped(userId: number): number {
+    return (this.sql.prepare('SELECT stopped FROM excuse_walks WHERE user_id = ?').get(userId) as { stopped: number } | undefined)?.stopped ?? 0;
+  }
+
+  /** Best solo score per player. */
+  excuseBest(limit = 10): { userId: number; name: string; score: number }[] {
+    return this.sql
+      .prepare(
+        `SELECT u.id AS userId, u.name, MAX(a.score) AS score FROM activity a JOIN users u ON u.id = a.user_id
+         WHERE a.game = 'excuse' AND a.mode = 'solo' AND a.score > 0 AND u.disabled_at IS NULL
+         GROUP BY u.id ORDER BY score DESC, MIN(a.at) LIMIT ?`,
+      )
+      .all(limit) as { userId: number; name: string; score: number }[];
   }
 
   /** Removes someone from the circle (their history stays) or lets them back in. */

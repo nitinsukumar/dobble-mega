@@ -11,7 +11,7 @@
 const PAGES = 'pages-v2';
 const ASSETS = 'assets-v1';
 const API = 'api-v1';
-const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/'];
+const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [
@@ -161,7 +161,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
-  const isApi = /^\/(glint|case|handoff|pocket|bellwether)\/api\//.test(path);
+  const isApi = /^\/(glint|case|handoff|pocket|bellwether|excuse)\/api\//.test(path);
   if (path === '/glint/api/ws' || path.endsWith('/health') || path === '/sw.js') return;
 
   if (isApi && req.method !== 'GET') {

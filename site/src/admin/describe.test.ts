@@ -33,6 +33,7 @@ test('each game reads in plain words', () => {
   assert.deepEqual(describeEvent(ev({ game: 'bellwether', mode: 'storm', detail: null, result: 'solved' })), {
     game: 'Bellwether', what: 'Storm Towers', outcome: 'Solved',
   });
+  assert.equal(describeEvent(ev({ game: 'excuse', mode: 'solo', score: 1 })).outcome, '1 crossing');
   assert.equal(describeEvent(ev({ game: 'lastcall', mode: 'daily', detail: 'Daily 12', score: 54 })).outcome, '54 points');
   assert.equal(describeEvent(ev({ game: 'bellwether', mode: 'daily', detail: 'Daily 2026-12-20', score: 3, result: 'solved' })).outcome, 'Solved, 3 tries');
   assert.equal(describeEvent(ev({ game: 'bellwether', mode: 'path', score: 1, result: 'solved' })).outcome, 'Solved, 1 try');
