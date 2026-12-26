@@ -12,6 +12,7 @@ import { registerPocket, type PocketOptions } from './pocket.ts';
 import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
 import { registerExcuse } from './excuse.ts';
+import { registerBadly, type BadlyOptions } from './badly.ts';
 import { registerScores } from './scores.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
@@ -59,6 +60,7 @@ export interface ServerOptions {
   /** Bellwether Versus rooms: clock and timers (tests pass their own) */
   bellwether?: BellwetherOptions;
   lastCall?: LastCallOptions;
+  badly?: BadlyOptions;
 }
 
 /** Shorter duel phases for the browser tests; never read in production. */
@@ -413,6 +415,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   registerPocketDuel(app, db, pocketPacks, { ...(fakeNow && { now: fakeNow }), ...duelTimersFromEnv(), ...opts.pocketDuel });
   registerBellwether(app, opts.bellwether);
   registerLastCall(app, opts.lastCall);
+  registerBadly(app, opts.badly);
   registerExcuse(app, db);
   registerScores(app, db);
 
@@ -460,6 +463,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/lastcall/') && !path.startsWith('/lastcall/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('lastcall/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/badly/') && !path.startsWith('/badly/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('badly/index.html', DIST_SITE);
+      }
       if (page && site && path.startsWith('/excuse/') && !path.startsWith('/excuse/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('excuse/index.html', DIST_SITE);
       }
@@ -474,6 +480,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/bellwether', (_req, reply) => reply.redirect('/bellwether/'));
     app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
     app.get('/scores', (_req, reply) => reply.redirect('/scores/'));
+    app.get('/badly', (_req, reply) => reply.redirect('/badly/'));
     app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));

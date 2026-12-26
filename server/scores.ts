@@ -62,6 +62,8 @@ export function highScores(db: Db): Board[] {
     board('lastcall', 'daily', 'Best Daily', points, plays, ['lastcall', 'daily'], { best: 'lastcall.daily' }),
     board('lastcall', 'versus', 'Live matches won', won, wins, ['lastcall', 'versus']),
     board('excuse', 'solo', 'Most crossings', ['crossing', 'crossings'], plays, ['excuse', 'solo'], { best: 'excuse.solo' }),
+    board('badly', 'solo', 'Best run', points, plays, ['badly', 'solo'], { best: 'badly.solo' }),
+    board('badly', 'room', 'Games won with friends', won, wins, ['badly', 'room']),
   ];
 }
 

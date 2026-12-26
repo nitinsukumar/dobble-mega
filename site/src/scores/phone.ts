@@ -18,6 +18,7 @@ export function phoneBests(): Record<string, number> {
   try {
     const pocket = JSON.parse(localStorage.getItem('pocket.progress.v1') ?? '{}') as { solved?: object };
     put('pocket.solved', Object.keys(pocket.solved ?? {}).length);
+    put('badly.solo', Number(localStorage.getItem('badly.best')) || 0);
     put('excuse.solo', Number(localStorage.getItem('excuse.best')) || 0);
   } catch {
     /* unreadable progress: leave it out */

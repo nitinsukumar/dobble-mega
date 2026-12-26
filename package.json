@@ -34,6 +34,7 @@
     "@fontsource-variable/unbounded": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/kalam": "^5.3.1",
+    "@fontsource/rozha-one": "^6.0.0",
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
     "react": "^19.3.1",

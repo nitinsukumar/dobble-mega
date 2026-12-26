@@ -72,8 +72,10 @@ body { background: #eef1ee; }
 .tile-bellwether { --cover: #1d3a3c; }
 .tile-lastcall { --cover: #ebd9b6; }
 .tile-excuse { --cover: #d5ddd6; }
+.tile-badly { --cover: #7c1d33; }
 .tile-case h2 { font-family: 'Courier Prime', ui-monospace, monospace; letter-spacing: 0; }
 .tile-handoff h2, .tile-lastcall h2 { font-family: 'Roboto Slab Variable', Georgia, serif; }
+.tile-badly h2 { font-family: 'Rozha One', Georgia, serif; font-weight: 400; letter-spacing: 0; }
 .tile-bellwether h2 { font-family: Georgia, serif; letter-spacing: -0.02em; }
 
 .hub-foot { padding-bottom: max(18px, env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; }

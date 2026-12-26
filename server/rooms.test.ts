@@ -251,7 +251,7 @@ test('plays from every game reach the host: counts, last active and a recent lis
   assert.equal(circleView.statusCode, 200);
   const view = circleView.json();
   const row = view.members.find((m: { name: string }) => m.name === 'Ada');
-  assert.deepEqual(row.counts, { glint: 1, handoff: 1, case: 1, pocket: 1, bellwether: 1, lastcall: 2, excuse: 0 });
+  assert.deepEqual(row.counts, { glint: 1, handoff: 1, case: 1, pocket: 1, bellwether: 1, lastcall: 2, excuse: 0, badly: 0 });
   assert.equal(row.plays, 7);
   assert.ok(row.lastActive >= Date.now() - 60_000, 'reporting a play counts as being active');
   assert.equal(view.summary.games.lastcall.week, 2);

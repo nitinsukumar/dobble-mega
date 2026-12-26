@@ -70,6 +70,12 @@ test('every game has high scores, best first, one row per player', async () => {
   const station = (await app.inject({ url: '/excuse/api/station', headers: as(ada.token) })).json();
   assert.deepEqual(station.best.map((r: { name: string; score: number }) => [r.name, r.score]), [['Ada', 12], ['Bo', 9]]);
 
+  db.recordActivity(b, 'badly', 'solo', null, 21, null);
+  await bests({ 'badly.solo': 30 });
+  db.recordActivity(a, 'badly', 'room', 'vs Bo', 12, 'won');
+  assert.deepEqual(await rows('badly.solo'), [['Ada', 30], ['Bo', 21]]);
+  assert.deepEqual(await rows('badly.room'), [['Ada', 1]]);
+
   db.setDisabled(b, true);
   assert.deepEqual(await rows('excuse.solo'), [['Ada', 12]]);
   await app.close();

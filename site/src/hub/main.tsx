@@ -7,6 +7,7 @@ import { syncBests } from '../scores/phone.ts';
 import { SignInDialog, Who } from '../SignIn.tsx';
 import { caseApi, type EpisodeSummary } from '../case/api.ts';
 import '@fontsource-variable/roboto-slab';
+import '@fontsource/rozha-one/400.css';
 import '../site.css';
 import './hub.css';
 
@@ -121,6 +122,20 @@ function ExcuseArt() {
   );
 }
 
+function BadlyArt() {
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect x="18" y="12" width="164" height="104" rx="3" fill="#e4e8e3" />
+      <path d="M100 12V116M18 64H182" stroke="#b3bab4" strokeWidth="2" />
+      <path d="M100 64V22A42 42 0 0 1 136.4 85Z" fill="#b9c1ba" />
+      <circle cx="100" cy="64" r="42" fill="none" stroke="#241419" strokeWidth="3" />
+      <circle cx="100" cy="64" r="35" fill="none" stroke="#241419" strokeWidth="2" />
+      <text x="100" y="82" textAnchor="middle" fontFamily="'Rozha One', Georgia, serif" fontSize="52" fill="#241419">3</text>
+      <path d="M30 140a14 14 0 0 1 28 0M86 140a14 14 0 0 1 28 0M142 140a14 14 0 0 1 28 0" fill="#3a0d18" />
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -181,6 +196,7 @@ const GAMES: {
   { id: 'bellwether', name: 'Bellwether', Art: BellwetherArt, description: 'Swing a brass ball to ring three bells in order.', detail: '600 towers and live races', filters: ['daily', 'versus'] },
   { id: 'lastcall', name: 'Last Call', Art: LastCallArt, description: 'Make a word before the next letter leaves.', detail: 'Daily, practice and live versus', filters: ['word', 'daily', 'versus'] },
   { id: 'excuse', name: 'Excuse Me', Art: ExcuseArt, description: 'Cross the busy station without bumping anyone.', detail: 'Beat your best, or two on one phone', filters: ['versus'] },
+  { id: 'badly', name: 'Badly Put', Art: BadlyArt, description: 'Guess the film from a terrible description.', detail: 'English, Hindi, Tamil and Malayalam', filters: ['versus'] },
 ];
 
 function Hub() {

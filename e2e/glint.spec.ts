@@ -160,13 +160,13 @@ test('iPhone Safari home-screen tip can be dismissed across reloads', async ({ p
   await expect(tip).toHaveCount(0);
 });
 
-test('hub shows all seven games, with a two-column grid and useful filters on a small phone', async ({ page }) => {
+test('hub shows every game, with a two-column grid and useful filters on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(SITE);
-  await expect(page.getByRole('heading', { name: '7 games' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '8 games' })).toBeVisible();
   const games = page.getByRole('list', { name: 'Games' });
   const links = games.getByRole('link');
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(8);
   const first = (await links.nth(0).boundingBox())!;
   const second = (await links.nth(1).boundingBox())!;
   expect(first.y).toBe(second.y);
@@ -178,7 +178,7 @@ test('hub shows all seven games, with a two-column grid and useful filters on a 
   await page.getByRole('button', { name: 'Daily games' }).click();
   await expect(links).toHaveText([/Glint/, /Word Handoff/, /Bellwether/, /Last Call/]);
   await page.getByRole('button', { name: 'With friends' }).click();
-  await expect(links).toHaveCount(6);
+  await expect(links).toHaveCount(7);
   await page.getByRole('button', { name: 'All games' }).click();
   await links.getByText('Bellwether', { exact: true }).click();
   await expect(page).toHaveURL(`${SITE}/bellwether/`);

@@ -201,3 +201,13 @@ Cross a busy station to the open gate, steering with a thumb stick that appears 
 ## High scores (`/scores/`)
 
 One page with a tab per game (`/scores/#lastcall`), for signed-in players. `server/scores.ts` defines every board; `shared/scores.ts` has the shapes. Glint, Word Handoff and Case Closed? are scored from what the server already keeps, the phone games from reported plays plus `phone_bests`: bests a phone held before it reported plays, sent when its player opens the hub or this page. A phone's old bests go to the first account that syncs it (`scores.owner` in localStorage).
+
+## Badly Put (`/badly/`)
+
+Guess the film from a terrible description. Three clues, each better than the last; a right answer is worth 3, 2 or 1 depending on how many are up. Three misses (a wrong guess or time running out) end a run.
+
+- **Films.** `shared/badly/{english,hindi,tamil,malayalam}.ts`, one line each: `Title | year | worst clue | better clue | nearly fair clue`. Clues are our own words, at most 90 characters, and never use a word from the title; `shared/badly/badly.test.ts` checks that. Check a new film's clues against its plot before adding it.
+- **Wrong answers** are films in the same language from about the same time. Films already asked on a phone wait until the unseen ones run out.
+- **With friends.** Rooms of up to eight over `/badly/ws`, joined by code or link (`/badly/r/CODE`): ten films, one guess each per film, first right guess takes the points. Rooms live in memory, so a deploy closes them.
+- **What's kept.** On the phone: best score (`badly.best`), languages, films seen. When signed in, scores and wins go through `/glint/api/activity` to the High scores page.
+- **Code.** `shared/badly/game.ts` (rules), `shared/badly/proto.ts` (messages), `server/badly.ts`, `site/src/badly/`, `e2e/badly.spec.ts`.

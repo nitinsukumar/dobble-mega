@@ -8,6 +8,7 @@ export const GAME_NAME: Record<AnyGame, string> = {
   bellwether: 'Bellwether',
   lastcall: 'Last Call',
   excuse: 'Excuse Me',
+  badly: 'Badly Put',
 };
 
 const MODE_NAME: Record<string, string> = {
@@ -25,6 +26,7 @@ const MODE_NAME: Record<string, string> = {
   storm: 'Storm Towers',
   solo: 'Solo',
   together: 'Two players',
+  room: 'With friends',
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
