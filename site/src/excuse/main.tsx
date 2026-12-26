@@ -136,14 +136,12 @@ function App() {
     const keys = new Set<string>();
     const stage = el.parentElement!;
     const live = () => playing.current && !run.current.over;
-    /** The stick shows under the thumb; before the first touch it waits in the strip below the station. */
+    /** On a phone the stick stays in the strip below the station and only its knob moves. With a mouse it shows where you press. */
     const showStick = () => {
       const pad = padRef.current;
       if (!pad) return;
       pad.classList.toggle('ex-held', stick.id !== null);
       if (stick.id === null) return pad.removeAttribute('style');
-      pad.style.left = `${stick.baseX}px`;
-      pad.style.top = `${stick.baseY}px`;
       pad.style.setProperty('--dx', `${stick.vx * REACH}px`);
       pad.style.setProperty('--dy', `${stick.vy * REACH}px`);
     };
@@ -160,6 +158,8 @@ function App() {
       [thumb.x, thumb.y] = [e.clientX, e.clientY];
       stick.press(e.pointerId, e.clientX, e.clientY);
       stage.setPointerCapture(e.pointerId);
+      padRef.current?.style.setProperty('--x', `${e.clientX}px`);
+      padRef.current?.style.setProperty('--y', `${e.clientY}px`);
       showStick();
     };
     const move = (e: PointerEvent) => {

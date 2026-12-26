@@ -46,6 +46,18 @@ test('on a phone the station leaves a clear strip for the thumb', async ({ brows
     const box = (await page.locator('canvas').boundingBox())!;
     expect(viewport.height - (box.y + box.height)).toBeGreaterThanOrEqual(115);
     expect(box.width).toBeLessThanOrEqual(viewport.width);
+    // Pushing far up moves the knob, never the stick itself.
+    const pad = page.locator('.ex-pad');
+    const before = (await pad.boundingBox())!;
+    expect(before.y).toBeGreaterThanOrEqual(box.y + box.height);
+    expect(before.y + before.height).toBeLessThanOrEqual(viewport.height);
+    await page.mouse.move(viewport.width / 2, viewport.height - 50);
+    await page.mouse.down();
+    await page.mouse.move(viewport.width / 2, viewport.height - 200, { steps: 6 });
+    await expect(pad).toHaveClass(/ex-held/);
+    expect(await pad.boundingBox()).toEqual(before);
+    await page.screenshot({ path: `test-results/excuse-stick-${viewport.width}-${viewport.height}.png` });
+    await page.mouse.up();
     await context.close();
   }
 });

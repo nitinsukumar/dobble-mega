@@ -1,10 +1,12 @@
 /** How far the thumb pushes for full speed, and how little is ignored, in CSS pixels. */
-export const REACH = 36;
-const DEAD = 5;
+export const REACH = 40;
+const DEAD = 7;
+/** Slide further than this and the centre trails behind, so turning back never takes a long trip. */
+const SLACK = 80;
 
 /**
- * A thumb stick that starts wherever the thumb lands, so the hand stays off the station.
- * If the thumb slides past the edge the stick follows it: turning back responds at once.
+ * A thumb stick measured from wherever the thumb lands, so nobody has to look for it.
+ * The one drawn on screen stays put: only its knob moves.
  */
 export class Stick {
   id: number | null = null;
@@ -33,9 +35,9 @@ export class Stick {
       this.vx = this.vy = 0;
       return;
     }
-    if (d > REACH) {
-      this.baseX = x - (dx / d) * REACH;
-      this.baseY = y - (dy / d) * REACH;
+    if (d > SLACK) {
+      this.baseX = x - (dx / d) * SLACK;
+      this.baseY = y - (dy / d) * SLACK;
     }
     const push = Math.min(1, (d - DEAD) / (REACH - DEAD));
     this.vx = (dx / d) * push;
