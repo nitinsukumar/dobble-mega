@@ -3,6 +3,7 @@ import { shuffle } from './rng.ts';
 /**
  * Excuse Me: cross a busy station without bumping into anyone. Every crossing you
  * finish is recorded and joins the crowd, walking back and forth for the rest of the run.
+ * There is no clock: a bump costs a life, and the third one ends it.
  * Fixed 60 Hz steps, no DOM: the page draws it and tests play it.
  */
 export const W = 360;
@@ -19,6 +20,7 @@ const TOUCH = R * 2 - 3;
 const CLOSE = R * 2 + 5;
 /** the walkers every run starts with: friends first, then station characters */
 export const STARTERS = 4;
+export const LIVES = 3;
 
 export type Pt = [number, number];
 export type Prop = 'chai' | 'phone' | 'suitcase' | 'backpack' | 'bat' | 'call' | 'bags' | 'map';
@@ -43,7 +45,7 @@ export interface Walker {
   near: number;
 }
 
-export type Event = { type: 'phew'; x: number; y: number } | { type: 'crossed'; score: number } | { type: 'over' };
+export type Event = { type: 'phew'; x: number; y: number } | { type: 'crossed'; score: number } | { type: 'bump'; x: number; y: number; by: string } | { type: 'over' };
 
 export interface Run {
   two: boolean;
@@ -56,15 +58,15 @@ export interface Run {
   angle: number;
   up: boolean;
   gateX: number;
-  left: number;
-  limit: number;
-  /** the clock starts when the player first moves on each crossing */
+  /** lives left for each seat; solo only uses the first */
+  lives: [number, number];
+  /** the player has moved since this crossing began */
   going: boolean;
   rec: Pt[];
   crowd: Walker[];
   /** the last finished crossing: what friends will meet */
   lastWalk: Pt[] | null;
-  over: { by: Walker | null } | null;
+  over: { by: Walker } | null;
   random: () => number;
 }
 
@@ -160,7 +162,7 @@ export function newRun(opts: { two?: boolean; friends?: FriendWalk[]; random?: (
   }
   const run: Run = {
     two: !!opts.two, seat: 0, score: 0, x: W / 2, y: H - 42, tx: W / 2, ty: H - 42, angle: -Math.PI / 2, up: true, gateX: 0,
-    left: 10, limit: 10, going: false, rec: [], crowd, lastWalk: null, over: null, random,
+    lives: [LIVES, LIVES], going: false, rec: [], crowd, lastWalk: null, over: null, random,
   };
   moveGate(run);
   return run;
@@ -190,6 +192,7 @@ export function step(run: Run): Event[] {
     [w.x, w.y] = spot(w.path, w.t);
     if (w.x !== ox || w.y !== oy) w.angle = Math.atan2(w.y - oy, w.x - ox);
   }
+  const [px, py] = [run.x, run.y];
   const dx = run.tx - run.x;
   const dy = run.ty - run.y;
   const d = Math.hypot(dx, dy);
@@ -201,20 +204,19 @@ export function step(run: Run): Event[] {
   }
   // The far platform is closed except at the open gate.
   if (Math.abs(run.x - run.gateX) >= GATE_HALF) run.y = run.up ? Math.max(TOP + R, run.y) : Math.min(BOT - R, run.y);
-  if (run.going) {
-    run.left -= 1 / HZ;
-    if (run.left <= 0) {
-      run.over = { by: null };
-      return [{ type: 'over' }];
-    }
-  }
   if (run.y > TOP && run.y < BOT) {
-    run.rec.push([run.x, run.y]);
+    // Waiting isn't recorded, so nobody in the crowd ever stands still.
+    if (Math.hypot(run.x - px, run.y - py) > 0.3) run.rec.push([run.x, run.y]);
     for (const w of run.crowd) {
       const gap = Math.hypot(w.x - run.x, w.y - run.y);
       if (gap < TOUCH) {
-        run.over = { by: w };
-        return [{ type: 'over' }];
+        if (--run.lives[run.seat] <= 0) {
+          run.over = { by: w };
+          return [{ type: 'over' }];
+        }
+        events.push({ type: 'bump', x: (w.x + run.x) / 2, y: (w.y + run.y) / 2, by: w.name });
+        toPlatform(run);
+        return events;
       }
       if (gap < CLOSE && w.near <= run.score) {
         w.near = run.score + 1;
@@ -228,6 +230,15 @@ export function step(run: Run): Event[] {
   return events;
 }
 
+/** Back to the platform this crossing starts from. */
+function toPlatform(run: Run) {
+  run.y = run.up ? H - 42 : 42;
+  run.tx = run.x;
+  run.ty = run.y;
+  run.rec = [];
+  run.going = false;
+}
+
 function crossed(run: Run) {
   run.score++;
   if (run.rec.length > 5) {
@@ -239,13 +250,8 @@ function crossed(run: Run) {
       }),
     );
   }
-  run.y = run.up ? 42 : H - 42;
-  run.tx = run.x;
-  run.ty = run.y;
   run.up = !run.up;
-  run.rec = [];
-  run.going = false;
-  run.limit = run.left = Math.max(6, 10 - run.score * 0.2);
+  toPlatform(run);
   if (run.two) run.seat ^= 1;
   moveGate(run);
 }
@@ -254,7 +260,8 @@ function crossed(run: Run) {
 
 /** Saved walks keep every third step, in whole units: x, y, x, y… */
 const EVERY = 3;
-const MAX_POINTS = (10 * HZ) / EVERY + 3;
+/** Longer walks still count, but aren't shared. */
+const MAX_POINTS = (30 * HZ) / EVERY + 3;
 
 export function pack(path: Pt[]): number[] {
   const out: number[] = [];

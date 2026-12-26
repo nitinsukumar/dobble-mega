@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
 import { getSession, useSession } from '../../../web/src/api.ts';
-import { CHARACTERS, H, HZ, SPEED, W, aim, newRun, pack, step, type Run, type Station } from '../../../shared/excuse.ts';
+import { CHARACTERS, H, HZ, LIVES, SPEED, W, aim, newRun, pack, step, type Run, type Station } from '../../../shared/excuse.ts';
 import { reportPlay } from '../activity.ts';
 import { HighScoresLink } from '../HighScoresLink.tsx';
 import { GameHubLink } from '../GameHubLink.tsx';
@@ -36,10 +36,8 @@ interface Outcome {
 }
 
 function outcome(run: Run, record: boolean): Outcome {
-  const by = run.over?.by;
-  const why = !by
-    ? 'Too slow. The gate closed.'
-    : by.kind !== 'you'
+  const by = run.over!.by;
+  const why = by.kind !== 'you'
       ? `${by.name} bumped you.`
       : run.two
         ? `${by.name}’s walk from crossing ${by.crossing} got in the way.`
@@ -223,6 +221,13 @@ function App() {
             showStick();
           }
           keys.clear();
+        } else if (e.type === 'bump') {
+          // Lift and press again: a thumb still pushing shouldn't walk you straight into the next one.
+          pops.push({ x: e.x, y: e.y, text: 'Excuse me!', age: 0, bump: true });
+          letGo();
+          keys.clear();
+          sounds.bump();
+          navigator.vibrate?.(60);
         } else {
           letGo();
           sounds.bump();
@@ -287,6 +292,7 @@ function App() {
             <>
               <h1>Excuse Me</h1>
               <p className="ex-lede">Cross to the open gate without bumping into anyone. Every walk you finish joins the crowd.</p>
+              <p>Take as long as you like. You have {LIVES} lives, and a bump costs one.</p>
               {best > 0 && <p className="ex-best">Your best: {best}</p>}
             </>
           ) : (

@@ -1,4 +1,4 @@
-import { BOT, GATE_HALF, H, R, SEAT_COLORS, TOP, W, type Prop, type Run, type Walker } from '../../../shared/excuse.ts';
+import { BOT, GATE_HALF, H, LIVES, R, SEAT_COLORS, TOP, W, type Prop, type Run, type Walker } from '../../../shared/excuse.ts';
 
 export interface Pop {
   x: number;
@@ -6,6 +6,8 @@ export interface Pop {
   text: string;
   age: number;
   big?: boolean;
+  /** a red ring where two people met */
+  bump?: boolean;
 }
 
 const INK = '#17404c';
@@ -89,6 +91,15 @@ function label(g: CanvasRenderingContext2D, w: Walker) {
   g.fillText(name, x, w.y - 19);
 }
 
+function heart(g: CanvasRenderingContext2D, x: number, y: number, full: boolean) {
+  g.beginPath();
+  g.moveTo(x, y + 5);
+  g.bezierCurveTo(x - 8, y - 1, x - 5, y - 7, x, y - 2.5);
+  g.bezierCurveTo(x + 5, y - 7, x + 8, y - 1, x, y + 5);
+  g.fillStyle = full ? '#ff6b5e' : 'rgb(255 255 255 / 0.22)';
+  g.fill();
+}
+
 /** hud false: the station behind the menu, without the player. */
 export function draw(g: CanvasRenderingContext2D, scale: number, run: Run, pops: Pop[], overAge: number, time: number, hud: boolean) {
   g.setTransform(scale, 0, 0, scale, 0, 0);
@@ -130,31 +141,41 @@ export function draw(g: CanvasRenderingContext2D, scale: number, run: Run, pops:
   for (const w of run.crowd) if (w.kind !== 'you') label(g, w);
   if (!hud) return;
 
-  // The ring around you is the time left.
+  // A ring, so you can always find yourself in the crowd.
   g.lineWidth = 3;
-  g.strokeStyle = run.left < 2.5 ? '#e4352b' : run.y > TOP && run.y < BOT ? INK : '#ffc93c';
+  g.strokeStyle = run.y > TOP && run.y < BOT ? INK : '#ffc93c';
   g.beginPath();
-  g.arc(run.x, run.y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, run.left / run.limit));
+  g.arc(run.x, run.y, 18, 0, Math.PI * 2);
   g.stroke();
   const moving = Math.hypot(run.tx - run.x, run.ty - run.y) > 1;
   person(g, run.x, run.y, run.angle, SEAT_COLORS[run.seat], moving ? time * 60 : 0, true);
 
   for (const p of pops) {
     g.globalAlpha = Math.max(0, 1 - p.age / 0.9);
+    if (p.bump) {
+      g.strokeStyle = '#e4352b';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(p.x, p.y, 24 + p.age * 14, 0, 7);
+      g.stroke();
+    }
     g.fillStyle = INK;
     g.font = `800 ${p.big ? 40 : 15}px ${FONT}`;
-    g.fillText(p.text, Math.max(30, Math.min(W - 30, p.x)), p.y - p.age * 22);
+    g.fillText(p.text, Math.max(30, Math.min(W - 30, p.x)), p.y - (p.bump ? 34 : 0) - p.age * 22);
   }
   g.globalAlpha = 1;
   g.fillStyle = '#fff';
   g.font = `800 26px ${FONT}`;
-  g.fillText(String(run.score), run.x < W / 2 ? W - 34 : 34, run.up ? H - 42 : 42);
+  const sx = run.x < W / 2 ? W - 34 : 34;
+  const sy = run.up ? H - 42 : 36;
+  g.fillText(String(run.score), sx, sy);
+  for (let i = 0; i < LIVES; i++) heart(g, sx + (i - 1) * 16, sy + 22, i < run.lives[run.seat]);
   if (!run.going && !run.over) {
     const hint = run.two ? `Player ${run.seat + 1}, slide your thumb to walk` : run.score ? '' : 'Slide your thumb to walk';
     g.font = `700 14px ${FONT}`;
     g.fillText(hint, W / 2, run.up ? H - 13 : 14);
   }
-  if (run.over?.by) {
+  if (run.over) {
     g.strokeStyle = '#e4352b';
     g.lineWidth = 4;
     g.beginPath();

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from './rng.ts';
-import { BOT, CHARACTERS, H, HZ, STARTERS, TOP, aim, newRun, pack, step, unpack, validWalk, type Run } from './excuse.ts';
+import { BOT, CHARACTERS, H, HZ, LIVES, STARTERS, TOP, aim, newRun, pack, step, unpack, validWalk, type Run } from './excuse.ts';
 
 /** Heads for the gate; a careful bot steers around people it is about to meet. */
 function play(run: Run, careful: boolean, maxSteps = HZ * 240) {
@@ -63,13 +63,15 @@ test('finishing a crossing records your walk, which then paces back and forth', 
   assert.ok(jump < 5, 'never teleports');
 });
 
-test('the clock only runs once you move, and running out ends the run', () => {
+test('there is no clock: you can wait as long as you like', () => {
   const run = empty();
-  for (let i = 0; i < HZ * 20; i++) step(run);
-  assert.equal(run.over, null);
   aim(run, run.x, 300);
-  for (let i = 0; i < HZ * 11; i++) step(run);
-  assert.deepEqual(run.over, { by: null });
+  for (let i = 0; i < HZ * 120; i++) step(run);
+  assert.equal(run.over, null);
+  assert.deepEqual(run.lives, [LIVES, LIVES]);
+  cross(run);
+  assert.equal(run.score, 1);
+  assert.ok(run.crowd[0].path.length < HZ * 5, 'the waiting is left out of your walk');
 });
 
 test('the far platform is shut away from the gate', () => {
@@ -83,16 +85,23 @@ test('the far platform is shut away from the gate', () => {
   assert.ok(run.y > TOP);
 });
 
-test('a bump names who you bumped into', () => {
+test('a bump costs a life and sends you back; the third ends the run and names who it was', () => {
   const run = newRun({ random: rng(5) });
+  run.score = 4;
   const w = run.crowd[2];
-  const { name } = w;
-  for (let i = 0; i < HZ * 9 && !run.over; i++) {
+  const bumps: string[] = [];
+  for (let i = 0; i < HZ * 60 && !run.over; i++) {
     run.crowd = [w];
     aim(run, w.x, w.y);
-    step(run);
+    for (const e of step(run))
+      if (e.type === 'bump') {
+        bumps.push(e.by);
+        assert.equal(run.lives[0], LIVES - bumps.length);
+        assert.deepEqual([run.y, run.score, run.up, run.rec.length], [H - 42, 4, true, 0]);
+      }
   }
-  assert.equal(run.over?.by?.name, name);
+  assert.deepEqual(bumps, [w.name, w.name]);
+  assert.equal(run.over?.by.name, w.name);
 });
 
 test('two players take turns after every crossing', () => {
@@ -100,6 +109,12 @@ test('two players take turns after every crossing', () => {
   cross(run);
   assert.equal(run.seat, 1);
   assert.equal(run.crowd[0].name, 'Player 1');
+  // Lives are each player's own: Player 2 bumps into Player 1's walk.
+  for (let i = 0; i < HZ * 60 && run.lives[1] === LIVES; i++) {
+    aim(run, run.crowd[0].x, run.crowd[0].y);
+    step(run);
+  }
+  assert.deepEqual([run.lives, run.seat], [[LIVES, LIVES - 1], 1]);
 });
 
 test('friends take the characters’ places, so every run starts equally crowded', () => {

@@ -10,16 +10,25 @@ test('a guest can play a run by steering, lose, and go again', async ({ page }) 
   await expect(page.getByText('Chai Uncle')).toBeVisible();
   await page.screenshot({ path: 'test-results/excuse-home.png' });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  // Hold a small upward push from the strip below the station until someone bumps you or the gate closes.
+  // Walk up and down the hall until all three lives are gone.
+  const again = page.getByRole('button', { name: 'Go again' });
   await page.mouse.move(195, 820);
   await page.mouse.down();
-  await page.mouse.move(195, 784, { steps: 8 });
+  await page.mouse.move(195, 776, { steps: 8 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/excuse-play.png' });
-  await expect(page.getByRole('button', { name: 'Go again' })).toBeVisible({ timeout: 15_000 });
+  let presses = 0;
+  while (!(await again.isVisible()) && presses < 80) {
+    await page.mouse.up();
+    await page.mouse.move(195, 820);
+    await page.mouse.down();
+    // A few pushes up, then a few down, so a lucky crossing doesn't leave the player waiting on a platform.
+    await page.mouse.move(195 + (presses % 2 ? 25 : -25), presses % 8 < 5 ? 780 : 843, { steps: 3 });
+    await page.waitForTimeout(700);
+    if (presses++ === 6) await page.screenshot({ path: 'test-results/excuse-mid.png' });
+  }
   await page.mouse.up();
-  // Not "0 because nothing moved": the clock only starts on a push, so reaching here proves it registered.
-  await expect(page.getByRole('status').filter({ hasText: /bumped you|gate closed/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /bumped/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/excuse-over.png' });
   await page.getByRole('button', { name: 'Go again' }).click();
   await expect(page.getByRole('button', { name: 'Go again' })).toBeHidden();
