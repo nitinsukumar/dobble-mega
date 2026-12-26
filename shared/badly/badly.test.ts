@@ -31,6 +31,20 @@ test('options are four different titles in the same language, one of them right'
   }
 });
 
+test('a run never shows a title twice while fresh ones are left, and neither does the next run', () => {
+  for (const lang of LANGS) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = newRun([lang], [], rng(seed));
+      for (let i = 1; i < 10; i++) next(run);
+      const again = newRun([lang], run.deck.slice(0, 10).map((f) => f.id), rng(seed + 100), run.shown);
+      for (let i = 1; i < 5; i++) next(again);
+      const wrong = again.shown.filter((t) => !again.deck.slice(0, 15).some((f) => f.title === t));
+      assert.equal(new Set(run.shown).size, 40, `${lang} ${seed}`);
+      assert.equal(new Set(wrong).size, wrong.length, `${lang} ${seed}`);
+    }
+  }
+});
+
 test('a run counts films guessed right, remembers the misses, and never runs dry', () => {
   const run = newRun(['tamil'], [], rng(1));
   const first = run.question.film;

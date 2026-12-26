@@ -11,6 +11,9 @@ import { loadBest, loadSeen, markSeen, saveBest } from './store.ts';
 const RIGHT_MS = 700;
 const WRONG_MS = 2000;
 
+/** Titles shown since the page opened, so going again brings different options. */
+let shown: string[] = [];
+
 export interface SoloResult {
   challenge: Challenge;
   run: Run;
@@ -20,7 +23,7 @@ export interface SoloResult {
 /** As many films as you can before the clock runs out. No limit on any one film. */
 export function Solo({ challenge, langs, onOver, onQuit }: { challenge: Challenge; langs: Lang[]; onOver(r: SoloResult): void; onQuit(): void }) {
   const runRef = useRef<Run>(null as unknown as Run);
-  runRef.current ??= newRun(langs, loadSeen(), rng(randomSeed()));
+  runRef.current ??= newRun(langs, loadSeen(), rng(randomSeed()), shown);
   const run = runRef.current;
   const total = challenge * 1000;
   const left = useRef(total);
@@ -39,6 +42,7 @@ export function Solo({ challenge, langs, onOver, onQuit }: { challenge: Challeng
   const finish = useCallback(() => {
     if (over.current) return;
     over.current = true;
+    shown = run.shown;
     const record = run.score > loadBest(challenge);
     if (record) saveBest(challenge, run.score);
     reportPlay({ game: 'badly', mode: 'solo', label: CHALLENGE_NAME[challenge], score: run.score });

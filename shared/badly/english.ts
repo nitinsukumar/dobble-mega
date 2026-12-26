@@ -65,4 +65,64 @@ Top Gun: Maverick | 2022 | Old teacher gets a class he doesn't want to lose. | F
 Barbie | 2023 | Woman's feet go flat and she has to leave home. | Her boyfriend reads about horses and takes over. | Margot Robbie lives in a pink dream house.
 Oppenheimer | 2023 | Scientist succeeds at work and regrets it. | Everyone goes to the desert to wait for one loud noise. | The man who ran the atomic bomb project.
 Mrs. Doubtfire | 1993 | Divorced father applies for a job in his old house. | He tries to have dinner at two tables at once. | Robin Williams dresses up as an elderly nanny.
+The Empire Strikes Back | 1980 | Young man gets some very bad news about his father. | He loses a hand and is trained by a small green person in a swamp. | Han Solo is frozen in carbonite and Luke meets Yoda.
+Raiders of the Lost Ark | 1981 | Archaeologist damages nearly every site he visits. | He hates snakes. Some Nazis open a box they shouldn't. | Harrison Ford runs away from a very large boulder.
+Rocky | 1976 | Man trains for weeks and loses. Everyone is thrilled. | He punches meat and runs up some museum steps. | Sylvester Stallone fights Apollo Creed.
+Alien | 1979 | Crew stops to look into a signal, and dinner goes badly wrong. | The cat survives. Most of the staff do not. | Sigourney Weaver is Ripley, on a ship called the Nostromo.
+The Shining | 1980 | Writer takes a quiet winter job and gets no writing done. | The hotel has twins, a maze and too much history. | Jack Nicholson puts his face through a bathroom door.
+Psycho | 1960 | Woman steals money and picks the wrong place to stop for the night. | The owner is very close to his mother. | Janet Leigh takes a shower at the Bates Motel.
+Casablanca | 1942 | Bar owner helps his ex leave the country with her husband. | It all depends on some travel papers and a foggy airport. | Humphrey Bogart, Ingrid Bergman and "As Time Goes By".
+The Sound of Music | 1965 | Nun is bad at being a nun and gets a childcare job instead. | She makes clothes out of curtains. The family leaves on foot. | Julie Andrews and the seven von Trapp children.
+The Wizard of Oz | 1939 | Girl's house lands on someone, and she takes the shoes. | She walks a long way to meet a man behind a curtain. | Dorothy, Toto and a yellow brick road.
+Grease | 1978 | Two teenagers had a nice summer and are awkward about it at school. | In the end she buys tighter trousers and the car flies. | John Travolta and Olivia Newton-John as Danny and Sandy.
+Dirty Dancing | 1987 | Teenager on a family holiday carries a watermelon and meets a man. | They practise a lift in a lake. | Patrick Swayze says nobody puts Baby in a corner.
+Pretty Woman | 1990 | Businessman asks for directions and ends up with company for a week. | Some shop assistants make a big mistake. Huge. | Julia Roberts and Richard Gere in a Beverly Hills hotel.
+Ghost | 1990 | Dead man still has things to say to his girlfriend. | He has to go through a fake psychic who can suddenly do it. | Patrick Swayze, Demi Moore and a pottery wheel.
+Notting Hill | 1999 | Man who sells travel books spills orange juice on a celebrity. | His flatmate answers the door to the press in his underpants. | Julia Roberts is just a girl, standing in front of Hugh Grant.
+Love Actually | 2003 | Lots of people in London have feelings before Christmas. | One man brings his to the door on big cards. | Hugh Grant is prime minister and dances down the stairs.
+Bridget Jones's Diary | 2001 | Woman counts her drinks, cigarettes and mistakes for a year. | Two men have a very poor fight about her in the street. | Renée Zellweger, Colin Firth and Hugh Grant.
+Good Will Hunting | 1997 | Cleaner does the university's homework in the corridor. | His therapist tells him it's not his fault, several times. | Matt Damon, Ben Affleck and Robin Williams in Boston.
+Dead Poets Society | 1989 | New teacher asks pupils to rip pages out of their poetry books. | They start a secret club in a cave and stand on desks. | Robin Williams says "Carpe diem".
+Schindler's List | 1993 | Factory owner starts out wanting money and ends up with none. | He bribes everyone he can to keep his workers alive. | Liam Neeson, in black and white, by Steven Spielberg.
+Saving Private Ryan | 1998 | Eight soldiers are sent to fetch one, who would rather stay. | His three brothers have died, so the army wants him home. | Tom Hanks looks for Matt Damon after D-Day.
+Braveheart | 1995 | Man in blue face paint is against the English. | He gives a speech about freedom on a horse. | Mel Gibson is William Wallace.
+The Green Mile | 1999 | Prison guard has a bladder infection and meets someone who can help. | There's also a clever mouse called Mr. Jingles. | Tom Hanks and Michael Clarke Duncan on death row.
+A Beautiful Mind | 2001 | Maths professor has a roommate nobody else has met. | He covers a shed in newspaper cuttings and wins a Nobel Prize. | Russell Crowe is John Nash.
+Catch Me If You Can | 2002 | Teenager is a pilot, a doctor and a lawyer, but not really. | The man chasing him rings him up at Christmas. | Leonardo DiCaprio runs from Tom Hanks with fake cheques.
+The Pursuit of Happyness | 2006 | Man tries to sell bone scanners and has a terrible year. | He and his son sleep in a station toilet. | Will Smith wants a job as a stockbroker.
+I Am Legend | 2007 | Man has New York to himself and talks to shop dummies. | He goes home before dark, because of the neighbours. | Will Smith and a German shepherd called Sam.
+The Prestige | 2006 | Two magicians take their rivalry much too far. | One uses a machine by Tesla. The other has a simpler secret. | Christian Bale and Hugh Jackman, by Christopher Nolan.
+Memento | 2000 | Man looks for a killer and can't remember how it's going. | The story is told backwards. He takes notes on himself. | Guy Pearce has tattoos and Polaroids.
+Shutter Island | 2010 | US marshal looks for a missing patient and gets a headache. | The staff know him rather better than he thinks. | Leonardo DiCaprio and Mark Ruffalo take a ferry to a hospital.
+Django Unchained | 2012 | Dentist hires a man and they go into a new line of work. | They visit a plantation to buy someone's wife back. | Jamie Foxx, Christoph Waltz and Leonardo DiCaprio.
+The Revenant | 2015 | Man is hurt by a bear and left behind by his colleagues. | He eats raw liver and sleeps inside a horse. | Leonardo DiCaprio finally wins his Oscar.
+Mad Max: Fury Road | 2015 | Long drive through a desert, then the same drive back. | One of the vehicles is mainly for a man with a guitar. | Charlize Theron is Furiosa and Tom Hardy barely speaks.
+Gravity | 2013 | Woman's work trip goes wrong and she can't get down. | George Clooney floats off and she has to change stations. | Sandra Bullock is an astronaut with no shuttle.
+Parasite | 2019 | One family gets jobs with another family, one by one. | The house has a basement that the owners don't know about. | Korean film that won the Oscar for Best Picture.
+Get Out | 2017 | Man meets his girlfriend's parents and they're a bit too friendly. | Her mother stirs a cup of tea and he can't move. | Daniel Kaluuya finds the Sunken Place.
+A Quiet Place | 2018 | Family has a baby at the worst possible time. | They walk barefoot and use sign language because something is listening. | Emily Blunt and John Krasinski keep the noise down.
+It | 2017 | Children in a small town have a problem with the drains. | A clown offers a boy his paper boat back. | Pennywise and a red balloon.
+The Conjuring | 2013 | Family gets a cheap farmhouse and all the clocks stop at 3:07. | A married couple who keep a haunted doll come to help. | Ed and Lorraine Warren visit the Perrons.
+Twilight | 2008 | Girl moves to a rainy town and picks the boy who doesn't eat lunch. | His family plays baseball only when there's thunder. | Kristen Stewart is Bella and Robert Pattinson sparkles.
+The Hunger Games | 2012 | Girl takes her sister's place in a terrible television show. | Being good with a bow helps. So does pretending to be in love. | Jennifer Lawrence is Katniss Everdeen.
+The Avengers | 2012 | Several people with special outfits can't get along in New York. | Then a large hole opens in the sky and they go for shawarma. | Loki brings an army and Hulk smashes him.
+Guardians of the Galaxy | 2014 | Thief is mostly upset about his cassette player. | His colleagues include a raccoon and a tree with one sentence. | Star-Lord, Gamora, Drax, Rocket and Groot.
+Deadpool | 2016 | Man in red tells you about his film while he's in it. | He wants his face fixed and his girlfriend back. | Ryan Reynolds is Wade Wilson.
+Spider-Man: Into the Spider-Verse | 2018 | Boy gets bitten and finds out the job is already taken. | Then more people with the same job turn up, including a pig. | Miles Morales in an animated New York.
+Wonder Woman | 2017 | Someone leaves a women-only island to stop a war. | She has never seen a man before and tries ice cream. | Gal Gadot is Diana and Chris Pine is Steve.
+Skyfall | 2012 | Man is shot off a train and takes a long time to come back. | His boss has upset an old employee, so they hide in Scotland. | Daniel Craig, Judi Dench and an Adele song.
+Casino Royale | 2006 | Government sends a man to play cards with its money. | He loses, buys back in, and is poisoned at the table. | Daniel Craig's first time as James Bond, with Eva Green.
+The Fast and the Furious | 2001 | Policeman makes friends with the people he should arrest. | Somebody is stealing DVD players from moving lorries. | Vin Diesel, Paul Walker and many modified cars.
+Transformers | 2007 | Boy buys his first car and it has other plans. | Everyone wants an old explorer's glasses. | Shia LaBeouf, Megan Fox and Optimus Prime.
+The Mask | 1994 | Shy bank clerk finds an old piece of wood and becomes very loud. | His face goes green and he says "Smokin'!" | Jim Carrey, Cameron Diaz and a dog called Milo.
+Night at the Museum | 2006 | Man gets a new job and the exhibits are not what he expected. | A dinosaur skeleton wants to play fetch. | Ben Stiller is a guard, with Robin Williams as Roosevelt.
+Jumanji: Welcome to the Jungle | 2017 | Four teenagers in detention are given different bodies. | The popular girl is now a middle-aged man. | The Rock, Kevin Hart, Jack Black and Karen Gillan in a game.
+The Lego Movie | 2014 | Ordinary builder is told he is special. He isn't sure. | The villain wants to glue everything down. | Emmet sings "Everything Is Awesome".
+Despicable Me | 2010 | Man adopts three girls to help him with a robbery. | He wants to steal the moon and has a lot of yellow staff. | Gru, Margo, Edith and Agnes.
+How to Train Your Dragon | 2010 | Boy fails to kill something and makes a pet of it instead. | His father, the chief, is a Viking and disappointed. | Hiccup and Toothless.
+Ice Age | 2002 | Three animals who don't get on return a lost baby. | Meanwhile someone small is having trouble with an acorn. | Manny, Sid and Diego.
+Moana | 2016 | Chief's daughter has to return a stone to its owner by boat. | She has help from a chicken and a man with moving tattoos. | Dwayne Johnson sings "You're Welcome".
+Zootopia | 2016 | Rabbit joins the police and is given parking duty. | She solves a case with a fox. A sloth serves them very slowly. | Judy Hopps and Nick Wilde.
+Big Hero 6 | 2014 | Boy inherits a large, soft nurse from his brother. | He gives it armour and teaches it karate. | Hiro and Baymax.
+Dune | 2021 | Family moves to a new planet for work and regrets it. | The sand has very large worms in it, and also spice. | Timothée Chalamet is Paul Atreides and Zendaya is in his dreams.
 `;

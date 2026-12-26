@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes, randomInt } from 'node:crypto';
 import { randomSeed, rng } from '../shared/rng.ts';
 import { CODE_LENGTH, CODE_LETTERS, cleanName, normalizeCode } from '../shared/lastcall-proto.ts';
-import { CLUES, ask, cleanLangs, deal, type Question } from '../shared/badly/game.ts';
+import { CLUES, SOON, ask, cleanLangs, deal, type Question } from '../shared/badly/game.ts';
 import { MAX_PLAYERS, ROUNDS, type ClientMsg, type RoomView, type ServerMsg } from '../shared/badly/proto.ts';
 import type { Film, Lang } from '../shared/badly/films.ts';
 
@@ -30,6 +30,8 @@ interface Room {
   nextId: number;
   gameId: number;
   deck: Film[];
+  /** titles already offered in this room, oldest first */
+  titles: string[];
   /** films already played in this room, oldest first */
   seen: string[];
   n: number;
@@ -105,7 +107,8 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
     }
     const film = r.deck[r.n++];
     r.seen = [...r.seen.filter((id) => id !== film.id), film.id];
-    r.question = ask(film, rng(randomSeed()));
+    r.question = ask(film, rng(randomSeed()), r.titles, r.deck.slice(r.n, r.n + SOON));
+    r.titles.push(...r.question.options);
     r.result = null;
     r.shown = 1;
     for (const p of r.players) p.guess = null;
@@ -225,7 +228,7 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
           const langs = cleanLangs(msg.langs);
           const r: Room = {
             code: newCode(), host: 0, phase: 'lobby', langs: langs.length ? langs : ['english', 'hindi'], players: [], nextId: 0, gameId: 0,
-            deck: [], seen: [], n: 0, question: null, shown: 0, result: null, timer: null, lastActive: now(),
+            deck: [], titles: [], seen: [], n: 0, question: null, shown: 0, result: null, timer: null, lastActive: now(),
           };
           rooms.set(r.code, r);
           return sit(r, add(r, msg.name));

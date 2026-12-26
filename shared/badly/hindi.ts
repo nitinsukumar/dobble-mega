@@ -78,4 +78,65 @@ Airlift | 2016 | Businessman loses his city overnight and ends up organising eve
 Special 26 | 2013 | Officials raid a house. None of them are officials. | They advertise for extra staff to help with one day's work. | Akshay Kumar runs a fake CBI team.
 OMG: Oh My God! | 2012 | Shopkeeper's insurance won't pay, so he sues the one responsible. | He sends legal notices to holy men after an earthquake. | Paresh Rawal takes the almighty to court.
 A Wednesday! | 2008 | Man spends the whole day making phone calls from an unfinished roof. | Police bring him four prisoners. He doesn't want them freed. | Naseeruddin Shah, an ordinary man, worries Anupam Kher.
+Mughal-e-Azam | 1960 | Father disagrees with his son's choice, so he goes to war with him. | The girl is a court dancer and sings about it in a hall of mirrors. | Dilip Kumar, Madhubala and "Pyar Kiya To Darna Kya".
+Mother India | 1957 | Woman raises two sons and shoots one of them. | It starts with a loan that never seems to get smaller. | Nargis pulls a plough, and Sunil Dutt is Birju.
+Deewaar | 1975 | Two brothers choose very different careers. | One has money and a car. The other has their mother. | Amitabh Bachchan, Shashi Kapoor and Nirupa Roy.
+Zanjeer | 1973 | Police inspector keeps dreaming about a white horse. | He gets a Pathan friend by kicking a chair at him. | Amitabh Bachchan is angry for the first time, with Pran.
+Amar Akbar Anthony | 1977 | Three brothers are separated in a park and raised in three religions. | They all give blood to the same woman without knowing who she is. | Amitabh Bachchan comes out of a giant Easter egg.
+Chupke Chupke | 1975 | Professor pretends to be a driver to annoy his brother-in-law. | He speaks far too much pure Hindi. | Dharmendra, Sharmila Tagore, and Amitabh Bachchan teaching botany.
+Gol Maal | 1979 | Man invents a twin so that he can keep his job. | His boss does not trust anyone without a moustache. | Amol Palekar and Utpal Dutt.
+Anand | 1971 | Very cheerful patient makes his doctor miserable. | He calls strangers Murarilal and won't stop talking. | Rajesh Khanna is ill and Amitabh Bachchan is Babu Moshai.
+Bobby | 1973 | Rich boy falls for his old nanny's granddaughter. | Their fathers fall out, so they run away. | Rishi Kapoor and Dimple Kapadia get locked in a room.
+Jaane Bhi Do Yaaro | 1983 | Two photographers find a dead body and then keep losing it. | It ends up on stage in a performance of the Mahabharata. | Naseeruddin Shah, Ravi Baswani, and Satish Shah as the corpse.
+Qayamat Se Qayamat Tak | 1988 | Two families hate each other, so their children fall in love. | They run off to live on a hill. It ends as badly as you'd fear. | Aamir Khan, Juhi Chawla and "Papa Kehte Hain".
+Tezaab | 1988 | Father wants his daughter to keep dancing for his money. | Her boyfriend has become a criminal called Munna. | Madhuri Dixit counts "Ek Do Teen".
+Jo Jeeta Wohi Sikandar | 1992 | Lazy younger brother has to take up cycling. | The rich school keeps winning the annual race. | Aamir Khan and Ayesha Jhulka in Dehradun.
+Rangeela | 1995 | Girl from the chorus becomes a film star and has two admirers. | One is a famous actor and the other sells cinema tickets illegally. | Urmila Matondkar, Aamir Khan and Jackie Shroff.
+Raja Hindustani | 1996 | Taxi driver marries a rich passenger. | Her stepmother has a plan to spoil it. | Aamir Khan, Karisma Kapoor and "Pardesi Pardesi".
+Dil To Pagal Hai | 1997 | Dance director is looking for a girl called Maya. | His best friend already knows the steps and is not pleased. | Shah Rukh Khan, Madhuri Dixit and Karisma Kapoor.
+Border | 1997 | A small number of men are told to wait until morning. | There are a lot of tanks coming and only one post in the desert. | Sunny Deol at Longewala in 1971.
+Ishq | 1997 | Two rich fathers plan a wedding and the children swap partners. | Both of the poor ones are considered a problem. | Aamir Khan, Ajay Devgn, Juhi Chawla and Kajol.
+Satya | 1998 | Man comes to Mumbai for work and gets a job in crime. | His neighbour sings and has no idea what he does. | Manoj Bajpayee is Bhiku Mhatre.
+Ghulam | 1998 | Local boxer's brother works for the man he should be fighting. | He runs straight at a train to impress some bikers. | Aamir Khan sings "Aati Kya Khandala".
+Sarfarosh | 1999 | Policeman is a big fan of a singer he may have to arrest. | It all comes back to some smuggled guns. | Aamir Khan is ACP Rathod and Naseeruddin Shah sings ghazals.
+Hum Dil De Chuke Sanam | 1999 | Man takes his wife abroad to find her boyfriend. | By the time they find him, she has other ideas. | Salman Khan, Aishwarya Rai and Ajay Devgn.
+Kaho Naa... Pyaar Hai | 2000 | Girl loses her boyfriend and finds another just like him abroad. | The new one dances just as well. | Hrithik Roshan twice, in his first lead role.
+Mohabbatein | 2000 | Violin teacher encourages students to break the main rule. | The principal has a long speech about tradition and discipline. | Shah Rukh Khan against Amitabh Bachchan at Gurukul.
+Gadar: Ek Prem Katha | 2001 | Truck driver goes abroad to bring his wife home. | Her father says no. A hand pump gets the worst of it. | Sunny Deol is Tara Singh and Ameesha Patel is Sakina.
+Company | 2002 | Two men run a crime business together until they don't. | One of them moves to Kenya and it gets worse. | Ajay Devgn is Malik and Vivek Oberoi is Chandu.
+Maqbool | 2003 | Gangster kills his boss after some bad advice. | Two policemen tell fortunes and are mostly right. | Irrfan Khan and Tabu do Macbeth in Mumbai.
+Baghban | 2003 | Couple retire and ask their four sons for somewhere to live. | The sons split them up, one parent each. | Amitabh Bachchan and Hema Malini talk on the phone.
+Main Hoon Na | 2004 | Army major goes back to college at an awkward age. | He is guarding a general's daughter and looking for his brother. | Shah Rukh Khan, Sushmita Sen, and Suniel Shetty as Raghavan.
+Hum Tum | 2004 | Two people annoy each other in several countries over many years. | He draws cartoons about it. | Saif Ali Khan and Rani Mukerji meet on a flight.
+Bunty Aur Babli | 2005 | Two people from small towns turn to fraud. | They manage to sell the Taj Mahal. | Abhishek Bachchan, Rani Mukerji and "Kajra Re".
+Omkara | 2006 | Man trusts the wrong friend about a piece of jewellery. | The friend is upset about not being promoted. | Saif Ali Khan is Langda Tyagi, in a Hindi Othello.
+Guru | 2007 | Man from a village becomes very rich and a newspaper objects. | He starts by trading cloth and ends up in front of a commission. | Abhishek Bachchan and Aishwarya Rai, by Mani Ratnam.
+Life in a... Metro | 2007 | Man lends his flat to colleagues so that he can get promoted. | A band keeps turning up to sing about it. | Irrfan Khan and Konkona Sen Sharma shout from a rooftop.
+Rock On!! | 2008 | Four men with ordinary jobs used to be in a band. | They stopped speaking over a music video. | Farhan Akhtar and Arjun Rampal in Magik.
+Jaane Tu... Ya Jaane Na | 2008 | Two best friends tell everyone they aren't a couple. | It ends with a horse at an airport. | Imran Khan is Rats and Genelia is Aditi.
+Rab Ne Bana Di Jodi | 2008 | Man shaves off his moustache and his wife doesn't recognise him. | He becomes her dance partner instead of telling her. | Shah Rukh Khan is Suri and also Raj.
+Dev.D | 2009 | Man drinks because of a girl he turned down himself. | An old, sad novel moves to modern Punjab and Delhi. | Abhay Deol, Kalki Koechlin and "Emosanal Attyachar".
+Wake Up Sid | 2009 | Spoilt boy fails his exams and moves in with a friend. | He learns to cook an egg and take photographs. | Ranbir Kapoor and Konkona Sen Sharma in Mumbai.
+Band Baaja Baaraat | 2010 | Two people start a business and agree not to fall in love. | They organise other people's big days in Delhi. | Ranveer Singh's first film, with Anushka Sharma.
+Udaan | 2010 | Boy is expelled for watching a film and sent home to his father. | He'd like to write. His father owns a steel factory. | Rohan runs away from Jamshedpur with his little brother.
+Delhi Belly | 2011 | Three flatmates mix up two parcels. | One was diamonds. The other was for the doctor. | Imran Khan, Vir Das, Kunaal Roy Kapur and no water in the flat.
+Paan Singh Tomar | 2012 | Army man wins races because he is hungry. | Later he has trouble over some land and takes to the ravines. | Irrfan Khan does the steeplechase and becomes a rebel.
+The Lunchbox | 2013 | Woman's cooking goes to the wrong man and he writes back. | Mumbai's delivery system makes one mistake. | Irrfan Khan and Nimrat Kaur never quite meet.
+Kai Po Che! | 2013 | Three friends open a sports shop and coach a boy. | An earthquake and then something worse get in the way. | Sushant Singh Rajput, Rajkummar Rao and Amit Sadh in Ahmedabad.
+Highway | 2014 | Girl is kidnapped just before her wedding and rather enjoys the trip. | She sees more of the country from a truck than she ever has. | Alia Bhatt and Randeep Hooda.
+Haider | 2014 | Student comes home to find his father gone and his uncle too cheerful. | There's a song with giant puppets and a fight in a graveyard. | Shahid Kapoor and Tabu do Hamlet in Kashmir.
+Drishyam | 2015 | Family insists it went to a religious talk and ate pav bhaji. | A man who runs a cable TV office has seen a lot of films. | Ajay Devgn and Tabu, on the 2nd and 3rd of October.
+Baby | 2015 | Secret team brings back a man nobody was supposed to fetch. | It involves Nepal, Saudi Arabia and a wheelchair. | Akshay Kumar, Anupam Kher and Taapsee Pannu.
+Masaan | 2015 | Two people in a holy town have troubles that never quite meet. | One of them works at the cremation ghats and is in love. | Vicky Kaushal, Richa Chadha and Varanasi.
+Dum Laga Ke Haisha | 2015 | Man runs a cassette shop and doesn't want the wife he's been given. | They end up in a race where he has to carry her. | Ayushmann Khurrana and Bhumi Pednekar in Haridwar.
+Neerja | 2016 | Flight attendant stays calm so that everyone else can get out. | She hides the passports to protect some of the passengers. | Sonam Kapoor on Pan Am Flight 73 in Karachi.
+Pink | 2016 | Retired lawyer with a mask takes a walk and then a case. | He explains one short word to the court. | Amitabh Bachchan and Taapsee Pannu: no means no.
+Newton | 2017 | Clerk wants to run an election properly in a forest. | There are seventy-six voters and nobody else thinks it's worth it. | Rajkummar Rao and Pankaj Tripathi.
+Bareilly Ki Barfi | 2017 | Girl likes a novel and wants to meet its author. | The real one makes a shy friend pretend to be him. | Kriti Sanon, Ayushmann Khurrana and Rajkummar Rao.
+Article 15 | 2019 | City policeman is posted to a village and is shocked by it. | He pins a page of the Constitution on the noticeboard. | Ayushmann Khurrana looks for a missing girl.
+Chhichhore | 2019 | Father tells his son in hospital how bad at sports he used to be. | His old hostel friends come to help him tell it. | Sushant Singh Rajput, Shraddha Kapoor and Hostel 4.
+Tanhaji | 2020 | Man postpones his son's wedding to climb a fort. | It's dark, it's steep, and a Rajput is waiting at the top. | Ajay Devgn against Saif Ali Khan at Kondhana.
+Shershaah | 2021 | Soldier says he'll be back, either with a flag or in one. | He says "Yeh dil maange more" on the radio. | Sidharth Malhotra is Captain Vikram Batra.
+Drishyam 2 | 2022 | Seven years later, someone starts digging. | The man they suspect has a film script ready, just in case. | Ajay Devgn, Tabu and Akshaye Khanna.
+Laapataa Ladies | 2024 | Man brings the wrong wife home from the train. | Both of the brides had their faces covered. | Phool, Jaya and a policeman, Ravi Kishan, who likes paan.
 `;
