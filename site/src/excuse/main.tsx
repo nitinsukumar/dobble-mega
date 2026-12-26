@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
 import { getSession, useSession } from '../../../web/src/api.ts';
-import { CHARACTERS, H, HZ, W, aim, newRun, pack, step, type Run, type Station } from '../../../shared/excuse.ts';
+import { CHARACTERS, H, HZ, SPEED, W, aim, newRun, pack, step, type Run, type Station } from '../../../shared/excuse.ts';
 import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
 import { enableOffline } from '../offline.ts';
 import { SignInDialog } from '../SignIn.tsx';
 import { draw, type Pop } from './draw.ts';
+import { REACH, Stick } from './stick.ts';
 import { isMuted, setMuted, sounds, unlock } from './sound.ts';
 import '../site.css';
 import './excuse.css';
@@ -52,6 +53,7 @@ function App() {
   const run = useRef<Run>(null as unknown as Run);
   run.current ??= newRun();
   const playing = useRef(false);
+  const padRef = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const [screen, setScreen] = useState<'home' | 'play' | 'over'>('home');
   const [result, setResult] = useState<Outcome | null>(null);
@@ -128,28 +130,47 @@ function App() {
     const watch = new ResizeObserver(size);
     watch.observe(el);
 
-    let drag: { id: number; dx: number; dy: number } | null = null;
+    const stick = new Stick();
+    const thumb = { x: 0, y: 0 };
     const keys = new Set<string>();
-    const at = (e: PointerEvent) => {
-      const b = el.getBoundingClientRect();
-      return [((e.clientX - b.left) * W) / b.width, ((e.clientY - b.top) * H) / b.height];
-    };
-    const live = () => playing.current && !run.current.over;
-    // Relative drag, anywhere on the screen: on tall phones the thumb rests below the canvas.
     const stage = el.parentElement!;
+    const live = () => playing.current && !run.current.over;
+    /** The stick shows under the thumb; before the first touch it waits in the strip below the station. */
+    const showStick = () => {
+      const pad = padRef.current;
+      if (!pad) return;
+      pad.classList.toggle('ex-held', stick.id !== null);
+      if (stick.id === null) return pad.removeAttribute('style');
+      pad.style.left = `${stick.baseX}px`;
+      pad.style.top = `${stick.baseY}px`;
+      pad.style.setProperty('--dx', `${stick.vx * REACH}px`);
+      pad.style.setProperty('--dy', `${stick.vy * REACH}px`);
+    };
+    const halt = () => {
+      run.current.tx = run.current.x;
+      run.current.ty = run.current.y;
+    };
+    const letGo = () => {
+      stick.release();
+      showStick();
+    };
     const down = (e: PointerEvent) => {
-      if (!live() || drag) return;
-      const [x, y] = at(e);
-      drag = { id: e.pointerId, dx: run.current.x - x, dy: run.current.y - y };
+      if (!live() || stick.id !== null) return;
+      [thumb.x, thumb.y] = [e.clientX, e.clientY];
+      stick.press(e.pointerId, e.clientX, e.clientY);
       stage.setPointerCapture(e.pointerId);
+      showStick();
     };
     const move = (e: PointerEvent) => {
-      if (!live() || drag?.id !== e.pointerId) return;
-      const [x, y] = at(e);
-      aim(run.current, x + drag.dx, y + drag.dy);
+      if (stick.id !== e.pointerId) return;
+      [thumb.x, thumb.y] = [e.clientX, e.clientY];
+      stick.move(e.clientX, e.clientY);
+      showStick();
     };
     const up = (e: PointerEvent) => {
-      if (drag?.id === e.pointerId) drag = null;
+      if (stick.id !== e.pointerId) return;
+      letGo();
+      halt();
     };
     const keydown = (e: KeyboardEvent) => {
       if (!live() || !e.key.startsWith('Arrow')) return;
@@ -184,6 +205,9 @@ function App() {
         const ky = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
         if (kx || ky) aim(r, r.x + kx * 20, r.y + ky * 20);
       }
+      const pace = SPEED / HZ;
+      if (stick.vx || stick.vy) aim(r, r.x + stick.vx * pace, r.y + stick.vy * pace);
+      else if (stick.id !== null && !keys.size) halt();
       for (const e of step(r)) {
         if (e.type === 'phew') {
           pops.push({ x: e.x, y: e.y - 22, text: 'Phew!', age: 0 });
@@ -191,10 +215,15 @@ function App() {
         } else if (e.type === 'crossed') {
           pops.push({ x: r.x, y: r.up ? 522 : 118, text: String(e.score), age: 0, big: true });
           sounds.crossed(e.score);
-          // Each crossing starts with a fresh touch, so nobody walks out by accident.
-          drag = null;
+          // Alone, the stick re-centres under the thumb, ready to head back. With two, the phone changes hands.
+          if (r.two) letGo();
+          else if (stick.id !== null) {
+            stick.center(thumb.x, thumb.y);
+            showStick();
+          }
           keys.clear();
         } else {
+          letGo();
           sounds.bump();
           navigator.vibrate?.(90);
         }
@@ -207,7 +236,7 @@ function App() {
         seen = run.current;
         pops = [];
         overAge = 0;
-        drag = null;
+        letGo();
         keys.clear();
       }
       for (owed += dt; owed >= 1 / HZ; owed -= 1 / HZ) tick();
@@ -232,6 +261,11 @@ function App() {
   return (
     <div className="ex-stage">
       <canvas ref={canvas} role="img" aria-label="A station hall seen from above, with people walking across" />
+      {screen === 'play' && (
+        <div ref={padRef} className="ex-pad" aria-hidden="true">
+          <i />
+        </div>
+      )}
       {screen !== 'play' && (
         <main className="ex-card">
           <div className="ex-top">

@@ -191,7 +191,7 @@ If your shell sets `LOG_LEVEL` to something pino doesn't know, run these as `env
 
 ## Excuse Me (`/excuse/`)
 
-Drag to cross a busy station to the open gate without bumping into anyone. Every crossing you finish is recorded and joins the crowd, pacing back and forth for the rest of the run, so each one is harder. One bump or a closed gate ends it; the score is the number of crossings.
+Cross a busy station to the open gate, steering with a thumb stick that appears wherever you touch (arrow keys work too), without bumping into anyone. Every crossing you finish is recorded and joins the crowd, pacing back and forth for the rest of the run, so each one is harder. One bump or a closed gate ends it; the score is the number of crossings.
 
 - **Who's in the station.** Every run starts with four people: friends' latest walks first, then regulars picked at random from the eight in `CHARACTERS` (`shared/excuse.ts`). Signed-out players and offline first visits meet only the regulars.
 - **Two players.** One phone, taking turns in the same crowd. The first to bump loses.

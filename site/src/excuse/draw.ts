@@ -150,7 +150,7 @@ export function draw(g: CanvasRenderingContext2D, scale: number, run: Run, pops:
   g.font = `800 26px ${FONT}`;
   g.fillText(String(run.score), run.x < W / 2 ? W - 34 : 34, run.up ? H - 42 : 42);
   if (!run.going && !run.over) {
-    const hint = run.two ? `Player ${run.seat + 1}, drag to walk` : run.score ? '' : 'Drag anywhere to walk';
+    const hint = run.two ? `Player ${run.seat + 1}, slide your thumb to walk` : run.score ? '' : 'Slide your thumb to walk';
     g.font = `700 14px ${FONT}`;
     g.fillText(hint, W / 2, run.up ? H - 13 : 14);
   }

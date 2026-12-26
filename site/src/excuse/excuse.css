@@ -1,6 +1,17 @@
 body.excuse { margin: 0; background: #17404c; color: #fff; font-family: 'Figtree Variable', system-ui, sans-serif; overscroll-behavior: none; }
 .ex-stage { display: grid; place-items: center; height: 100dvh; overflow: hidden; background: #17404c; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ex-stage canvas { display: block; width: min(100vw, calc(100dvh * 9 / 16)); aspect-ratio: 9 / 16; touch-action: none; }
+.ex-pad {
+  position: fixed; left: 50%; top: calc(100dvh - 58px - env(safe-area-inset-bottom)); width: 84px; height: 84px; margin: -42px 0 0 -42px;
+  border-radius: 50%; background: rgb(255 255 255 / 0.12); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45); pointer-events: none;
+}
+.ex-pad i { position: absolute; inset: 24px; border-radius: 50%; background: #ffc93c; transform: translate(var(--dx, 0), var(--dy, 0)); }
+/* Phones: the station sits at the top and leaves a strip below it for the thumb. */
+@media (pointer: coarse) {
+  .ex-stage { place-items: start center; padding-top: env(safe-area-inset-top); }
+  .ex-stage canvas { width: min(100vw, calc((100dvh - 116px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16)); }
+}
+@media (pointer: fine) { .ex-pad:not(.ex-held) { display: none; } }
 .ex-card {
   position: fixed; inset: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; gap: 22px;
   padding: max(16px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); background: rgb(18 52 62 / 0.86);

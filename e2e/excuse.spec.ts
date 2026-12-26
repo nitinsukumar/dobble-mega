@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const SITE = 'http://127.0.0.1:8841';
 
-test('a guest can play a run by dragging, lose, and go again', async ({ page }) => {
+test('a guest can play a run by steering, lose, and go again', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -10,16 +10,15 @@ test('a guest can play a run by dragging, lose, and go again', async ({ page }) 
   await expect(page.getByText('Chai Uncle')).toBeVisible();
   await page.screenshot({ path: 'test-results/excuse-home.png' });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  // Step into the hall and stand there until someone bumps you or the gate closes.
-  // The thumb starts in the strip below the canvas, as it does on a tall phone.
+  // Hold a small upward push from the strip below the station until someone bumps you or the gate closes.
   await page.mouse.move(195, 820);
   await page.mouse.down();
-  await page.mouse.move(195, 520, { steps: 8 });
+  await page.mouse.move(195, 784, { steps: 8 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/excuse-play.png' });
   await expect(page.getByRole('button', { name: 'Go again' })).toBeVisible({ timeout: 15_000 });
   await page.mouse.up();
-  // Not "0 because nothing moved": the clock only starts on a drag, so reaching here proves it registered.
+  // Not "0 because nothing moved": the clock only starts on a push, so reaching here proves it registered.
   await expect(page.getByRole('status').filter({ hasText: /bumped you|gate closed/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/excuse-over.png' });
   await page.getByRole('button', { name: 'Go again' }).click();
@@ -36,4 +35,17 @@ test('it fits a small phone and starts a two-player game', async ({ page }) => {
   const box = (await page.locator('canvas').boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(569);
+});
+
+test('on a phone the station leaves a clear strip for the thumb', async ({ browser }) => {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await page.goto(`${SITE}/excuse/`);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const box = (await page.locator('canvas').boundingBox())!;
+    expect(viewport.height - (box.y + box.height)).toBeGreaterThanOrEqual(115);
+    expect(box.width).toBeLessThanOrEqual(viewport.width);
+    await context.close();
+  }
 });
