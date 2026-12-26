@@ -86,12 +86,13 @@ test('the far platform is shut away from the gate', () => {
 test('a bump names who you bumped into', () => {
   const run = newRun({ random: rng(5) });
   const w = run.crowd[2];
+  const { name } = w;
   for (let i = 0; i < HZ * 9 && !run.over; i++) {
     run.crowd = [w];
     aim(run, w.x, w.y);
     step(run);
   }
-  assert.equal(run.over?.by?.name, 'Late Raju');
+  assert.equal(run.over?.by?.name, name);
 });
 
 test('two players take turns after every crossing', () => {
@@ -108,7 +109,25 @@ test('friends take the characters’ places, so every run starts equally crowded
   const next = newRun({ friends: [{ userId: 7, name: 'Bo', path }], random: rng(1) });
   assert.equal(next.crowd.length, STARTERS);
   assert.deepEqual(next.crowd.map((w) => w.kind), ['friend', 'character', 'character', 'character']);
-  assert.equal(CHARACTERS.length, STARTERS);
+});
+
+test('every regular walks the whole hall at a believable pace, and all of them turn up', () => {
+  for (const c of CHARACTERS)
+    for (let s = 1; s <= 40; s++) {
+      const p = c.walk(rng(s));
+      assert.ok(Math.abs(p[0][1] - BOT) < 1 && Math.abs(p[p.length - 1][1] - TOP) < 1, `${c.name} goes edge to edge`);
+      p.forEach(([x, y], i) => {
+        assert.ok(x >= 10 && x <= 350 && y >= TOP && y <= BOT, `${c.name} stays in the hall`);
+        if (i) assert.ok(Math.hypot(x - p[i - 1][0], y - p[i - 1][1]) < 7, `${c.name} never jumps`);
+      });
+    }
+  const met = new Set<string>();
+  for (let s = 1; s <= 60; s++) {
+    const names = newRun({ random: rng(s) }).crowd.map((w) => w.name);
+    assert.equal(new Set(names).size, STARTERS, 'four different people');
+    names.forEach((n) => met.add(n));
+  }
+  assert.equal(met.size, CHARACTERS.length);
 });
 
 test('a real walk survives saving; made-up ones are refused', () => {

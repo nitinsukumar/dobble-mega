@@ -229,7 +229,6 @@ function App() {
     };
   }, [finish]);
 
-  const regulars = CHARACTERS.slice(0, Math.max(0, CHARACTERS.length - station.friends.length));
   return (
     <div className="ex-stage">
       <canvas ref={canvas} role="img" aria-label="A station hall seen from above, with people walking across" />
@@ -302,7 +301,7 @@ function App() {
 
           {screen === 'home' && (
             <section>
-              <h2>In the station now</h2>
+              <h2>Who you might meet</h2>
               <ul className="ex-people">
                 {station.friends.map((f) => (
                   <li key={f.userId}>
@@ -310,7 +309,7 @@ function App() {
                     <span>The walk from their last run.</span>
                   </li>
                 ))}
-                {regulars.map((c) => (
+                {CHARACTERS.map((c) => (
                   <li key={c.name}>
                     <strong>{c.name}</strong>
                     <span>{c.habit}</span>

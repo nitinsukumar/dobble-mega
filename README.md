@@ -193,7 +193,7 @@ If your shell sets `LOG_LEVEL` to something pino doesn't know, run these as `env
 
 Drag to cross a busy station to the open gate without bumping into anyone. Every crossing you finish is recorded and joins the crowd, pacing back and forth for the rest of the run, so each one is harder. One bump or a closed gate ends it; the score is the number of crossings.
 
-- **Who's in the station.** Every run starts with four people: friends' latest walks first, then the regulars (Chai Uncle, Selfie Didi, Late Raju, Suitcase Aunty; edit `CHARACTERS` in `shared/excuse.ts`). Signed-out players and offline first visits meet only the regulars.
+- **Who's in the station.** Every run starts with four people: friends' latest walks first, then regulars picked at random from the eight in `CHARACTERS` (`shared/excuse.ts`). Signed-out players and offline first visits meet only the regulars.
 - **Two players.** One phone, taking turns in the same crowd. The first to bump loses.
 - **What's kept.** The best score on the phone. When signed in: each player's latest solo walk (`excuse_walks`), how often it stopped a friend, and scores through `/glint/api/activity`.
 - **Code.** `shared/excuse.ts` (rules, no DOM), `server/excuse.ts` (`/excuse/api/station`, `/excuse/api/run`), `site/src/excuse/`, `e2e/excuse.spec.ts`.

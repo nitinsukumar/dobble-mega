@@ -27,6 +27,27 @@ function prop(g: CanvasRenderingContext2D, p: Prop) {
     g.fillRect(8, 3, 9, 13);
     g.fillStyle = '#e6b98f';
     g.fillRect(8, 8, 9, 2);
+  } else if (p === 'bat') {
+    g.fillStyle = '#e2bd7f';
+    g.fillRect(9, -15, 4, 14);
+    g.fillStyle = '#23313a';
+    g.fillRect(10, -1, 2, 5);
+  } else if (p === 'call') {
+    g.fillStyle = '#1b2224';
+    g.fillRect(5, -5, 4, 9);
+  } else if (p === 'map') {
+    g.fillStyle = '#fff';
+    g.fillRect(-8, -15, 16, 9);
+    g.fillStyle = '#7fb069';
+    g.fillRect(-6, -13, 5, 5);
+    g.fillStyle = '#6cb4dc';
+    g.fillRect(1, -12, 5, 4);
+  } else if (p === 'bags') {
+    // Carried on the head, so drawn over it.
+    g.fillStyle = '#6d4a2f';
+    g.fillRect(-10, -5, 20, 10);
+    g.fillStyle = '#d9a441';
+    g.fillRect(-7, -3, 11, 6);
   } else {
     g.fillStyle = '#e0a526';
     g.beginPath(); g.roundRect(-6, 3, 12, 8, 3); g.fill();
@@ -49,14 +70,15 @@ function person(g: CanvasRenderingContext2D, x: number, y: number, angle: number
     g.strokeStyle = '#fff';
     g.stroke();
   }
-  if (p) prop(g, p);
+  if (p && p !== 'bags') prop(g, p);
   g.fillStyle = '#33231c';
   g.beginPath(); g.arc(0, 0, 5.4, 0, 7); g.fill();
+  if (p === 'bags') prop(g, p);
   g.restore();
 }
 
 function label(g: CanvasRenderingContext2D, w: Walker) {
-  const name = w.name.length > 14 ? `${w.name.slice(0, 13)}…` : w.name;
+  const name = w.name.length > 18 ? `${w.name.slice(0, 17)}…` : w.name;
   g.font = `700 11px ${FONT}`;
   const half = g.measureText(name).width / 2;
   const x = Math.max(half + 3, Math.min(W - half - 3, w.x));

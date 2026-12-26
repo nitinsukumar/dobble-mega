@@ -1,3 +1,5 @@
+import { shuffle } from './rng.ts';
+
 /**
  * Excuse Me: cross a busy station without bumping into anyone. Every crossing you
  * finish is recorded and joins the crowd, walking back and forth for the rest of the run.
@@ -19,7 +21,7 @@ const CLOSE = R * 2 + 5;
 export const STARTERS = 4;
 
 export type Pt = [number, number];
-export type Prop = 'chai' | 'phone' | 'suitcase' | 'backpack';
+export type Prop = 'chai' | 'phone' | 'suitcase' | 'backpack' | 'bat' | 'call' | 'bags' | 'map';
 
 export interface Walker {
   name: string;
@@ -72,7 +74,7 @@ const FRIEND_COLORS = ['#2374c6', '#2f8a4e', '#c2408f', '#a8650b'];
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const inX = (x: number) => clamp(x, R, W - R);
 
-/** Station characters. Each has their own way of walking. */
+/** Station regulars. Each has their own way of walking; a run picks from them at random. */
 export const CHARACTERS: { name: string; prop: Prop; color: string; habit: string; walk: (random: () => number) => Pt[] }[] = [
   { name: 'Chai Uncle', prop: 'chai', color: '#b4641c', habit: 'Slow and straight. Won’t spill a drop.', walk: (r) => line(r, 340, () => 0) },
   {
@@ -85,6 +87,37 @@ export const CHARACTERS: { name: string; prop: Prop; color: string; habit: strin
   },
   { name: 'Late Raju', prop: 'backpack', color: '#23705a', habit: 'Always running, never straight.', walk: (r) => line(r, 165, (t) => Math.sin(t * 15) * 26) },
   { name: 'Suitcase Aunty', prop: 'suitcase', color: '#4a4fa3', habit: 'Takes the scenic route.', walk: (r) => line(r, 330, (t) => Math.sin(t * Math.PI) * 95) },
+  {
+    name: 'Cricket Chintu', prop: 'bat', color: '#1f7fb8', habit: 'Runs, stops, then runs back for a second.',
+    walk: (r) => {
+      const p = line(r, 170, () => 0);
+      const wait = (i: number) => Array.from({ length: 35 }, () => [...p[i]] as Pt);
+      return [...p.slice(0, 110), ...wait(110), ...p.slice(50, 110).reverse(), ...wait(50), ...p.slice(50)];
+    },
+  },
+  {
+    name: 'Phone Call Bhaiya', prop: 'call', color: '#7b5a2e', habit: 'Wanders in loops, not looking.',
+    walk: (r) => {
+      const turn = r() < 0.5 ? -1 : 1;
+      return line(r, 420, () => 0).map(([x, y], i) => {
+        const t = i / 420;
+        const wide = 34 * Math.sin(t * Math.PI);
+        return [inX(x + turn * wide * Math.cos(t * 25)), clamp(y + wide * Math.sin(t * 25), TOP, BOT)];
+      });
+    },
+  },
+  { name: 'Coolie Kaka', prop: 'bags', color: '#b3261e', habit: 'Fast and dead straight. Move!', walk: (r) => line(r, 145, () => 0) },
+  {
+    name: 'Lost Tourist', prop: 'map', color: '#5b7d2a', habit: 'Keeps changing direction.',
+    walk: (r) => {
+      const stops = Array.from({ length: 6 }, () => 50 + r() * (W - 100));
+      return Array.from({ length: 351 }, (_, i) => {
+        const at = Math.min(4.9999, (i / 350) * 5);
+        const leg = Math.floor(at);
+        return [stops[leg] + (stops[leg + 1] - stops[leg]) * (at - leg), BOT + ((TOP - BOT) * i) / 350];
+      });
+    },
+  },
 ];
 
 function line(random: () => number, n: number, sway: (t: number) => number): Pt[] {
@@ -121,7 +154,7 @@ export function newRun(opts: { two?: boolean; friends?: FriendWalk[]; random?: (
     const path = unpack(f.path);
     return walker({ name: f.name, kind: 'friend', userId: f.userId, color: FRIEND_COLORS[i], path, t: Math.floor(random() * path.length * 2) });
   });
-  for (const c of CHARACTERS.slice(0, STARTERS - crowd.length)) {
+  for (const c of shuffle(CHARACTERS, random).slice(0, STARTERS - crowd.length)) {
     const path = c.walk(random);
     crowd.push(walker({ name: c.name, kind: 'character', prop: c.prop, color: c.color, path, t: Math.floor(random() * path.length * 2) }));
   }
