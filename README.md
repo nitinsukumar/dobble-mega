@@ -197,3 +197,7 @@ Cross a busy station to the open gate, steering with a thumb stick that appears 
 - **Two players.** One phone, taking turns in the same crowd. The first to bump loses.
 - **What's kept.** The best score on the phone. When signed in: each player's latest solo walk (`excuse_walks`), how often it stopped a friend, and scores through `/glint/api/activity`.
 - **Code.** `shared/excuse.ts` (rules, no DOM), `server/excuse.ts` (`/excuse/api/station`, `/excuse/api/run`), `site/src/excuse/`, `e2e/excuse.spec.ts`.
+
+## High scores (`/scores/`)
+
+One page with a tab per game (`/scores/#lastcall`), for signed-in players. `server/scores.ts` defines every board; `shared/scores.ts` has the shapes. Glint, Word Handoff and Case Closed? are scored from what the server already keeps, the phone games from reported plays plus `phone_bests`: bests a phone held before it reported plays, sent when its player opens the hub or this page. A phone's old bests go to the first account that syncs it (`scores.owner` in localStorage).

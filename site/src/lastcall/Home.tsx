@@ -2,6 +2,7 @@ import { Link } from 'wouter';
 import { BEAT_MS, TIERS, utcDateKey } from '../../../shared/lastcall.ts';
 import { TIER_NAME, Wordmark } from './bits.tsx';
 import { loadStore } from './store.ts';
+import { HighScoresLink } from '../HighScoresLink.tsx';
 import { GameHubLink } from '../GameHubLink.tsx';
 
 const TIER_HINT = { easy: 'Plenty of words on every board', medium: 'Fewer common words', hard: 'Two to four common words a board' } as const;
@@ -13,7 +14,10 @@ export function HomePage() {
   const fresh = Object.keys(store.daily).length === 0 && Object.keys(store.best).length === 0;
   return (
     <div className="lc-page lc-home">
-      <GameHubLink />
+      <div className="lc-home-top">
+        <GameHubLink />
+        <HighScoresLink game="lastcall" />
+      </div>
       <h1 className="lc-hero">
         <Wordmark />
       </h1>

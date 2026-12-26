@@ -7,6 +7,7 @@ import { allMarks, dailyRecs, markKey, tutorialDone } from './progress.ts';
 import { LearnPage } from './Learn.tsx';
 import { Loading } from './Loading.tsx';
 import { SoundButton } from './SoundButton.tsx';
+import { HighScoresLink } from '../HighScoresLink.tsx';
 import { GameHubLink } from '../GameHubLink.tsx';
 
 export function HomePage() {
@@ -36,6 +37,7 @@ export function TowersPage() {
     <div className="bw-page bw-home">
       <header className="bw-home-top">
         <GameHubLink />
+        <HighScoresLink game="bellwether" />
         <SoundButton />
       </header>
       <h1>Bellwether</h1>

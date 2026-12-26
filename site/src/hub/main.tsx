@@ -2,6 +2,8 @@ import { enableOffline } from '../offline.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import { useSession } from '../../../web/src/api.ts';
+import { HighScoresLink } from '../HighScoresLink.tsx';
+import { syncBests } from '../scores/phone.ts';
 import { SignInDialog, Who } from '../SignIn.tsx';
 import { caseApi, type EpisodeSummary } from '../case/api.ts';
 import '@fontsource-variable/roboto-slab';
@@ -190,6 +192,7 @@ function Hub() {
 
   useEffect(() => {
     if (!session) return setEpisodes(null);
+    void syncBests();
     caseApi.episodes().then(setEpisodes).catch(() => setEpisodes(null));
   }, [session]);
 
@@ -204,7 +207,10 @@ function Hub() {
 
       <main className="hub-main">
         <div className="hub-heading">
-          <h1>{GAMES.length} games</h1>
+          <div className="hub-title">
+            <h1>{GAMES.length} games</h1>
+            <HighScoresLink />
+          </div>
           <div className="hub-filters" role="group" aria-label="Filter games">
             {FILTERS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>

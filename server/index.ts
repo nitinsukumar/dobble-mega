@@ -12,6 +12,7 @@ import { registerPocket, type PocketOptions } from './pocket.ts';
 import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
 import { registerExcuse } from './excuse.ts';
+import { registerScores } from './scores.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
 import { ACTIVITY_MODES, ACTIVITY_RESULTS, type ActivityGame } from '../shared/activity.ts';
@@ -413,6 +414,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   registerBellwether(app, opts.bellwether);
   registerLastCall(app, opts.lastCall);
   registerExcuse(app, db);
+  registerScores(app, db);
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
@@ -471,6 +473,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/pocket', (_req, reply) => reply.redirect('/pocket/'));
     app.get('/bellwether', (_req, reply) => reply.redirect('/bellwether/'));
     app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
+    app.get('/scores', (_req, reply) => reply.redirect('/scores/'));
     app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));

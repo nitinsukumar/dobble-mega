@@ -92,6 +92,9 @@ export function Results({ run, match, onReplay, onAnother }: { run: SoloRun; mat
         <button type="button" className="lc-btn" onClick={share}>
           Share
         </button>
+        <a href="/scores/#lastcall" className="lc-btn lc-btn-quiet">
+          High scores
+        </a>
         <Link href="/" className="lc-btn lc-btn-quiet">
           Last Call menu
         </Link>

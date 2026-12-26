@@ -236,3 +236,5 @@ body.pocket {
   .pl-node.next { box-shadow: 0 0 0 5px rgba(226, 87, 43, 0.45); }
   .pl-tile.coach { box-shadow: 0 3px 0 var(--pl-ink), 0 0 0 5px rgba(226, 87, 43, 0.6); }
 }
+
+.pl-scores { margin: 8px 0 14px; text-align: center; }

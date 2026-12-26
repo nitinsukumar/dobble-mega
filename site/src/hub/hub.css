@@ -19,6 +19,7 @@ body { background: #eef1ee; }
   padding-top: max(12px, env(safe-area-inset-top));
   padding-bottom: 12px;
 }
+.hub-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
 .hub-mark {
   font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: -0.025em;
   text-decoration: none; color: var(--hub-ink);

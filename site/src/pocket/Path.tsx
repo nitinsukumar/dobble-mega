@@ -1,3 +1,4 @@
+import { HighScoresLink } from '../HighScoresLink.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Redirect } from 'wouter';
 import type { PathEntry } from '../../../shared/pocket-api.ts';
@@ -85,6 +86,9 @@ function PathBody({ boards }: { boards: PathEntry[] }) {
     <>
       <p className="pl-prog" aria-live="polite">
         <b>{solved}</b> of {total} solved · <b>{perfectCount(boards, progress)}</b> perfect
+      </p>
+      <p className="pl-scores">
+        <HighScoresLink game="pocket" />
       </p>
       {next ? (
         <Link href={`/play/${next.id}`} className="pl-btn primary pl-continue">

@@ -317,6 +317,13 @@ export class Db {
          stopped INTEGER NOT NULL DEFAULT 0,
          at INTEGER NOT NULL
        );`,
+      // High scores: bests players' phones already held before plays were reported
+      `CREATE TABLE phone_bests (
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         board TEXT NOT NULL,
+         score INTEGER NOT NULL,
+         PRIMARY KEY (user_id, board)
+       );`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -601,17 +608,6 @@ export class Db {
 
   excuseStopped(userId: number): number {
     return (this.sql.prepare('SELECT stopped FROM excuse_walks WHERE user_id = ?').get(userId) as { stopped: number } | undefined)?.stopped ?? 0;
-  }
-
-  /** Best solo score per player. */
-  excuseBest(limit = 10): { userId: number; name: string; score: number }[] {
-    return this.sql
-      .prepare(
-        `SELECT u.id AS userId, u.name, MAX(a.score) AS score FROM activity a JOIN users u ON u.id = a.user_id
-         WHERE a.game = 'excuse' AND a.mode = 'solo' AND a.score > 0 AND u.disabled_at IS NULL
-         GROUP BY u.id ORDER BY score DESC, MIN(a.at) LIMIT ?`,
-      )
-      .all(limit) as { userId: number; name: string; score: number }[];
   }
 
   /** Removes someone from the circle (their history stays) or lets them back in. */

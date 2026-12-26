@@ -38,3 +38,5 @@ body.excuse { margin: 0; background: #17404c; color: #fff; font-family: 'Figtree
 .ex-board li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
 .ex-people li { display: grid; padding: 6px 0; line-height: 1.35; }
 .ex-people span, .ex-note { color: #d3e0df; }
+.ex-card .ex-more { margin-top: 12px; }
+.ex-more a { color: #ffc93c; }

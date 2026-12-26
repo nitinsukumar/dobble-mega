@@ -4,6 +4,7 @@ import '@fontsource-variable/figtree';
 import { getSession, useSession } from '../../../web/src/api.ts';
 import { CHARACTERS, H, HZ, SPEED, W, aim, newRun, pack, step, type Run, type Station } from '../../../shared/excuse.ts';
 import { reportPlay } from '../activity.ts';
+import { HighScoresLink } from '../HighScoresLink.tsx';
 import { GameHubLink } from '../GameHubLink.tsx';
 import { enableOffline } from '../offline.ts';
 import { SignInDialog } from '../SignIn.tsx';
@@ -319,6 +320,7 @@ function App() {
                       </li>
                     ))}
                   </ol>
+                  <p className="ex-more"><a href="/scores/#excuse">High scores for every game</a></p>
                 </section>
               )}
               {station.stopped > 0 && (

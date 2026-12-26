@@ -364,11 +364,12 @@ test('rounds are tagged with the symbol set; a pre-symset database upgrades its 
   db.saveGame({ ...(game as object), log: [] } as never); // game 1, no rounds yet
   // Rewind to the previous schema, then write a row the way the old code did (no symset).
   const version = (db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
-  // (the activity table and Excuse Me's walks came after symset, so they go too)
+  // (the activity table Excuse Me's walks and phone bests came after symset, so they go too)
+  db.sql.exec('DROP TABLE phone_bests');
   db.sql.exec('DROP TABLE excuse_walks');
   db.sql.exec('DROP TABLE activity');
   db.sql.exec('ALTER TABLE rounds DROP COLUMN symset');
-  db.sql.exec(`PRAGMA user_version = ${version - 3}`);
+  db.sql.exec(`PRAGMA user_version = ${version - 4}`);
   db.sql.prepare('INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (1, ?, ?, ?, 1, 5, 0, 20, 1, 1700, ?, 1, 0.5)').run(u.id, 'sprint', 'mega', '[]');
   db.sql.close();
 

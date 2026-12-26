@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
+import { highScores } from './scores.ts';
 import { STARTERS, validWalk, type Station } from '../shared/excuse.ts';
 
 /**
@@ -24,7 +25,7 @@ export function registerExcuse(app: FastifyInstance, db: Db): void {
     reply.header('Cache-Control', 'no-store');
     const me = who(req);
     if (!me) return { friends: [], best: [], stopped: 0 };
-    return { friends: db.excuseWalks(me.id, STARTERS), best: db.excuseBest(), stopped: db.excuseStopped(me.id) };
+    return { friends: db.excuseWalks(me.id, STARTERS), best: highScores(db).find((b) => b.id === 'excuse.solo')!.rows, stopped: db.excuseStopped(me.id) };
   });
 
   /** After a run: your last finished walk joins your friends' stations, and whoever's walk stopped you gets the credit. */

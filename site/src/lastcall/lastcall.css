@@ -354,3 +354,5 @@ body.lastcall:has(.lc-frame) { overflow: hidden; overscroll-behavior: none; }
 @media (forced-colors: active) {
   .lc-out { border-style: double; border-width: 4px; }
 }
+
+.lc-home-top { display: flex; justify-content: space-between; gap: 10px; }
