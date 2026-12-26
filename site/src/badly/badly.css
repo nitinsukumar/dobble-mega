@@ -59,9 +59,10 @@ body.badly {
 .bp-bar p { margin: 0; }
 .bp-score { font: 400 38px/1 var(--poster); color: var(--brass); }
 .bp-round { font-weight: 700; }
-.bp-lives { display: flex; justify-self: end; gap: 6px; }
-.bp-lives i { width: 14px; height: 24px; border-radius: 3px; background: var(--brass); }
-.bp-lives .bp-torn { background: none; box-shadow: inset 0 0 0 2px #a5606d; }
+.bp-clock { justify-self: end; font-weight: 700; }
+.bp-lengths { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bp-lengths button { display: grid; gap: 1px; place-content: center; min-height: 68px; text-align: center; }
+.bp-lengths small { font-size: 14px; font-weight: 600; }
 
 .bp-screen {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; overflow-y: auto; padding: 14px 16px;
@@ -71,9 +72,9 @@ body.badly {
 .bp-count { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 3px var(--ink); }
 .bp-count::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
 .bp-count b { position: relative; font: 400 52px/1 var(--poster); }
-@property --sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.bp-count i { position: absolute; inset: 0; background: conic-gradient(#aab3ab var(--sweep), transparent 0); animation: bp-sweep linear both; }
-@keyframes bp-sweep { to { --sweep: 360deg; } }
+.bp-count i { position: absolute; inset: 0; background: conic-gradient(#aab3ab var(--sweep), transparent 0); }
+.bp-count .bp-long { font-size: 38px; }
+.bp-more { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 700; cursor: pointer; }
 .bp-verdict { font: 400 36px/1.05 var(--poster); text-align: center; }
 .bp-clues { display: grid; gap: 9px; width: 100%; max-width: 34ch; margin: auto; padding: 0; list-style: none; text-align: center; text-wrap: balance; font-size: 16px; line-height: 1.3; color: #55464b; }
 .bp-clues .bp-now { font-size: clamp(20px, 5.6vw, 25px); line-height: 1.25; font-weight: 700; color: var(--ink); }
@@ -99,17 +100,19 @@ body.badly {
 .bp-players em { font-style: normal; color: #f0d9dc; font-size: 13px; }
 
 @media (min-width: 560px) { .bp-options { grid-template-columns: 1fr 1fr; } }
-@media (max-height: 600px) {
+@media (max-height: 700px) {
   .bp-leader { min-height: 60px; }
   .bp-count { width: 60px; height: 60px; }
-  .bp-count b { font-size: 36px; }
+  .bp-count b { font-size: 34px; }
+  .bp-count .bp-long { font-size: 25px; }
+  .bp-play { gap: 7px; }
+  .bp-options { gap: 6px; }
   .bp-screen { gap: 6px; padding-block: 8px; }
-  .bp-options button { min-height: 46px; font-size: 16px; }
-  .bp-clues { gap: 5px; font-size: 14px; }
-  .bp-clues .bp-now { font-size: 18px; }
+  .bp-options button { min-height: 45px; padding-block: 4px; font-size: 16px; }
+  .bp-clues { gap: 5px; font-size: 14px; max-width: 40ch; }
+  .bp-clues .bp-now { font-size: 17px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .bp-clues .bp-now { animation: bp-cut 160ms steps(2) both; }
   @keyframes bp-cut { from { opacity: 0; } }
 }
-@media (prefers-reduced-motion: reduce) { .bp-count i { animation-timing-function: steps(4); } }

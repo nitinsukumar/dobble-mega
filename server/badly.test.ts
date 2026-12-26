@@ -80,17 +80,33 @@ test('friends race to guess: one guess each, first right one scores, and the ans
 });
 
 test('a game is ten different films, then the host can start another', async () => {
-  const { app, open, seat } = await setup(12);
+  const { app, open, seat } = await setup(5);
   const a = await open({ t: 'create', name: 'Ada', langs: ['malayalam'] });
   const { code } = await seat(a);
   const b = await open({ t: 'join', code, name: 'Bo' });
   await a.until((v) => v.players.length === 2);
   a.send({ t: 'start' });
+  for (let n = 1; n <= ROUNDS; n++) {
+    const v = await b.until((x) => x.round?.n === n && !x.round.answer);
+    if (n === 1) {
+      a.send({ t: 'skip', n });
+      await b.until((x) => x.round?.clues.length === 3);
+      await new Promise((ok) => setTimeout(ok, 80));
+      assert.equal(b.last().round!.answer, null, 'with every clue up, the film still waits');
+      b.send({ t: 'skip', n });
+      await new Promise((ok) => setTimeout(ok, 30));
+      assert.equal(b.last().round!.answer, null, 'only the host can move on');
+      a.send({ t: 'skip', n });
+    } else for (const p of [a, b]) p.send({ t: 'guess', n, title: wrong(v) });
+    await a.until((x) => x.round?.n === n && !!x.round.answer);
+  }
   await a.until((v) => v.phase === 'finished');
   const played = new Set(a.views().flatMap((v) => (v.round?.answer ? [v.round.answer.title] : [])));
   assert.equal(played.size, ROUNDS);
   assert.ok(a.views().some((v) => v.round?.clues.length === 3 && !v.round.answer));
   a.send({ t: 'start' });
+  await b.until((v) => v.gameId === 2 && v.round?.clues.length === 3);
+  a.send({ t: 'skip', n: 1 });
   const again = await b.until((v) => v.gameId === 2 && !!v.round?.answer);
   assert.ok(!played.has(again.round!.answer!.title), 'a rematch brings new films');
   a.ws.close();

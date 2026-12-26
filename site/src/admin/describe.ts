@@ -72,6 +72,7 @@ export function describeEvent(e: ActivityEvent): { game: string; what: string; o
         e.score == null ? null
         : e.game === 'pocket' ? plural(e.score, 'swap')
         : e.game === 'bellwether' ? (e.mode === 'versus' ? `solved in ${e.score}s` : plural(e.score, 'try', 'tries'))
+        : e.game === 'badly' && e.mode === 'solo' ? plural(e.score, 'film')
         : e.game === 'excuse' ? plural(e.score, 'crossing')
         : plural(e.score, 'point');
       return {

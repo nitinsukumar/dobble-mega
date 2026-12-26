@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../rng.ts';
 import { FILMS, LANGS } from './films.ts';
-import { FASTEST_STEP, LIVES, answer, ask, cleanLangs, deal, isOver, newRun, next, stepFor, worth } from './game.ts';
+import { answer, ask, cleanLangs, deal, newRun, next } from './game.ts';
 
 test('every film has three short clues that never use a word from its title', () => {
   assert.ok(FILMS.length >= 200);
@@ -24,44 +24,23 @@ test('every film has three short clues that never use a word from its title', ()
 test('options are four different titles in the same language, one of them right', () => {
   const random = rng(5);
   for (const f of FILMS) {
-    const q = ask(f, 4000, random);
+    const q = ask(f, random);
     assert.equal(new Set(q.options).size, 4);
     assert.ok(q.options.includes(f.title));
     for (const o of q.options) assert.ok(FILMS.some((x) => x.title === o && x.lang === f.lang));
   }
 });
 
-test('waiting for a better clue costs a point, and the clock speeds up to a limit', () => {
-  assert.deepEqual([0, 3999, 4000, 8000, 11_999, 12_000].map((t) => worth(t, 4000)), [3, 3, 2, 1, 1, 0]);
-  assert.equal(stepFor(0), 4000);
-  assert.ok(stepFor(10) < stepFor(5));
-  assert.equal(stepFor(500), FASTEST_STEP);
-});
-
-test('three misses end a run', () => {
-  const run = newRun(['hindi'], [], rng(1));
-  assert.equal(answer(run, run.question.film.title, 100), 3);
-  next(run);
-  assert.equal(answer(run, run.question.film.title, run.question.step * 2 + 1), 1);
-  assert.equal(run.score, 4);
-  for (let i = 0; i < LIVES; i++) {
-    assert.equal(isOver(run), false);
-    next(run);
-    assert.equal(answer(run, i ? run.question.options.find((o) => o !== run.question.film.title)! : null, 1), 0);
-  }
-  assert.ok(isOver(run));
-  assert.equal(run.missed.length, LIVES);
-});
-
-test('a run ends when its films do', () => {
+test('a run counts films guessed right, remembers the misses, and never runs dry', () => {
   const run = newRun(['tamil'], [], rng(1));
-  let n = 1;
-  for (; ; n++) {
-    answer(run, run.question.film.title, 0);
-    if (isOver(run)) break;
-    next(run);
-  }
-  assert.equal(n, FILMS.filter((f) => f.lang === 'tamil').length);
+  const first = run.question.film;
+  assert.equal(answer(run, first.title), true);
+  next(run);
+  assert.equal(answer(run, run.question.options.find((o) => o !== run.question.film.title)!), false);
+  assert.equal(run.score, 1);
+  assert.deepEqual(run.missed, [run.question.film]);
+  while (run.asked <= run.deck.length) next(run);
+  assert.equal(run.question.film, first);
 });
 
 test('films you haven’t seen come first, then the ones seen longest ago', () => {

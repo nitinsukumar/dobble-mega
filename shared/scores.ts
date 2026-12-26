@@ -25,7 +25,8 @@ export const PHONE_BESTS: Record<string, number> = {
   'lastcall.hard': 1000,
   'lastcall.daily': 1000,
   'excuse.solo': 1000,
-  'badly.solo': 3000,
+  'badly.60': 100,
+  'badly.120': 200,
 };
 
 export const formatScore = (score: number, unit: Board['unit']): string => {

@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 interface Props {
   clues: string[];
-  /** what a right answer is worth now */
-  worth: number;
-  step: number;
-  /** ms into this clue when it appeared, so the sweep starts in the right place */
-  into?: number;
+  /** the number in the film-leader circle, and what it means aloud */
+  count: number;
+  countLabel: string;
+  /** share of the clock used, 0 to 1; leave out when there is no clock */
+  used?: number;
+  /** asks for another clue, when there is one to ask for */
+  onMore?(): void;
   /** changes with every question */
   id: string | number;
   options: string[];
@@ -20,8 +22,8 @@ interface Props {
   verdict: ReactNode;
 }
 
-/** The cinema screen: a film-leader countdown (3, 2, 1 is also the points on offer), the clues so far, and four titles. */
-export function Screen({ clues, worth, step, into = 0, id, options, answer, picked, disabled, onPick, verdict }: Props) {
+/** The cinema screen: a film-leader countdown, the clues so far, and four titles. */
+export function Screen({ clues, count, countLabel, used, onMore, id, options, answer, picked, disabled, onPick, verdict }: Props) {
   return (
     <>
       <section className="bp-screen" aria-label="Clues">
@@ -29,9 +31,9 @@ export function Screen({ clues, worth, step, into = 0, id, options, answer, pick
           {answer ? (
             <div className="bp-verdict" role="status">{verdict}</div>
           ) : (
-            <div className="bp-count" role="img" aria-label={`Worth ${worth} now`}>
-              <i key={`${id}-${clues.length}`} style={{ animationDuration: `${step}ms`, animationDelay: `${-into}ms` }} />
-              <b>{worth}</b>
+            <div className="bp-count" role="img" aria-label={countLabel}>
+              {used !== undefined && <i style={{ '--sweep': `${used * 360}deg` } as CSSProperties} />}
+              <b className={count > 99 ? 'bp-long' : undefined}>{count}</b>
             </div>
           )}
         </div>
@@ -40,6 +42,7 @@ export function Screen({ clues, worth, step, into = 0, id, options, answer, pick
             <li key={`${id}-${i}`} className={i === clues.length - 1 ? 'bp-now' : undefined}>{c}</li>
           ))}
         </ol>
+        {onMore && <button className="bp-more" onClick={onMore}>Another clue</button>}
       </section>
       <div className="bp-options" role="group" aria-label="Which film is it?">
         {options.map((o) => {

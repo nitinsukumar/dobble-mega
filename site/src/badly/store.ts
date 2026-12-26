@@ -1,4 +1,4 @@
-import { cleanLangs } from '../../../shared/badly/game.ts';
+import { cleanLangs, type Challenge } from '../../../shared/badly/game.ts';
 import type { Lang } from '../../../shared/badly/films.ts';
 
 const read = (key: string): string | null => {
@@ -24,8 +24,8 @@ const list = (key: string): string[] => {
   }
 };
 
-export const loadBest = () => Number(read('badly.best')) || 0;
-export const saveBest = (n: number) => write('badly.best', String(n));
+export const loadBest = (c: Challenge) => Number(read(`badly.best.${c}`)) || 0;
+export const saveBest = (c: Challenge, n: number) => write(`badly.best.${c}`, String(n));
 
 export const loadLangs = (): Lang[] => {
   const l = cleanLangs(list('badly.langs'));

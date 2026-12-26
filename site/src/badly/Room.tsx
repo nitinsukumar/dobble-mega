@@ -78,7 +78,7 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
   if (view.phase === 'playing' && round) {
     const a = round.answer;
     return (
-      <main className="bp-play">
+      <main className="bp-play bp-together">
         <div className="bp-bar">
           <button className="bp-quiet" onClick={quit}>Leave</button>
           <p className="bp-round">{online ? `Film ${round.n} of ${ROUNDS}` : 'Reconnecting…'}</p>
@@ -95,9 +95,8 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
         <Screen
           id={`${view.gameId}-${round.n}`}
           clues={round.clues}
-          worth={CLUES + 1 - round.clues.length}
-          step={round.step}
-          into={Math.max(0, round.elapsed - round.step * (round.clues.length - 1))}
+          count={CLUES + 1 - round.clues.length}
+          countLabel={`Worth ${CLUES + 1 - round.clues.length} now`}
           options={round.options}
           answer={a}
           picked={round.yourGuess}
@@ -105,6 +104,9 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
           onPick={(title) => send({ t: 'guess', n: round.n, title })}
           verdict={a && (a.winner === null ? 'Nobody got it' : `${nameOf(a.winner)} +${a.points}`)}
         />
+        {host && !a && round.clues.length === CLUES && (
+          <button className="bp-quiet" onClick={() => send({ t: 'skip', n: round.n })}>Nobody knows? Show the answer</button>
+        )}
       </main>
     );
   }
@@ -131,7 +133,7 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
       ) : (
         <>
           <h1 className="bp-code">Room {view.code}</h1>
-          <p className="bp-lede">Everyone sees the same clue. You get one guess, and the first right one takes the points.</p>
+          <p className="bp-lede">No timer. A new clue comes every 10 seconds, you get one guess, and the first to get it wins the film.</p>
         </>
       )}
       <ol className="bp-list" aria-label={over ? 'Final scores' : 'Players'}>

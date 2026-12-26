@@ -2,17 +2,18 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes, randomInt } from 'node:crypto';
 import { randomSeed, rng } from '../shared/rng.ts';
 import { CODE_LENGTH, CODE_LETTERS, cleanName, normalizeCode } from '../shared/lastcall-proto.ts';
-import { CLUES, FIRST_STEP, ask, cleanLangs, deal, worth, type Question } from '../shared/badly/game.ts';
+import { CLUES, ask, cleanLangs, deal, type Question } from '../shared/badly/game.ts';
 import { MAX_PLAYERS, ROUNDS, type ClientMsg, type RoomView, type ServerMsg } from '../shared/badly/proto.ts';
 import type { Film, Lang } from '../shared/badly/films.ts';
 
 /**
  * Badly Put with friends: rooms of up to eight over /badly/ws. Rooms live in memory, so a
- * restart closes them. The server keeps the clock and the answer; phones only see the clues
- * shown so far. Everyone gets one guess a round, and the first right one takes the points.
+ * restart closes them. The server keeps the answer; phones only see the clues shown so far.
+ * There is no time limit: a new clue comes every ten seconds, and the film stays up until
+ * someone gets it, everyone has used their one guess, or the host moves on.
  */
 export interface BadlyOptions {
-  /** ms per clue, and how long the answer stays up */
+  /** ms between clues, and how long the answer stays up */
   step?: number;
   reveal?: number;
   idleMs?: number;
@@ -33,7 +34,6 @@ interface Room {
   seen: string[];
   n: number;
   question: Question | null;
-  startedAt: number;
   shown: number;
   result: { winner: number | null; points: number } | null;
   timer: ReturnType<typeof setTimeout> | null;
@@ -43,8 +43,8 @@ interface Room {
 const MAX_ROOMS = 500;
 
 export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): void {
-  const step = opts.step ?? FIRST_STEP;
-  const reveal = opts.reveal ?? 3500;
+  const step = opts.step ?? 10_000;
+  const reveal = opts.reveal ?? 4500;
   const idleMs = opts.idleMs ?? 30 * 60_000;
   const now = () => performance.now();
   const rooms = new Map<string, Room>();
@@ -82,8 +82,6 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
       n: r.n,
       clues: r.question.film.clues.slice(0, r.shown),
       options: r.question.options,
-      step,
-      elapsed: now() - r.startedAt,
       yourGuess: me.guess,
       answer: r.result && { title: r.question.film.title, year: r.question.film.year, ...r.result },
     },
@@ -107,19 +105,17 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
     }
     const film = r.deck[r.n++];
     r.seen = [...r.seen.filter((id) => id !== film.id), film.id];
-    r.question = ask(film, step, rng(randomSeed()));
+    r.question = ask(film, rng(randomSeed()));
     r.result = null;
     r.shown = 1;
-    r.startedAt = now();
     for (const p of r.players) p.guess = null;
     broadcast(r);
     later(r, step, () => nextClue(r));
   }
   function nextClue(r: Room) {
-    if (r.shown >= CLUES) return endRound(r, null, 0);
     r.shown++;
     broadcast(r);
-    later(r, r.startedAt + step * r.shown - now(), () => nextClue(r));
+    if (r.shown < CLUES) later(r, step, () => nextClue(r));
   }
   function endRound(r: Room, winner: Player | null, points: number) {
     if (winner) winner.score += points;
@@ -127,7 +123,7 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
     broadcast(r);
     later(r, reveal, () => nextRound(r));
   }
-  /** Nobody left who could still guess: no point running the clock down. */
+  /** Nobody left who could still guess: show the answer. */
   function endIfAllGuessed(r: Room) {
     if (r.phase !== 'playing' || !r.question || r.result) return;
     const here = r.players.filter((p) => p.conn);
@@ -156,12 +152,13 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
         const q = r.question;
         if (r.phase !== 'playing' || !q || r.result || msg.n !== r.n || me.guess !== null || !q.options.includes(msg.title)) return;
         me.guess = msg.title;
-        // The clue on screen sets the price, so a late timer never charges for a clue nobody has seen.
-        const points = Math.max(worth(now() - r.startedAt, step), CLUES + 1 - r.shown);
-        if (msg.title === q.film.title) return endRound(r, me, points);
+        if (msg.title === q.film.title) return endRound(r, me, CLUES + 1 - r.shown);
         broadcast(r);
         return endIfAllGuessed(r);
       }
+      case 'skip':
+        if (me.id !== r.host || r.phase !== 'playing' || r.result || msg.n !== r.n || r.shown < CLUES) return;
+        return endRound(r, null, 0);
       case 'leave':
         r.players = r.players.filter((p) => p !== me);
         me.conn?.close();
@@ -228,7 +225,7 @@ export function registerBadly(app: FastifyInstance, opts: BadlyOptions = {}): vo
           const langs = cleanLangs(msg.langs);
           const r: Room = {
             code: newCode(), host: 0, phase: 'lobby', langs: langs.length ? langs : ['english', 'hindi'], players: [], nextId: 0, gameId: 0,
-            deck: [], seen: [], n: 0, question: null, startedAt: 0, shown: 0, result: null, timer: null, lastActive: now(),
+            deck: [], seen: [], n: 0, question: null, shown: 0, result: null, timer: null, lastActive: now(),
           };
           rooms.set(r.code, r);
           return sit(r, add(r, msg.name));

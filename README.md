@@ -204,10 +204,10 @@ One page with a tab per game (`/scores/#lastcall`), for signed-in players. `serv
 
 ## Badly Put (`/badly/`)
 
-Guess the film from a terrible description. Three clues, each better than the last; a right answer is worth 3, 2 or 1 depending on how many are up. Three misses (a wrong guess or time running out) end a run.
+Guess the film from a terrible description, from four titles. Solo is a challenge: as many films as you can in 60 seconds or 2 minutes. No film has its own time limit; ask for up to two better clues whenever you like. A wrong guess costs five seconds.
 
 - **Films.** `shared/badly/{english,hindi,tamil,malayalam}.ts`, one line each: `Title | year | worst clue | better clue | nearly fair clue`. Clues are our own words, at most 90 characters, and never use a word from the title; `shared/badly/badly.test.ts` checks that. Check a new film's clues against its plot before adding it.
 - **Wrong answers** are films in the same language from about the same time. Films already asked on a phone wait until the unseen ones run out.
-- **With friends.** Rooms of up to eight over `/badly/ws`, joined by code or link (`/badly/r/CODE`): ten films, one guess each per film, first right guess takes the points. Rooms live in memory, so a deploy closes them.
-- **What's kept.** On the phone: best score (`badly.best`), languages, films seen. When signed in, scores and wins go through `/glint/api/activity` to the High scores page.
+- **With friends.** Rooms of up to eight over `/badly/ws`, joined by code or link (`/badly/r/CODE`): ten films, one guess each per film, first right guess wins 3, 2 or 1 points depending on how many clues are up. There is no time limit: a new clue comes every ten seconds, and the film stays up until someone gets it, everyone has guessed, or the host shows the answer. Rooms live in memory, so a deploy closes them.
+- **What's kept.** On the phone: best score per challenge (`badly.best.60`, `badly.best.120`), languages, films seen. When signed in, scores and wins go through `/glint/api/activity` to the High scores page.
 - **Code.** `shared/badly/game.ts` (rules), `shared/badly/proto.ts` (messages), `server/badly.ts`, `site/src/badly/`, `e2e/badly.spec.ts`.

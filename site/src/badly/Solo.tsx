@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CLUES, LIVES, answer, isOver, newRun, next, worth, type Run } from '../../../shared/badly/game.ts';
+import { CHALLENGE_NAME, CLUES, WRONG_COSTS, answer, newRun, next, type Challenge, type Run } from '../../../shared/badly/game.ts';
 import type { Lang } from '../../../shared/badly/films.ts';
 import { randomSeed, rng } from '../../../shared/rng.ts';
 import { reportPlay } from '../activity.ts';
@@ -7,122 +7,127 @@ import { Screen } from './Screen.tsx';
 import { sounds } from './sound.ts';
 import { loadBest, loadSeen, markSeen, saveBest } from './store.ts';
 
-/** How long the answer stays up. A miss stays longer, to read what it was. */
-const RIGHT_MS = 1100;
-const MISS_MS = 2400;
+/** How long the answer stays up. The clock is stopped meanwhile. */
+const RIGHT_MS = 700;
+const WRONG_MS = 2000;
 
 export interface SoloResult {
+  challenge: Challenge;
   run: Run;
   record: boolean;
 }
 
-export function Solo({ langs, onOver, onQuit }: { langs: Lang[]; onOver(r: SoloResult): void; onQuit(): void }) {
+/** As many films as you can before the clock runs out. No limit on any one film. */
+export function Solo({ challenge, langs, onOver, onQuit }: { challenge: Challenge; langs: Lang[]; onOver(r: SoloResult): void; onQuit(): void }) {
   const runRef = useRef<Run>(null as unknown as Run);
   runRef.current ??= newRun(langs, loadSeen(), rng(randomSeed()));
   const run = runRef.current;
-  const [shown, setShown] = useState(1);
-  const [done, setDone] = useState<{ picked: string | null; points: number } | null>(null);
-  // Time already used on this question, not counting time with the page hidden.
-  const used = useRef(0);
-  const since = useRef(performance.now());
-  const elapsed = () => used.current + performance.now() - since.current;
-  const [into, setInto] = useState(0);
+  const total = challenge * 1000;
+  const left = useRef(total);
+  const [shownLeft, setShownLeft] = useState(total);
+  const [clues, setClues] = useState(1);
+  const [done, setDone] = useState<{ picked: string; right: boolean } | null>(null);
   const [hidden, setHidden] = useState(document.hidden);
+  const over = useRef(false);
 
   useEffect(() => {
-    const change = () => {
-      if (document.hidden) used.current = elapsed();
-      else {
-        since.current = performance.now();
-        setInto(used.current % run.question.step);
-      }
-      setHidden(document.hidden);
-    };
+    const change = () => setHidden(document.hidden);
     document.addEventListener('visibilitychange', change);
     return () => document.removeEventListener('visibilitychange', change);
-  }, [run]);
+  }, []);
 
-  const settle = useCallback(
-    (picked: string | null) => {
-      if (done) return;
-      // The clue on screen sets the price, even if its timer ran a little late.
-      const at = Math.min(elapsed(), run.question.step * shown - 1);
-      const points = answer(run, picked, picked === null ? Infinity : at);
+  const finish = useCallback(() => {
+    if (over.current) return;
+    over.current = true;
+    const record = run.score > loadBest(challenge);
+    if (record) saveBest(challenge, run.score);
+    reportPlay({ game: 'badly', mode: 'solo', label: CHALLENGE_NAME[challenge], score: run.score });
+    onOver({ challenge, run, record });
+  }, [challenge, run, onOver]);
+
+  // The clock stops while an answer is up or the page is hidden.
+  useEffect(() => {
+    if (done || hidden) return;
+    let last = performance.now();
+    const t = setInterval(() => {
+      const now = performance.now();
+      left.current = Math.max(0, left.current - (now - last));
+      last = now;
+      setShownLeft(left.current);
+      if (left.current > 0) return;
+      clearInterval(t);
+      // Time ran out with this one on screen: say what it was.
+      run.missed.push(run.question.film);
+      finish();
+    }, 100);
+    return () => clearInterval(t);
+  }, [done, hidden, run, finish]);
+
+  const pick = useCallback(
+    (picked: string) => {
+      if (done || over.current) return;
+      const right = answer(run, picked);
       markSeen(run.question.film.id);
-      if (points) sounds.right(points);
+      if (right) sounds.right(3);
       else {
+        left.current = Math.max(0, left.current - WRONG_COSTS * 1000);
+        setShownLeft(left.current);
         sounds.wrong();
         navigator.vibrate?.(80);
       }
-      setDone({ picked, points });
+      setDone({ picked, right });
     },
-    [done, run, shown],
+    [done, run],
   );
 
-  // The next clue, or time's up.
-  useEffect(() => {
-    if (done || hidden) return;
-    const t = setTimeout(() => {
-      if (shown >= CLUES) return settle(null);
-      setInto(0);
-      setShown(shown + 1);
-      sounds.clue();
-    }, Math.max(0, run.question.step * shown - elapsed()));
-    return () => clearTimeout(t);
-  }, [done, hidden, shown, run, settle, run.question]);
-
-  const go = useCallback(() => {
-    if (isOver(run)) {
-      const record = run.score > loadBest();
-      if (record) saveBest(run.score);
-      reportPlay({ game: 'badly', mode: 'solo', score: run.score });
-      return onOver({ run, record });
-    }
-    next(run);
-    used.current = 0;
-    since.current = performance.now();
-    setInto(0);
-    setShown(1);
-    setDone(null);
-  }, [run, onOver]);
   useEffect(() => {
     if (!done || hidden) return;
-    const t = setTimeout(go, done.points ? RIGHT_MS : MISS_MS);
+    const t = setTimeout(() => {
+      if (left.current <= 0) return finish();
+      next(run);
+      setClues(1);
+      setDone(null);
+    }, done.right ? RIGHT_MS : WRONG_MS);
     return () => clearTimeout(t);
-  }, [done, hidden, go]);
+  }, [done, hidden, run, finish]);
+
+  const more = clues < CLUES && !done ? () => {
+    setClues(clues + 1);
+    sounds.clue();
+  } : undefined;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const o = run.question.options[Number(e.key) - 1];
-      if (o && !done) settle(o);
+      if (o) pick(o);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [run, done, settle]);
+  }, [run, pick]);
 
   const q = run.question;
+  const seconds = Math.ceil(shownLeft / 1000);
   return (
     <main className="bp-play">
       <div className="bp-bar">
         <button className="bp-quiet" onClick={onQuit}>Quit</button>
         <p className="bp-score" aria-label={`Score ${run.score}`}>{run.score}</p>
-        <p className="bp-lives" role="img" aria-label={`${run.lives} of ${LIVES} tickets left`}>
-          {Array.from({ length: LIVES }, (_, i) => <i key={i} className={i < run.lives ? undefined : 'bp-torn'} />)}
-        </p>
+        <p className="bp-clock">{done ? `${seconds}s left` : ''}</p>
       </div>
       <Screen
         id={run.asked}
-        clues={q.film.clues.slice(0, shown)}
-        worth={worth(q.step * (shown - 1), q.step)}
-        step={q.step}
-        into={into}
+        clues={q.film.clues.slice(0, clues)}
+        count={seconds}
+        countLabel={`${seconds} seconds left`}
+        used={1 - shownLeft / total}
+        onMore={more}
         options={q.options}
         answer={done && q.film}
         picked={done?.picked ?? null}
         disabled={!!done}
-        onPick={settle}
-        verdict={done && (done.points ? `+${done.points}` : done.picked ? 'Not that one' : 'Time’s up')}
+        onPick={pick}
+        verdict={done && (done.right ? 'Yes!' : `No, −${WRONG_COSTS} seconds`)}
       />
     </main>
   );

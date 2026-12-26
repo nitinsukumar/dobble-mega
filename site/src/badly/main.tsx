@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/rozha-one/400.css';
 import { useSession } from '../../../web/src/api.ts';
-import { LIVES } from '../../../shared/badly/game.ts';
+import { CHALLENGES, CHALLENGE_NAME, WRONG_COSTS, type Challenge } from '../../../shared/badly/game.ts';
 import type { ClientMsg } from '../../../shared/badly/proto.ts';
 import { CODE_LENGTH, NAME_MAX, normalizeCode } from '../../../shared/lastcall-proto.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
@@ -19,7 +19,7 @@ import './badly.css';
 
 const invited = () => (location.pathname.includes('/r/') ? normalizeCode(location.pathname) : null);
 
-type Page = { at: 'home' } | { at: 'solo'; n: number } | { at: 'over'; result: SoloResult } | { at: 'friends' } | { at: 'room'; hello: ClientMsg };
+type Page = { at: 'home' } | { at: 'solo'; n: number; challenge: Challenge } | { at: 'over'; result: SoloResult } | { at: 'friends' } | { at: 'room'; hello: ClientMsg };
 
 const firstPage = (): Page => {
   const code = invited();
@@ -44,9 +44,9 @@ function App() {
     window.scrollTo(0, 0);
   }, [page.at]);
 
-  const play = () => {
+  const play = (challenge: Challenge) => {
     unlock();
-    setPage({ at: 'solo', n: Date.now() });
+    setPage({ at: 'solo', n: Date.now(), challenge });
   };
   const home = () => {
     history.replaceState(null, '', '/badly/');
@@ -66,7 +66,7 @@ function App() {
     enter({ t: 'join', code: c, name });
   };
 
-  if (page.at === 'solo') return <Solo key={page.n} langs={langs} onOver={(result) => setPage({ at: 'over', result })} onQuit={home} />;
+  if (page.at === 'solo') return <Solo key={page.n} challenge={page.challenge} langs={langs} onOver={(result) => setPage({ at: 'over', result })} onQuit={home} />;
   if (page.at === 'room') return <Room hello={page.hello} onLeave={home} />;
 
   const top = (
@@ -121,7 +121,8 @@ function App() {
   }
 
   const result = page.at === 'over' ? page.result : null;
-  const best = loadBest();
+  const best = result ? loadBest(result.challenge) : 0;
+  const lengths = result ? [result.challenge, ...CHALLENGES.filter((c) => c !== result.challenge)] : CHALLENGES;
   return (
     <main className="bp-card">
       {top}
@@ -129,17 +130,24 @@ function App() {
         <div className="bp-end" role="status">
           <h1>{result.record ? 'New best' : 'The end'}</h1>
           <p className="bp-total">{result.run.score}</p>
+          <p className="bp-lede">{result.run.score === 1 ? 'film' : 'films'} in {CHALLENGE_NAME[result.challenge]}</p>
           {!result.record && best > 0 && <p className="bp-lede">Your best is {best}.</p>}
         </div>
       ) : (
         <>
           <h1>Badly Put</h1>
-          <p className="bp-lede">Guess the film from a terrible description. Wait and the clues get better, but the points go down.</p>
-          {best > 0 && <p className="bp-best">Your best: {best}</p>}
+          <p className="bp-lede">Guess the film from a terrible description. How many can you get before the clock runs out?</p>
         </>
       )}
       <div className="bp-actions">
-        <button ref={main} className="bp-go" onClick={play}>{result ? 'Go again' : 'Play'}</button>
+        <div className="bp-lengths">
+          {lengths.map((c, i) => (
+            <button key={c} ref={i === 0 ? main : undefined} className={result && i > 0 ? 'bp-second' : 'bp-go'} onClick={() => play(c)}>
+              {result && i === 0 ? 'Go again' : CHALLENGE_NAME[c]}
+              <small>{loadBest(c) > 0 ? `Best: ${loadBest(c)}` : 'No best yet'}</small>
+            </button>
+          ))}
+        </div>
         <button className="bp-second" onClick={() => setPage({ at: 'friends' })}>Play with friends</button>
       </div>
       <Languages
@@ -164,7 +172,7 @@ function App() {
           </section>
         )
       ) : (
-        <p className="bp-note">You have {LIVES} tickets. A wrong guess tears one, and so does running out of time.</p>
+        <p className="bp-note">Stuck? Ask for another clue. A wrong guess costs {WRONG_COSTS} seconds.</p>
       )}
       {!session && (
         <p className="bp-note">

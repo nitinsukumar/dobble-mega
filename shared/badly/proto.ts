@@ -17,9 +17,6 @@ export interface RoundView {
   /** only the clues shown so far */
   clues: string[];
   options: string[];
-  step: number;
-  /** ms since the first clue, when this was sent */
-  elapsed: number;
   yourGuess: string | null;
   /** set once the round is over */
   answer: { title: string; year: number; winner: number | null; points: number } | null;
@@ -43,6 +40,8 @@ export type ClientMsg =
   | { t: 'langs'; langs: Lang[] }
   | { t: 'start' }
   | { t: 'guess'; n: number; title: string }
+  /** the host moves on when nobody knows it; only once every clue is up */
+  | { t: 'skip'; n: number }
   | { t: 'leave' };
 
 export type ServerMsg =
