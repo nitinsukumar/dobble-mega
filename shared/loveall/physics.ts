@@ -157,7 +157,7 @@ const HIGH = 0.78;
  * The racket face a player would choose: the lowest climb that lands at the target and clears the net.
  * Hit harder than the spin can bring down and clearing the net means landing long. That is the whole game.
  */
-export function solve(p: Vec, target: { x: number; y: number }, pace: number, top: number): { speed: number; climb: number; heading: { x: number; y: number } } {
+export function solve(p: Vec, target: { x: number; y: number }, pace: number, top: number): { speed: number; climb: number; heading: { x: number; y: number }; far: number } {
   const dx = target.x - p.x;
   const dy = target.y - p.y;
   const far = Math.hypot(dx, dy);
@@ -187,5 +187,5 @@ export function solve(p: Vec, target: { x: number; y: number }, pace: number, to
     return hi;
   };
   const climb = lowest((r) => r.far >= far && r.gap >= 0.12);
-  return { speed, climb, heading };
+  return { speed, climb, heading, far: carry(speed, climb).far };
 }

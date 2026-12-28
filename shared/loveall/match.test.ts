@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HALF_L, HALF_W, SERVICE } from './physics.ts';
-import { LAG, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
+import { LAG, aimAt, landing, preview, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
 import { PEOPLE, opponent } from './people.ts';
 
 const PLAIN: Swing = { aim: 0, depth: 0.75, pace: 0.4, spin: 0.2, bend: 0 };
@@ -202,4 +202,42 @@ test('nothing a thumb can do breaks the ball', () => {
     assert.ok(m.speed < 50, `left the racket at ${m.speed} m/s`);
   }
   assert.ok(HALF_L > SERVICE && HALF_W > 4);
+});
+
+test('the ball goes where the target was put, on the path that was shown', () => {
+  for (const to of [{ x: -3.5, y: 10.5 }, { x: 0, y: 8.6 }, { x: 3.6, y: 6.5 }, { x: 2, y: 3 }]) {
+    const m = incoming();
+    const shown = preview(m, to).at(-1)!;
+    assert.ok(Math.hypot(shown.x - to.x, shown.y - to.y) < 0.8, `shown ${shown.x.toFixed(1)},${shown.y.toFixed(1)} for ${to.x},${to.y}`);
+    while (m.i < m.plan!.i - LAG) step(m);
+    swing(m, { ...PLAIN, pace: to.x > 0 ? 1 : 0, to });
+    events(m, (e) => e.type === 'hit');
+    const land = landing(m)!;
+    assert.ok(!land.out && Math.hypot(land.at.x - to.x, land.at.y - to.y) < 0.9, `landed ${land.at.x.toFixed(1)},${land.at.y.toFixed(1)} for ${to.x},${to.y}`);
+  }
+});
+
+test('a serve lands in the box at its target, first and second', () => {
+  for (const second of [false, true]) {
+    const m = newMatch({ rung: 0, seed: 5 });
+    while (!toss(m)) step(m);
+    m.second = second;
+    const to = aimAt(m, serveBox(m).x, 5.6);
+    while (m.t < TOSS_TOP - LAG) step(m);
+    swing(m, { ...PLAIN, to });
+    events(m, (e) => e.type === 'hit');
+    const land = landing(m)!;
+    assert.ok(!land.out && Math.hypot(land.at.x - to.x, land.at.y - to.y) < 0.9);
+  }
+});
+
+test('the target stays inside the lines, and a shot going out says so', () => {
+  const m = incoming();
+  const far = aimAt(m, 99, 99);
+  assert.ok(far.x < 4.115 && far.y < 11.885);
+  while (m.i < m.plan!.i - LAG) step(m);
+  swing(m, { ...PLAIN, pace: 1, spin: 0, depth: 1.05 });
+  events(m, (e) => e.type === 'hit');
+  const land = landing(m)!;
+  assert.equal(land.out, land.at.y > 11.885 + 0.04 || Math.abs(land.at.x) > 4.115 + 0.04);
 });

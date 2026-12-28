@@ -200,13 +200,14 @@ Cross a busy station to the open gate, steering with a thumb stick below the sta
 
 ## Love All (`/loveall/`)
 
-Tennis with one thumb. While the ball is coming to you a swipe is your racket; while it is going away a drag moves you. Arrow keys and space work too.
+Tennis with one thumb. While the ball is coming to you, slide to aim and let go to hit, or flick; while it is going away a drag moves you. Arrow keys and space work too.
 
 - **Physics.** `shared/loveall/physics.ts`: gravity, drag (0.51, as measured for new balls), lift from spin, and a bounce that trades spin for speed through the court's grip. It runs at 120 steps a second with no chance in it. Clay, hard and grass differ only in bounce and grip; those numbers are tuned by feel, not measured.
 - **Shots.** `site/src/loveall/gesture.ts` turns a path into aim, depth, pace, spin and bend. `solve()` then picks the lowest climb that reaches the target and clears the net, so hitting too hard without topspin goes long by itself. Mistiming turns the shot; stretching weakens it.
 - **Opponents.** Nine people in `shared/loveall/people.ts`, hitting with the same physics, each with their own habits. Beat one to meet the next; past the ninth they come round again, steadier and faster. A match is first to 7, by two.
 - **Long rally.** Count the shots you land before three misses, against a partner who asks for a little more each time.
 - **What's kept.** On the phone: `loveall.ladder` (opponents beaten) and `loveall.rally`. When signed in, results go through `/glint/api/activity` to the High scores page.
+- **Aiming.** While the ball comes to you a target sits on the far court with the path to it (`preview`). A thumb slides it and letting go hits there (`Swing.to`), at the hardest pace that still lands; short is a drop shot, over someone at the net is a lob. Quick flicks, under a third of a second, skip the target. After the hit a circle marks the real landing spot (`landing`), red when it is out.
 - **Timing.** A swipe takes `LAG` steps to bring the racket through, so the ring asks for it that long before the ball arrives. Early swipes wait for the ball and cost about half what late ones do. Swipe length levels off just inside the baseline.
 - **Look.** three.js, loaded after the menu. `stage.ts` paints the court and stadium, `athlete.ts` colours the players, `strokes.ts` holds the key poses of each stroke, and `rig.ts` moves the body: planted feet, turning trunk, and arms solved so the strings are on the ball at contact. Slow phones get a lower resolution, then no shadows. Without a graphics chip, or when even that is too slow, `draw.ts` shows a flat court.
 - **Players.** `site/src/loveall/models/*.bin` come from `scripts/build-athletes.py`, which needs numpy and a checkout of [MakeHuman](https://github.com/makehumancommunity/makehuman). Its body, skeleton and weights are CC0.

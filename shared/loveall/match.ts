@@ -38,6 +38,8 @@ export interface Swing {
   spin: number;
   /** -1 to 1: bends the ball that way in the air */
   bend: number;
+  /** a place picked on the court; pace and spin are then chosen to land there */
+  to?: { x: number; y: number };
 }
 
 export type Seat = 0 | 1;
@@ -202,15 +204,16 @@ interface Strike {
   /** 0 balanced, 1 at full stretch */
   reach: number;
   stray?: { x: number; y: number };
+  /** ease off until it lands where it was aimed */
+  fit?: boolean;
 }
 
-function strike(m: Match, seat: Seat, s: Strike) {
+/** The ball as it leaves the strings. */
+function struck(m: Match, seat: Seat, s: Strike, contact: Vec, volley: boolean, serve: boolean) {
   const p = m.players[seat];
   // Strings can't get under a ball that is on the ground.
-  const from = { ...m.ball, z: Math.max(0.12, m.ball.z) };
+  const from = { ...contact, z: Math.max(0.12, contact.z) };
   const d = dirOf(seat);
-  const serve = m.phase === 'toss';
-  const volley = !serve && !!m.flight && (m.flight.bounces[0] ?? Infinity) > m.i;
   // Pace comes easiest between the knee and the shoulder, standing still.
   const awkward = serve ? Math.max(0, TOSS_HIGH - from.z) * 0.4 : Math.max(0, 0.55 - from.z) * 0.5 + (volley ? 0 : Math.max(0, from.z - 1.65) * 0.22);
   const late = Math.abs(s.off);
@@ -220,7 +223,11 @@ function strike(m: Match, seat: Seat, s: Strike) {
   const top = s.top * (1 - 0.35 * s.reach);
   pace *= 1 - 0.14 * Math.min(1, Math.abs(top) / 380);
   const target = { x: s.target.x + (s.stray?.x ?? 0), y: s.target.y + (s.stray?.y ?? 0) * d };
-  const r = solve(from, target, pace, top);
+  let r = solve(from, target, pace, top);
+  if (s.fit) {
+    const far = Math.hypot(target.x - from.x, target.y - from.y);
+    for (let n = 0; n < 14 && r.far > far + 0.3; n++) r = solve(from, target, (pace *= 0.93), top);
+  }
   // Early drags the ball across the body, late pushes it out the other way. Both, and stretching, spoil the racket face.
   const right = p.side * d;
   const miss = Math.sign(s.off) * Math.max(0, late - PERFECT / WINDOW);
@@ -230,12 +237,20 @@ function strike(m: Match, seat: Seat, s: Strike) {
   // Turning towards the player's right (+x for the near player) is clockwise.
   const heading = { x: r.heading.x * c + r.heading.y * n, y: r.heading.y * c - r.heading.x * n };
   const climb = r.climb + (serve ? -0.022 * miss : 0.018 * miss) + 0.035 * s.reach * s.reach;
-  const ball = launch(from, r.speed, climb, heading, top, s.bend * 170 * d);
+  return { ball: launch(from, r.speed, climb, heading, top, s.bend * 170 * d), speed: r.speed, top, shot: serve ? 'Serve' : named(top, target, climb, volley, from.z) };
+}
+
+function strike(m: Match, seat: Seat, s: Strike) {
+  const p = m.players[seat];
+  const serve = m.phase === 'toss';
+  const volley = !serve && !!m.flight && (m.flight.bounces[0] ?? Infinity) > m.i;
+  const late = Math.abs(s.off);
+  const { ball, speed, top, shot } = struck(m, seat, s, m.ball, volley, serve);
   m.flight = flight(ball, SURFACES[m.surface]);
   m.i = 0;
   m.hitter = seat;
   m.serving = serve;
-  m.speed = r.speed;
+  m.speed = speed;
   m.top = top;
   m.rally++;
   m.phase = 'rally';
@@ -245,8 +260,9 @@ function strike(m: Match, seat: Seat, s: Strike) {
   p.swung = 0;
   const steps = late * WINDOW;
   const timing: Timing = steps <= PERFECT ? 'perfect' : steps <= GOOD ? 'good' : s.off < 0 ? 'early' : 'late';
-  m.events.push({ type: 'hit', seat, kmh: Math.round(r.speed * 3.6), shot: serve ? 'Serve' : named(top, target, climb, volley, from.z), timing, stretched: s.reach > 0.45, serve });
+  m.events.push({ type: 'hit', seat, kmh: Math.round(speed * 3.6), shot, timing, stretched: s.reach > 0.45, serve });
   // Between shots: back to the middle, but keep any ground gained at the net.
+  const d = dirOf(seat);
   p.homeX = 0;
   if (serve) p.homeY = -d * BASE_Y;
   if (Math.abs(p.homeY) > 8) p.homeY = -d * BASE_Y;
@@ -318,11 +334,57 @@ export function swing(m: Match, s: Swing): boolean {
 const timed = (steps: number, w: number) => clamp(steps < 0 ? steps / (w * EARLY) : steps / w, -1, 1);
 
 function yourServe(m: Match, s: Swing) {
+  strike(m, 0, serveOf(m, s));
+}
+
+function serveOf(m: Match, s: Swing): Strike {
+  if (s.to) return { target: s.to, pace: m.second ? 32 : 38, top: m.second ? 230 : 110, bend: 0, off: m.off, reach: 0, fit: true };
   const box = serveBox(m);
-  strike(m, 0, {
+  return {
     target: { x: box.x + s.aim * 4.2, y: clamp(3.3 + 2.55 * s.depth, 3, 6.9) },
     pace: 23 + 27 * clamp(s.pace, 0, 1), top: serveSpin(s.spin), bend: s.bend, off: m.off, reach: 0,
-  });
+  };
+}
+
+/** Short of this is a drop shot, cut so that it dies. */
+const DROP = 4.6;
+const placed = (m: Match, to: { x: number; y: number }, off: number, reach: number, s?: Swing): Strike => {
+  const drop = to.y < DROP;
+  const them = m.players[1];
+  // Aimed over the head of someone at the net, it goes up as a lob.
+  if (them.y < 6.5 && to.y > 7.5 && Math.abs(to.x - them.x) < 1.7) return { target: to, pace: 14, top: 60, bend: 0, off, reach, fit: true };
+  return { target: to, pace: drop ? 13 : Math.max(27, 17 + 25 * clamp(s?.pace ?? 0, 0, 1)), top: drop ? -130 : Math.max(150, rallySpin(s?.spin ?? 0)), bend: 0, off, reach, fit: true };
+};
+
+/** Where you may aim: just inside the lines, or inside the box you are serving to. */
+export function aimAt(m: Match, x: number, y: number): { x: number; y: number } {
+  if (m.server === 0 && m.phase !== 'rally') {
+    const side = Math.sign(serveBox(m).x);
+    return { x: side * clamp(x * side, 0.3, HALF_W - 0.3), y: clamp(y, 3.4, SERVICE - 0.35) };
+  }
+  return { x: clamp(x, 0.35 - HALF_W, HALF_W - 0.35), y: clamp(y, 2.4, HALF_L - 0.6) };
+}
+
+/** Where your shot is about to land, and whether that is out. */
+export function landing(m: Match): { at: Vec; out: boolean; left: number } | null {
+  const f = m.flight;
+  if (!f || m.hitter !== 0 || f.bounces[0] === undefined || m.i > f.bounces[0] || (f.net && !f.net.over)) return null;
+  const at = f.at[f.bounces[0]];
+  let out = Math.abs(at.x) > HALF_W + R || at.y > HALF_L + R || at.y < 0;
+  if (m.serving) out ||= at.y > SERVICE + R || at.x * Math.sign(serveBox(m).x) < -R;
+  return { at, out, left: f.bounces[0] - m.i };
+}
+
+/** The path the ball will take if you hit it cleanly at this target. */
+export function preview(m: Match, to: { x: number; y: number }): Vec[] {
+  const serve = m.server === 0 && m.phase !== 'rally';
+  if (!serve && !m.plan) return [];
+  const p = m.players[0];
+  const contact = serve ? { x: p.x + 0.35, y: p.y + 0.35, z: TOSS_HIGH } : m.plan!.ball;
+  const volley = !serve && m.plan!.i < (m.flight?.bounces[0] ?? Infinity);
+  const s = serve ? { ...serveOf(m, { aim: 0, depth: 0, pace: 0, spin: 0, bend: 0, to }), off: 0 } : placed(m, to, 0, 0);
+  const f = flight(struck(m, 0, s, contact, volley, serve).ball, SURFACES[m.surface], 1);
+  return f.at.slice(0, (f.bounces[0] ?? f.at.length - 1) + 1);
 }
 
 const serveSpin = (spin: number) => (spin > 0 ? 60 + 320 * Math.min(1, spin) : 60 + 220 * Math.max(-1, spin));
@@ -335,6 +397,10 @@ function yourShot(m: Match, s: Swing) {
   m.pending = null;
   m.contact = null;
   if (reach > 1) return;
+  if (s.to) {
+    m.players[0].side = plan.side;
+    return strike(m, 0, placed(m, s.to, m.off, reach, s));
+  }
   const raw = m.ball.x * 0.5 + s.aim * 5.2;
   // The last metre to the line is easier to hit than to hit past.
   const x = Math.abs(raw) > 3 ? Math.sign(raw) * (3 + (Math.abs(raw) - 3) * 0.45) : raw;

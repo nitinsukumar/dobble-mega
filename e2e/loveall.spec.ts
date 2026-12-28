@@ -102,3 +102,22 @@ test('the court is 3D, and a flat one stands in when the players cannot load', a
   await page.getByRole('button', { name: 'Play match' }).click();
   await expect(page.getByText('Hold to throw the ball up')).toBeVisible();
 });
+
+test('sliding a thumb moves the target, and letting go as the ring closes hits there', async ({ page }) => {
+  await page.goto(`${SITE}/loveall/`);
+  const stage = page.locator('.la-stage');
+  await expect(stage).toHaveAttribute('data-view', '3d', { timeout: 20_000 });
+  await page.getByRole('button', { name: /Long rally/ }).click();
+  const aim = async () => ((await stage.getAttribute('data-aim')) || '').split(',').map(Number);
+  await expect.poll(async () => (await aim()).length, { timeout: 15_000 }).toBe(2);
+  expect((await aim())[0]).toBe(0);
+  await page.mouse.move(195, 640);
+  await page.mouse.down();
+  await page.mouse.move(135, 660, { steps: 6 });
+  // The target is drawn on the next frame.
+  await expect.poll(async () => (await aim())[0]).toBeLessThan(-1.5);
+  expect((await aim())[1]).toBeLessThan(8.6);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.la-stage')!.dataset.left) <= 6);
+  await page.mouse.up();
+  await expect(page.locator('.la-score strong')).toHaveText('1', { timeout: 10_000 });
+});
