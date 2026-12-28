@@ -1,17 +1,8 @@
 import { HALF_L, HALF_W, HZ, SERVICE, netHeight, type SurfaceName, type Vec } from '../../../shared/loveall/physics.ts';
-import { TOSS_TOP, serveBox, windowOf, yours, type Match, type Player } from '../../../shared/loveall/match.ts';
+import { TOSS_TOP, serveBox, type Match, type Player } from '../../../shared/loveall/match.ts';
+import { overlay, type Extras } from './overlay.ts';
 
-export interface Pop {
-  at: Vec;
-  text: string;
-  age: number;
-  color: string;
-  big?: boolean;
-}
-export interface Mark {
-  at: Vec;
-  age: number;
-}
+/** A flat view of the court, for the few phones that can't draw the 3D one. */
 
 export const COURT: Record<SurfaceName, { court: string; round: string; wall: string }> = {
   hard: { court: '#2c63b8', round: '#3f8a63', wall: '#173a4f' },
@@ -229,15 +220,6 @@ function figure(g: G, v: View, p: Player, d: 1 | -1, shirt: string, back: number
 
 const strides = [0, 0];
 
-export interface Extras {
-  pops: Pop[];
-  marks: Mark[];
-  /** draw the help: timing ring, landing spot, service box */
-  help: boolean;
-  dt: number;
-  shirt: string;
-}
-
 export function draw(g: G, scale: number, v: View, m: Match, e: Extras) {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   court(g, v, m.surface);
@@ -298,7 +280,7 @@ export function draw(g: G, scale: number, v: View, m: Match, e: Extras) {
     strides[seat] += Math.hypot(p.vx, p.vy) * e.dt * 4.2;
     const chase = m.phase === 'rally' && m.hitter !== seat && m.plan ? Math.max(0, Math.min(1, 1 - (m.plan.i - m.i) / (HZ * 0.9))) : 0;
     if (chase && m.plan) p.side = m.plan.side;
-    figure(g, v, p, seat === 0 ? 1 : -1, seat === 0 ? e.shirt : m.them.shirt, chase, m.phase === 'toss' && m.server === seat && m.mode === 'match' && m.t > TOSS_TOP * 0.5, strides[seat]);
+    figure(g, v, p, seat === 0 ? 1 : -1, seat === 0 ? '#f7f9fb' : m.them.shirt, chase, m.phase === 'toss' && m.server === seat && m.mode === 'match' && m.t > TOSS_TOP * 0.5, strides[seat]);
   };
   const far = ball.y > 0;
   if (far && ball.y > m.players[1].y) drawBall();
@@ -309,44 +291,5 @@ export function draw(g: G, scale: number, v: View, m: Match, e: Extras) {
   person(0);
   if (!far && ball.y < m.players[0].y) drawBall();
 
-  // The ring closes on the ball: swipe as they meet.
-  if (e.help && yours(m)) {
-    let at: Vec | null = null;
-    let left = 0;
-    let w = 1;
-    if (m.phase === 'rally' && m.plan) {
-      at = m.plan.ball;
-      left = m.plan.i - m.i;
-      w = windowOf(m);
-    } else if (m.phase === 'toss' && m.server === 0) {
-      at = { x: m.ball.x, y: m.ball.y, z: 2.85 };
-      left = TOSS_TOP - m.t;
-      w = windowOf(m);
-    }
-    if (at && left > -w && left < HZ * 0.75) {
-      const p = project(v, at.x, at.y, at.z);
-      const on = Math.abs(left) <= w * 0.65;
-      g.strokeStyle = on ? BALL : 'rgb(255 255 255 / 0.75)';
-      g.lineWidth = on ? 4 : 2.5;
-      g.beginPath();
-      g.arc(p.x, p.y, 13 + Math.max(0, left) * 0.62, 0, 7);
-      g.stroke();
-    }
-  }
-
-  for (const o of e.pops) {
-    const p = project(v, o.at.x, o.at.y, o.at.z);
-    g.globalAlpha = Math.min(1, (1.1 - o.age) * 3);
-    g.font = `800 ${o.big ? 22 : 16}px 'Figtree Variable', system-ui, sans-serif`;
-    g.textAlign = 'center';
-    g.lineWidth = 4;
-    g.lineJoin = 'round';
-    g.strokeStyle = 'rgb(10 24 36 / 0.75)';
-    const x = Math.max(60, Math.min(v.w - 60, p.x));
-    const y = p.y - 30 - o.age * 26;
-    g.strokeText(o.text, x, y);
-    g.fillStyle = o.color;
-    g.fillText(o.text, x, y);
-    g.globalAlpha = 1;
-  }
+  overlay(g, v.w, m, e, (p) => project(v, p.x, p.y, p.z));
 }

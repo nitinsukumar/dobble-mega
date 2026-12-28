@@ -20,3 +20,17 @@ export const readRally = () => num('loveall.rally');
 export const saveRally = (n: number) => put('loveall.rally', Math.max(n, readRally()));
 export const played = () => num('loveall.played');
 export const notePlayed = () => put('loveall.played', played() + 1);
+export const readYou = (): 'man' | 'woman' => {
+  try {
+    return localStorage.getItem('loveall.you') === 'woman' ? 'woman' : 'man';
+  } catch {
+    return 'man';
+  }
+};
+export const saveYou = (you: 'man' | 'woman') => {
+  try {
+    localStorage.setItem('loveall.you', you);
+  } catch {
+    /* private mode */
+  }
+};

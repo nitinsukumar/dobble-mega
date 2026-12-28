@@ -6,8 +6,14 @@ export const TO_WIN = 7;
 export const MISSES = 3;
 /** Steps either side of the ideal moment in which a swing still meets the ball, and how close counts as clean. */
 export const WINDOW = 20;
-const PERFECT = 6;
+const PERFECT = 7;
 const GOOD = 13;
+/** A swipe takes this long to bring the racket through, so the best swipe comes this long before the ball. */
+export const LAG = 10;
+/** Hands always go early: swiping too soon costs about half as much as swiping too late. */
+const EARLY = 1.9;
+/** The racket never meets the ball sooner than this before its ideal moment. */
+const SOONEST = 9;
 /** A fast ball leaves less room for error than a slow one. */
 export const windowOf = (m: Match) => (m.phase === 'toss' ? WINDOW : Math.round(WINDOW * clamp(1.25 - (m.speed - 16) * 0.032, 0.7, 1.25)));
 /** How far off balance, in metres, a player can be and still get a racket on it. */
@@ -91,6 +97,9 @@ export interface Match {
   longest: number;
   plan: Plan | null;
   pending: Swing | null;
+  /** the step your swing will meet the ball, once you have swiped, and how well timed it was (-1 to 1) */
+  contact: number | null;
+  off: number;
   /** the opponent's chosen moment */
   theirs: number;
   /** the pace, in m/s, of the ball now in the air */
@@ -123,7 +132,7 @@ export function newMatch(opts: { mode?: 'match' | 'rally'; rung?: number; seed?:
   const m: Match = {
     mode, them, surface: them.surface, score: [0, 0], shots: 0, missed: 0, server: mode === 'rally' ? 1 : 0, second: false,
     phase: 'ready', t: 0, players: [player(-BASE_Y), player(BASE_Y, them.left)], ball: { x: 0, y: 0, z: 1 }, flight: null, i: 0,
-    hitter: 0, serving: false, rally: 0, longest: 0, plan: null, pending: null, theirs: 0, speed: 0, top: 0,
+    hitter: 0, serving: false, rally: 0, longest: 0, plan: null, pending: null, contact: null, off: 0, theirs: 0, speed: 0, top: 0,
     random: mulberry(opts.seed ?? Math.floor(Math.random() * 2 ** 32)), events: [],
   };
   ready(m);
@@ -145,6 +154,7 @@ function ready(m: Match) {
   m.flight = null;
   m.plan = null;
   m.pending = null;
+  m.contact = null;
   m.rally = 0;
   if (m.mode === 'rally') m.them = partner(m.shots);
   const s = serveSide(m) * dirOf(m.server);
@@ -231,6 +241,7 @@ function strike(m: Match, seat: Seat, s: Strike) {
   m.phase = 'rally';
   m.t = 0;
   m.pending = null;
+  m.contact = null;
   p.swung = 0;
   const steps = late * WINDOW;
   const timing: Timing = steps <= PERFECT ? 'perfect' : steps <= GOOD ? 'good' : s.off < 0 ? 'early' : 'late';
@@ -261,8 +272,8 @@ function planFor(m: Match, seat: Seat): Plan | null {
     if (volley && (m.serving || Math.abs(b.y) > 7.5 || b.z > 2.55)) continue;
     if (b.z < 0.12 || b.z > 2.6) continue;
     for (const side of [1, -1] as const) {
-      const x = b.x - side * d * 0.72;
-      const y = b.y - d * 0.3;
+      const x = b.x - side * d * (side === (p.left ? -1 : 1) ? 0.95 : 0.84);
+      const y = b.y - d * 0.38;
       const need = Math.hypot(x - p.x, y - p.y);
       const can = Math.max(0, i / HZ - react - 0.12) * legs;
       const short = Math.max(0, need - can);
@@ -284,23 +295,34 @@ function reachOf(m: Match, seat: Seat): number {
   return Math.max(0, Math.hypot(plan.x - p.x, plan.y - p.y) - 0.25) / STRETCH;
 }
 
-/** Your swing. Too soon and it waits for the first moment it can meet the ball, badly timed. */
+/** Your swing: the racket comes through and meets the ball a moment later. */
 export function swing(m: Match, s: Swing): boolean {
   if (m.phase === 'toss' && m.server === 0) {
-    const off = clamp((m.t - TOSS_TOP) / WINDOW, -1, 1);
-    const d = 1;
-    const box = serveBox(m);
-    const pace = 23 + 27 * clamp(s.pace, 0, 1);
-    strike(m, 0, {
-      target: { x: box.x + s.aim * 4.2, y: d * clamp(3.3 + 2.55 * s.depth, 3, 6.9) },
-      pace, top: serveSpin(s.spin), bend: s.bend, off, reach: 0,
-    });
+    if (m.contact !== null) return false;
+    m.pending = s;
+    m.off = timed(m.t + LAG - TOSS_TOP, WINDOW);
+    m.contact = m.t + LAG;
     return true;
   }
-  if (m.phase !== 'rally' || m.hitter === 0 || !m.plan) return false;
-  if (m.i - m.plan.i > windowOf(m)) return false;
+  if (m.phase !== 'rally' || m.hitter === 0 || !m.plan || m.contact !== null) return false;
+  const w = windowOf(m);
+  const late = m.i + LAG - m.plan.i;
+  if (late > w + 4) return false;
   m.pending = s;
+  m.off = timed(late, w);
+  // A late swing is hurried; an early one waits for the ball.
+  m.contact = late > SOONEST ? m.i + Math.max(3, LAG - (late - SOONEST)) : Math.max(m.i + LAG, m.plan.i - SOONEST);
   return true;
+}
+
+const timed = (steps: number, w: number) => clamp(steps < 0 ? steps / (w * EARLY) : steps / w, -1, 1);
+
+function yourServe(m: Match, s: Swing) {
+  const box = serveBox(m);
+  strike(m, 0, {
+    target: { x: box.x + s.aim * 4.2, y: clamp(3.3 + 2.55 * s.depth, 3, 6.9) },
+    pace: 23 + 27 * clamp(s.pace, 0, 1), top: serveSpin(s.spin), bend: s.bend, off: m.off, reach: 0,
+  });
 }
 
 const serveSpin = (spin: number) => (spin > 0 ? 60 + 320 * Math.min(1, spin) : 60 + 220 * Math.max(-1, spin));
@@ -311,15 +333,16 @@ function yourShot(m: Match, s: Swing) {
   const plan = m.plan!;
   const reach = reachOf(m, 0);
   m.pending = null;
+  m.contact = null;
   if (reach > 1) return;
   const raw = m.ball.x * 0.5 + s.aim * 5.2;
   // The last metre to the line is easier to hit than to hit past.
   const x = Math.abs(raw) > 3 ? Math.sign(raw) * (3 + (Math.abs(raw) - 3) * 0.45) : raw;
   m.players[0].side = plan.side;
   strike(m, 0, {
-    target: { x, y: clamp(2.2 + 8.3 * s.depth, 1.8, 13.5) },
+    target: { x, y: clamp(2.2 + 8.3 * s.depth, 1.8, 11.2) },
     pace: 17 + 25 * clamp(s.pace, 0, 1),
-    top: rallySpin(s.spin), bend: s.bend, off: clamp((m.i - plan.i) / windowOf(m), -1, 1), reach,
+    top: rallySpin(s.spin), bend: s.bend, off: m.off, reach,
   });
 }
 
@@ -422,6 +445,7 @@ function point(m: Match, winner: Seat, why: Why) {
   m.t = 0;
   m.second = false;
   m.pending = null;
+  m.contact = null;
   m.score[winner]++;
   if (m.mode === 'rally' && winner === 1) m.missed++;
   m.events.push({ type: 'point', winner, why, rally: m.rally });
@@ -455,7 +479,8 @@ export function step(m: Match): Event[] {
       if (m.t > 20) theirServe(m);
     } else {
       m.ball = { x: p.x + 0.35 * d, y: p.y + 0.35 * d, z: TOSS_HIGH - (TOSS_HIGH - TOSS_FROM) * (s - 1) ** 2 };
-      if (m.server === 1 && m.t >= TOSS_TOP) theirServe(m);
+      if (m.server === 0 && m.pending && m.contact !== null && m.t >= m.contact) yourServe(m, m.pending);
+      else if (m.server === 1 && m.t >= TOSS_TOP) theirServe(m);
       // Let it drop and you may throw it again.
       else if (m.t > TOSS_TOP * 1.95) {
         m.phase = 'ready';
@@ -494,7 +519,7 @@ export function step(m: Match): Event[] {
     }
     if (m.plan) {
       if (m.hitter === 1) {
-        if (m.pending && m.i >= m.plan.i - windowOf(m)) yourShot(m, m.pending);
+        if (m.pending && m.contact !== null && m.i >= m.contact) yourShot(m, m.pending);
       } else if (m.i === m.theirs && !letGo(m)) theirShot(m);
     }
   }

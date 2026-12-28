@@ -52,7 +52,8 @@ export function read(dots: readonly Dot[], scale = 1): (Swing & { up: boolean })
   // An ordinary flick is 1,500 to 2,500 px a second: full power has to be meant.
   const pace = clamp((fast - 400) / 3600, 0, 1);
   const forward = Math.max(Math.abs(dy), long * 0.35);
-  if (up) return { up, aim: dx / forward, depth: 0.35 + long / 340, pace, spin: pull > 14 ? clamp((pull - 14) / 60, 0.15, 1) : 0, bend };
+  // Length levels off just inside the baseline, so only power and timing send a drive long.
+  if (up) return { up, aim: dx / forward, depth: 0.5 + 0.55 * (1 - Math.exp(-long / 130)), pace, spin: pull > 14 ? clamp((pull - 14) / 60, 0.15, 1) : 0, bend };
   // A short chop is a drop shot; a long one floats deep.
   return { up, aim: dx / forward, depth: clamp((long - 30) / 150, 0.05, 1.15), pace: pace * 0.55, spin: -clamp(0.5 + long / 300, 0, 1), bend };
 }

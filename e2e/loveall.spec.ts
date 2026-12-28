@@ -44,6 +44,7 @@ test('a guest can keep a long rally going, miss three, and see the score', async
   await page.goto(`${SITE}/loveall/`);
   await expect(page.getByRole('heading', { name: 'Sunday Suresh' })).toBeVisible();
   await page.screenshot({ path: 'test-results/loveall-home.png' });
+  await expect(page.locator('.la-stage')).toHaveAttribute('data-view', '3d', { timeout: 20_000 });
   await page.getByRole('button', { name: /Long rally/ }).click();
   await expect(page.getByText('3 misses left')).toBeVisible();
   for (let i = 0; i < 4; i++) {
@@ -61,6 +62,7 @@ test('a guest can keep a long rally going, miss three, and see the score', async
 
 test('hold to toss and swipe up to serve; quitting returns to the menu', async ({ page }) => {
   await page.goto(`${SITE}/loveall/`);
+  await expect(page.locator('.la-stage')).toHaveAttribute('data-view', '3d', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Play match' }).click();
   await expect(page.getByText('Hold to throw the ball up')).toBeVisible();
   await page.screenshot({ path: 'test-results/loveall-serve.png' });
@@ -89,4 +91,14 @@ test('the ladder remembers who you have beaten, and it all fits a small phone', 
   await expect(page.locator('.la-score')).toContainText('Slice Sebastian');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/loveall-small.png' });
+});
+
+test('the court is 3D, and a flat one stands in when the players cannot load', async ({ page }) => {
+  await page.goto(`${SITE}/loveall/`);
+  await expect(page.locator('.la-stage')).toHaveAttribute('data-view', '3d', { timeout: 20_000 });
+  await page.route('**/*.bin', (r) => r.abort());
+  await page.reload();
+  await expect(page.locator('.la-stage')).toHaveAttribute('data-view', 'flat', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Play match' }).click();
+  await expect(page.getByText('Hold to throw the ball up')).toBeVisible();
 });

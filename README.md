@@ -207,6 +207,9 @@ Tennis with one thumb. While the ball is coming to you a swipe is your racket; w
 - **Opponents.** Nine people in `shared/loveall/people.ts`, hitting with the same physics, each with their own habits. Beat one to meet the next; past the ninth they come round again, steadier and faster. A match is first to 7, by two.
 - **Long rally.** Count the shots you land before three misses, against a partner who asks for a little more each time.
 - **What's kept.** On the phone: `loveall.ladder` (opponents beaten) and `loveall.rally`. When signed in, results go through `/glint/api/activity` to the High scores page.
+- **Timing.** A swipe takes `LAG` steps to bring the racket through, so the ring asks for it that long before the ball arrives. Early swipes wait for the ball and cost about half what late ones do. Swipe length levels off just inside the baseline.
+- **Look.** three.js, loaded after the menu. `stage.ts` paints the court and stadium, `athlete.ts` colours the players, `strokes.ts` holds the key poses of each stroke, and `rig.ts` moves the body: planted feet, turning trunk, and arms solved so the strings are on the ball at contact. Slow phones get a lower resolution, then no shadows. Without a graphics chip, or when even that is too slow, `draw.ts` shows a flat court.
+- **Players.** `site/src/loveall/models/*.bin` come from `scripts/build-athletes.py`, which needs numpy and a checkout of [MakeHuman](https://github.com/makehumancommunity/makehuman). Its body, skeleton and weights are CC0.
 - **Code.** `shared/loveall/match.ts` (rules, movement, opponents; no DOM), `site/src/loveall/`, `e2e/loveall.spec.ts`.
 
 ## High scores (`/scores/`)

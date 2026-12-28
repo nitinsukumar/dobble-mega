@@ -3,22 +3,23 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
 import { useSession } from '../../../web/src/api.ts';
 import { HZ, SURFACES } from '../../../shared/loveall/physics.ts';
-import { MISSES, TO_WIN, newMatch, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Swing, type Why } from '../../../shared/loveall/match.ts';
+import { LAG, MISSES, TO_WIN, newMatch, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Swing, type Why } from '../../../shared/loveall/match.ts';
 import { PEOPLE, opponent } from '../../../shared/loveall/people.ts';
 import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
 import { enableOffline } from '../offline.ts';
 import { SignInDialog } from '../SignIn.tsx';
-import { draw, viewOf, type Mark, type Pop, type View } from './draw.ts';
+import { draw, viewOf, type View } from './draw.ts';
+import type { Mark, Pop } from './overlay.ts';
+import type { View3D } from './view3d.ts';
 import { read, type Dot } from './gesture.ts';
 import { isMuted, setMuted, sounds, unlock } from './sound.ts';
-import { notePlayed, played, readLadder, readRally, saveLadder, saveRally } from './store.ts';
+import { notePlayed, played, readLadder, readRally, readYou, saveLadder, saveRally, saveYou } from './store.ts';
 import '../site.css';
 import './loveall.css';
 
 /** Thumbs need a little longer than rackets: the match runs slightly slower than life. */
 const PACE = 0.8;
-const YOU = '#f7f9fb';
 
 interface Board {
   score: [number, number];
@@ -58,6 +59,7 @@ function call(why: Why, winner: Seat, serving: boolean): string {
 function App() {
   const session = useSession();
   const canvas = useRef<HTMLCanvasElement>(null);
+  const court = useRef<HTMLCanvasElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const match = useRef<Match>(null as unknown as Match);
   match.current ??= newMatch({ mode: 'rally' });
@@ -72,6 +74,9 @@ function App() {
   const [best, setBest] = useState(readRally);
   const [signIn, setSignIn] = useState(false);
   const [muted, setMutedState] = useState(isMuted);
+  const [you, setYou] = useState(readYou);
+  const youRef = useRef(you);
+  youRef.current = you;
 
   const finish = useCallback(() => {
     const m = match.current;
@@ -115,9 +120,14 @@ function App() {
     const stage = el.parentElement!;
     let scale = 1;
     let view: View = viewOf(390, 844, 90, 60);
+    let deep: View3D | null = null;
+    let odd = false;
+    let held = 0;
+    let gone = false;
     const size = () => {
       scale = Math.min(3, devicePixelRatio || 1);
       const { width, height } = stage.getBoundingClientRect();
+      deep?.size(width, height, scale);
       el.width = Math.round(width * scale);
       el.height = Math.round(height * scale);
       const short = height < 620;
@@ -126,6 +136,18 @@ function App() {
     size();
     const watch = new ResizeObserver(size);
     watch.observe(stage);
+    // The 3D court loads on its own, so the menu is there at once.
+    void import('./view3d.ts')
+      .then(({ makeView }) => makeView(court.current!, el, youRef.current))
+      .then((view3d) => {
+        if (gone) return view3d.dispose();
+        deep = view3d;
+        size();
+        stage.dataset.view = '3d';
+      })
+      .catch(() => {
+        stage.dataset.view = 'flat';
+      });
 
     let pops: Pop[] = [];
     let marks: Mark[] = [];
@@ -133,6 +155,7 @@ function App() {
     let seen = match.current;
     let told = '';
     let sayUntil = 0;
+    let won: Seat | null = null;
 
     // ---- the thumb ----
     let finger: number | null = null;
@@ -142,7 +165,7 @@ function App() {
     const thumbScale = () => Math.max(0.8, Math.min(1.5, Math.min(view.w, view.h) / 390));
     const hit = (s: Swing) => {
       const m = match.current;
-      const late = m.phase === 'rally' && m.hitter === 1 && m.plan && m.i > m.plan.i + windowOf(m);
+      const late = m.phase === 'rally' && m.hitter === 1 && m.plan && m.contact === null && m.i > m.plan.i - LAG + windowOf(m);
       if (swing(m, s)) return;
       if (late) pops.push({ at: { ...m.players[0], z: 2 }, text: 'Too late', age: 0, color: '#ffd9c9' });
     };
@@ -199,7 +222,7 @@ function App() {
       const m = match.current;
       if (!playing.current) {
         // Behind the menu, two steady players knock up.
-        if (m.phase === 'rally' && m.hitter === 1 && m.plan && m.i === m.plan.i) swing(m, { aim: -m.plan.ball.x * 0.12, depth: 0.7, pace: 0.25, spin: 0.2, bend: 0 });
+        if (m.phase === 'rally' && m.hitter === 1 && m.plan && m.i === m.plan.i - LAG) swing(m, { aim: -m.plan.ball.x * 0.12, depth: 0.7, pace: 0.25, spin: 0.2, bend: 0 });
         if (m.phase === 'over') match.current = newMatch({ mode: 'rally' });
         step(m);
         return;
@@ -209,9 +232,9 @@ function App() {
         // A thumb resting from a drag starts its swing from where it is.
         if (turn && !mine) dots = [{ ...last, t: now }];
         if (m.server === 0 && m.phase === 'ready' && toss(m)) dots = [{ ...last, t: now }];
-        const s = turn && dots.length > 2 ? read(dots, thumbScale()) : null;
+        const s = turn && m.contact === null && dots.length > 2 ? read(dots, thumbScale()) : null;
         if (s) {
-          const end = m.phase === 'rally' && m.plan ? m.i >= m.plan.i + windowOf(m) - 1 : false;
+          const end = m.phase === 'rally' && m.plan ? m.i >= m.plan.i - LAG + windowOf(m) : false;
           // A finished upward stroke counts even if the thumb stays on the glass.
           const rested = s.up && s.depth > 0.47 && now - dots[dots.length - 1].t > 60;
           if (end || rested) {
@@ -243,6 +266,7 @@ function App() {
           setSay({ text: m.server === 0 ? 'Fault. Second serve' : 'Fault', good: m.server === 1 });
           sayUntil = now + 1200;
         } else if (e.type === 'point') {
+          won = e.winner;
           setSay({ text: call(e.why, e.winner, m.serving), good: e.winner === 0 });
           sayUntil = now + 1700;
           if (e.winner === 0) sounds.won();
@@ -291,17 +315,34 @@ function App() {
       for (const p of [...pops, ...marks]) p.age += dt;
       pops = pops.filter((p) => p.age < 1.1);
       marks = marks.filter((p) => p.age < 1.6);
-      draw(g, scale, view, match.current, { pops, marks, help: playing.current, dt, shirt: YOU });
+      if (match.current.phase !== 'pause') won = null;
+      const extras = { pops, marks, help: playing.current, dt: playing.current || !calm.matches ? dt * PACE : 0 };
+      held += extras.dt;
+      if (deep) {
+        // Behind the menu, half the frames are plenty.
+        if (playing.current || (odd = !odd)) {
+          const able = deep.draw(match.current, { ...extras, dt: held, you: youRef.current, won, real: playing.current ? dt : 0 });
+          held = 0;
+          if (!able) {
+            deep.dispose();
+            deep = null;
+            court.current!.hidden = true;
+            stage.dataset.view = 'flat';
+          }
+        }
+      } else if (stage.dataset.view === 'flat') draw(g, scale, view, match.current, extras);
       // Something tests can watch without reading pixels.
       if (playing.current) {
         const m = match.current;
-        const left = m.phase === 'rally' && m.hitter === 1 && m.plan ? m.plan.i - m.i : -999;
+        const left = m.phase === 'rally' && m.hitter === 1 && m.plan && m.contact === null ? m.plan.i - LAG - m.i : -999;
         stage.dataset.left = String(left);
         stage.dataset.phase = m.phase;
       }
       frame = requestAnimationFrame(loop);
     });
     return () => {
+      gone = true;
+      deep?.dispose();
       cancelAnimationFrame(frame);
       watch.disconnect();
       stage.removeEventListener('pointerdown', down);
@@ -320,6 +361,7 @@ function App() {
 
   return (
     <div className="la-stage">
+      <canvas ref={court} aria-hidden="true" />
       <canvas ref={canvas} role="img" aria-label="A tennis court seen from behind your player" />
       {screen === 'play' && (
         <>
@@ -389,6 +431,16 @@ function App() {
             <span>Long rally</span>
             <small>{best ? `Your best: ${best}` : 'How many can you land?'}</small>
           </button>
+
+          <fieldset className="la-you">
+            <legend>Your player</legend>
+            {(['man', 'woman'] as const).map((b) => (
+              <label key={b}>
+                <input type="radio" name="you" checked={you === b} onChange={() => { setYou(b); saveYou(b); }} />
+                <span>{b === 'man' ? 'Man' : 'Woman'}</span>
+              </label>
+            ))}
+          </fieldset>
 
           <section>
             <h2>Your racket</h2>

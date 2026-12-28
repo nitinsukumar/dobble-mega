@@ -15,6 +15,9 @@ const server = (name: string, port: number, env: Record<string, string>, ready =
   timeout: 30_000,
 });
 
+// Headless Chromium has no WebGL unless asked for the real GPU, and Love All turns down software rendering.
+const webgl = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : ['--use-gl=egl', '--ignore-gpu-blocklist'];
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
@@ -24,7 +27,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { viewport: { width: 390, height: 844 }, serviceWorkers: 'block', trace: 'retain-on-failure' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, launchOptions: { args: webgl } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: [

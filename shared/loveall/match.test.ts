@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HALF_L, HALF_W, SERVICE } from './physics.ts';
-import { MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
+import { LAG, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
 import { PEOPLE, opponent } from './people.ts';
 
 const PLAIN: Swing = { aim: 0, depth: 0.75, pace: 0.4, spin: 0.2, bend: 0 };
@@ -12,7 +12,7 @@ const events = (m: Match, until: (e: Event) => boolean, limit = 120 * 60): Event
 /** Serve at the top of the toss. */
 const serve = (m: Match, s: Partial<Swing> = {}, off = 0) => {
   while (!toss(m)) step(m);
-  while (m.t < TOSS_TOP + off) step(m);
+  while (m.t < TOSS_TOP - LAG + off) step(m);
   swing(m, { ...PLAIN, depth: 0.75, ...s });
 };
 /** A steady robot. `sd` is how many steps its timing wanders. */
@@ -23,12 +23,12 @@ function play(m: Match, sd: number, seed: number, points = 1e9) {
   let when = 0;
   const seen: Event[] = [];
   for (let k = 0; k < 120 * 900 && m.phase !== 'over' && points > 0; k++) {
-    if (m.server === 0 && toss(m)) when = TOSS_TOP + Math.round(g() * sd);
+    if (m.server === 0 && toss(m)) when = TOSS_TOP - LAG + Math.round(g() * sd);
     if (m.phase === 'toss' && m.server === 0 && m.t >= when) swing(m, PLAIN);
     if (m.phase === 'rally' && m.hitter === 1 && m.plan) {
       if (plan !== m.plan) {
         plan = m.plan;
-        when = plan.i + Math.round(g() * sd);
+        when = plan.i - LAG + Math.round(g() * sd);
       }
       if (m.i === Math.max(1, when)) swing(m, { ...PLAIN, aim: ((m.players[1].x > 0 ? -2.4 : 2.4) - plan!.ball.x * 0.5) / 5.2 + g() * 0.12, pace: 0.5 });
     }
@@ -85,25 +85,34 @@ test('a swipe far too soon still meets the ball, early; far too late misses', ()
   assert.ok(e.type === 'hit' && e.seat === 0 && e.timing === 'early');
   const late = incoming();
   const plan = late.plan!;
-  while (late.i <= plan.i + windowOf(late)) step(late);
+  while (late.i <= plan.i - LAG + windowOf(late) + 4) step(late);
   assert.equal(swing(late, PLAIN), false);
   const p = events(late, (x) => x.type === 'point');
   assert.ok(p.type === 'point' && p.why === 'missed');
   assert.equal(late.missed, 1);
 });
 
+test('a slightly early swipe is as good as a perfect one, and the racket waits for the ball', () => {
+  const m = incoming();
+  const plan = m.plan!;
+  while (m.i < plan.i - LAG - 12) step(m);
+  swing(m, PLAIN);
+  const e = events(m, (x) => x.type === 'hit');
+  assert.ok(e.type === 'hit' && e.timing === 'perfect', JSON.stringify(e));
+});
+
 test('timing steers a right-hander: early goes left on the forehand, late goes right', () => {
   const lands = (off: number) => {
     const m = incoming();
     const plan = m.plan!;
-    while (m.i < plan.i + off) step(m);
+    while (m.i < plan.i - LAG + off) step(m);
     const side = plan.side;
     swing(m, PLAIN);
-    step(m);
+    events(m, (e) => e.type === 'hit');
     return { x: m.flight!.at[m.flight!.bounces[0]].x, side };
   };
   const w = Math.round(WINDOW * 0.7);
-  const [early, clean, late] = [lands(-w), lands(0), lands(w)];
+  const [early, clean, late] = [lands(-w * 1.8), lands(0), lands(w)];
   assert.ok((early.x - clean.x) * clean.side < -0.3, `${early.x} ${clean.x}`);
   assert.ok((late.x - clean.x) * clean.side > 0.3, `${late.x} ${clean.x}`);
 });
@@ -184,10 +193,10 @@ test('nothing a thumb can do breaks the ball', () => {
   const r = mulberry(8);
   for (let n = 0; n < 150; n++) {
     const m = incoming(n % 6);
-    const at = m.plan!.i + Math.round((r() * 2 - 1) * windowOf(m));
+    const at = m.plan!.i - LAG + Math.round((r() * 2 - 1) * windowOf(m));
     while (m.i < at) step(m);
     swing(m, { aim: (r() * 2 - 1) * 3, depth: r() * 1.6, pace: r(), spin: r() * 2 - 1, bend: r() * 2 - 1 });
-    step(m);
+    events(m, (e) => e.type === 'hit' || e.type === 'point');
     for (const p of m.flight!.at) assert.ok(Number.isFinite(p.x + p.y + p.z) && Math.abs(p.x) < 60 && Math.abs(p.y) < 90 && p.z < 30);
     assert.ok(m.flight!.bounces.length > 0);
     assert.ok(m.speed < 50, `left the racket at ${m.speed} m/s`);
