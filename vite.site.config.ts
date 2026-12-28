@@ -27,6 +27,7 @@ export default defineConfig({
         scores: resolve('site/scores/index.html'),
         badly: resolve('site/badly/index.html'),
         excuse: resolve('site/excuse/index.html'),
+        loveall: resolve('site/loveall/index.html'),
       },
     },
   },

@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HALF_L, HALF_W, SERVICE } from './physics.ts';
+import { MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
+import { PEOPLE, opponent } from './people.ts';
+
+const PLAIN: Swing = { aim: 0, depth: 0.75, pace: 0.4, spin: 0.2, bend: 0 };
+const events = (m: Match, until: (e: Event) => boolean, limit = 120 * 60): Event => {
+  for (let k = 0; k < limit; k++) for (const e of step(m)) if (until(e)) return e;
+  throw new Error('nothing happened');
+};
+/** Serve at the top of the toss. */
+const serve = (m: Match, s: Partial<Swing> = {}, off = 0) => {
+  while (!toss(m)) step(m);
+  while (m.t < TOSS_TOP + off) step(m);
+  swing(m, { ...PLAIN, depth: 0.75, ...s });
+};
+/** A steady robot. `sd` is how many steps its timing wanders. */
+function play(m: Match, sd: number, seed: number, points = 1e9) {
+  const r = mulberry(seed);
+  const g = () => (r() + r() + r() + r() - 2) * 1.73;
+  let plan = m.plan;
+  let when = 0;
+  const seen: Event[] = [];
+  for (let k = 0; k < 120 * 900 && m.phase !== 'over' && points > 0; k++) {
+    if (m.server === 0 && toss(m)) when = TOSS_TOP + Math.round(g() * sd);
+    if (m.phase === 'toss' && m.server === 0 && m.t >= when) swing(m, PLAIN);
+    if (m.phase === 'rally' && m.hitter === 1 && m.plan) {
+      if (plan !== m.plan) {
+        plan = m.plan;
+        when = plan.i + Math.round(g() * sd);
+      }
+      if (m.i === Math.max(1, when)) swing(m, { ...PLAIN, aim: ((m.players[1].x > 0 ? -2.4 : 2.4) - plan!.ball.x * 0.5) / 5.2 + g() * 0.12, pace: 0.5 });
+    }
+    for (const e of step(m)) {
+      seen.push(e);
+      if (e.type === 'point') points--;
+    }
+  }
+  return seen;
+}
+
+test('a straight, well-timed serve lands in the right box from both sides', () => {
+  for (const score of [[0, 0], [1, 0]] as [number, number][]) {
+    const m = newMatch({ seed: 3 });
+    m.score = score;
+    while (m.t < 120) step(m);
+    serve(m);
+    const e = events(m, (x) => x.type === 'bounce');
+    assert.ok(e.type === 'bounce');
+    assert.ok(Math.sign(e.at.x) === Math.sign(serveBox(m).x) && e.at.y > 0 && e.at.y < SERVICE, JSON.stringify(e.at));
+  }
+});
+
+test('two bad serves lose the point, and one does not', () => {
+  const m = newMatch({ seed: 3 });
+  serve(m, { depth: 1.5, pace: 0.2 });
+  events(m, (e) => e.type === 'fault');
+  assert.ok(m.second && m.phase === 'ready');
+  serve(m, { depth: 1.5, pace: 0.2 });
+  const e = events(m, (x) => x.type === 'point');
+  assert.ok(e.type === 'point' && e.winner === 1 && e.why === 'double');
+  assert.deepEqual(m.score, [0, 1]);
+});
+
+test('a toss left alone can be thrown again', () => {
+  const m = newMatch({ seed: 1 });
+  while (!toss(m)) step(m);
+  for (let i = 0; i < TOSS_TOP * 2; i++) step(m);
+  assert.equal(m.phase, 'ready');
+  assert.deepEqual(m.score, [0, 0]);
+});
+
+/** Runs a rally until a ball is on its way to you. */
+const incoming = (seed = 5): Match => {
+  const m = newMatch({ mode: 'rally', seed });
+  while (!(m.phase === 'rally' && m.hitter === 1)) step(m);
+  return m;
+};
+
+test('a swipe far too soon still meets the ball, early; far too late misses', () => {
+  const early = incoming();
+  assert.ok(swing(early, PLAIN));
+  const e = events(early, (x) => x.type === 'hit');
+  assert.ok(e.type === 'hit' && e.seat === 0 && e.timing === 'early');
+  const late = incoming();
+  const plan = late.plan!;
+  while (late.i <= plan.i + windowOf(late)) step(late);
+  assert.equal(swing(late, PLAIN), false);
+  const p = events(late, (x) => x.type === 'point');
+  assert.ok(p.type === 'point' && p.why === 'missed');
+  assert.equal(late.missed, 1);
+});
+
+test('timing steers a right-hander: early goes left on the forehand, late goes right', () => {
+  const lands = (off: number) => {
+    const m = incoming();
+    const plan = m.plan!;
+    while (m.i < plan.i + off) step(m);
+    const side = plan.side;
+    swing(m, PLAIN);
+    step(m);
+    return { x: m.flight!.at[m.flight!.bounces[0]].x, side };
+  };
+  const w = Math.round(WINDOW * 0.7);
+  const [early, clean, late] = [lands(-w), lands(0), lands(w)];
+  assert.ok((early.x - clean.x) * clean.side < -0.3, `${early.x} ${clean.x}`);
+  assert.ok((late.x - clean.x) * clean.side > 0.3, `${late.x} ${clean.x}`);
+});
+
+test('a drag moves you only within your side, and back to the middle after a shot', () => {
+  const m = newMatch({ mode: 'rally', seed: 2 });
+  assert.equal(yours(m), false);
+  stand(m, 99, 99);
+  assert.ok(m.players[0].homeX < 6 && m.players[0].homeY < -2);
+  const k = incoming();
+  k.players[0].homeX = 4;
+  swing(k, PLAIN);
+  events(k, (e) => e.type === 'hit');
+  assert.equal(k.players[0].homeX, 0);
+});
+
+test('rally mode counts shots landed and ends after three misses', () => {
+  const m = newMatch({ mode: 'rally', seed: 9 });
+  const seen = play(m, 9, 4);
+  assert.equal(m.phase, 'over');
+  assert.equal(m.missed, MISSES);
+  assert.ok(m.shots > 3);
+  assert.equal(seen.at(-1)?.type, 'over');
+});
+
+test('a match is first to seven by two, and serve swaps after one point, then every two', () => {
+  const m = newMatch({ seed: 11 });
+  const servers: number[] = [m.server];
+  const r = play(m, 7, 2, 5);
+  assert.ok(r.length);
+  const t = newMatch({ seed: 11 });
+  for (let k = 0; k < 6; k++) {
+    if (k) servers.push(t.server);
+    // hand out the points without playing them
+    t.phase = 'pause';
+    t.score[k % 2]++;
+    t.t = 1e6;
+    step(t);
+  }
+  assert.deepEqual(servers, [0, 1, 1, 0, 0, 1]);
+  t.score = [7, 6];
+  t.phase = 'pause';
+  t.t = 1e6;
+  step(t);
+  assert.equal(t.phase, 'ready');
+  t.score = [8, 6];
+  t.phase = 'pause';
+  t.t = 1e6;
+  assert.deepEqual(step(t), [{ type: 'over', winner: 0 }]);
+  assert.equal(TO_WIN, 7);
+});
+
+test('the same seed and swings replay the same match', () => {
+  const go = () => {
+    const m = newMatch({ rung: 3, seed: 77 });
+    play(m, 8, 5, 4);
+    return JSON.stringify([m.score, m.ball, m.players]);
+  };
+  assert.equal(go(), go());
+});
+
+test('the ladder gets harder: a steady player beats the first and not the last', () => {
+  const wins = (rung: number) => {
+    let n = 0;
+    for (let s = 0; s < 8; s++) {
+      const m = newMatch({ rung, seed: s });
+      play(m, 8, s + 50);
+      if (m.score[0] > m.score[1]) n++;
+    }
+    return n;
+  };
+  assert.ok(wins(0) >= 6);
+  assert.ok(wins(PEOPLE.length - 1) <= 3);
+  assert.ok(opponent(PEOPLE.length).stray < opponent(0).stray);
+});
+
+test('nothing a thumb can do breaks the ball', () => {
+  const r = mulberry(8);
+  for (let n = 0; n < 150; n++) {
+    const m = incoming(n % 6);
+    const at = m.plan!.i + Math.round((r() * 2 - 1) * windowOf(m));
+    while (m.i < at) step(m);
+    swing(m, { aim: (r() * 2 - 1) * 3, depth: r() * 1.6, pace: r(), spin: r() * 2 - 1, bend: r() * 2 - 1 });
+    step(m);
+    for (const p of m.flight!.at) assert.ok(Number.isFinite(p.x + p.y + p.z) && Math.abs(p.x) < 60 && Math.abs(p.y) < 90 && p.z < 30);
+    assert.ok(m.flight!.bounces.length > 0);
+    assert.ok(m.speed < 50, `left the racket at ${m.speed} m/s`);
+  }
+  assert.ok(HALF_L > SERVICE && HALF_W > 4);
+});

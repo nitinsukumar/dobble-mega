@@ -1,0 +1,51 @@
+body.loveall { margin: 0; background: #173a4f; color: #fff; font-family: 'Figtree Variable', system-ui, sans-serif; overscroll-behavior: none; }
+.la-stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.la-stage canvas { display: block; width: 100%; height: 100%; }
+.la-hud {
+  position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: 72px 1fr 72px; align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0; pointer-events: none;
+}
+.la-quit { justify-self: start; min-height: 44px; padding: 0 8px; border: 0; background: none; color: #fff; font: 600 15px/1 'Figtree Variable', system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.la-score { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 12px; margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.la-score strong { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.la-serving::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #e6f23c; }
+.la-say, .la-hint { position: absolute; left: 16px; right: 16px; margin: 0; text-align: center; pointer-events: none; text-shadow: 0 2px 8px rgb(8 20 30 / 0.7); }
+.la-say { top: 34%; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.la-good { color: #e6f23c; }
+.la-hint { bottom: max(18px, env(safe-area-inset-bottom)); font-size: 17px; font-weight: 700; }
+.la-card {
+  position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; gap: 22px;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom)); background: rgb(14 40 58 / 0.84);
+}
+.la-card > * { flex: none; width: 100%; max-width: 380px; box-sizing: border-box; }
+.la-top { display: flex; align-items: center; justify-content: space-between; }
+.la-top .game-hub-link { color: #fff; }
+.la-card h1 { margin: 1vh 0 0; font: 800 52px/1 'Figtree Variable', system-ui, sans-serif; letter-spacing: -0.035em; color: #fff; }
+.la-card h2 { margin: 0 0 8px; font: 750 18px/1.3 'Figtree Variable', system-ui, sans-serif; color: #fff; }
+.la-card p { margin: 0; line-height: 1.4; }
+.la-lede { font-size: 18px; }
+.la-result { display: grid; gap: 8px; }
+.la-big { font-size: 88px; font-weight: 800; line-height: 1 !important; letter-spacing: -0.04em; color: #e6f23c; font-variant-numeric: tabular-nums; }
+.la-next { display: grid; gap: 6px; padding: 18px; border-radius: 14px; background: #f7f9fb; color: #12303f; border-top: 10px solid var(--shirt); }
+.la-next h2 { margin: 0; font-size: 26px; letter-spacing: -0.02em; color: #12303f; }
+.la-next .la-note { color: #41606f; }
+.la-card button { font-family: inherit; cursor: pointer; }
+.la-go { min-height: 54px; margin-top: 8px; border: 0; border-radius: 10px; background: #e6f23c; color: #12303f; font-size: 19px; font-weight: 800; }
+.la-second { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 18px; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 12px; background: none; color: #fff; font-size: 18px; font-weight: 750; }
+.la-second small { font-size: 15px; font-weight: 500; }
+.la-quiet { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; font-size: 15px; font-weight: 600; }
+.la-link { min-height: 44px; padding: 0 2px; border: 0; background: none; color: #e6f23c; font-size: inherit; font-weight: 700; text-decoration: underline; }
+.la-card a:not(.game-hub-link) { color: #e6f23c; }
+.la-card :is(button, a):focus-visible, .la-quit:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.la-next button:focus-visible { outline-color: #12303f; }
+.la-how { display: grid; gap: 10px; margin: 0 0 12px; }
+.la-how dt { font-weight: 750; }
+.la-how dd { margin: 0; line-height: 1.35; color: #cfdee6; }
+.la-note { color: #cfdee6; font-size: 15px; }
+.la-note + .la-note { margin-top: 8px; }
+.la-ladder { margin: 0; padding: 0; list-style: none; }
+.la-ladder li { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; min-height: 58px; padding: 6px 0; border-bottom: 1px solid rgb(255 255 255 / 0.16); }
+.la-ladder i { width: 14px; height: 30px; border-radius: 4px; }
+.la-ladder span span { display: block; font-size: 14px; line-height: 1.3; color: #cfdee6; }
+.la-ladder em { font-style: normal; font-weight: 700; }
+.la-locked i { opacity: 0.45; }

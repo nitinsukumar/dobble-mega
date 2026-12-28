@@ -198,6 +198,17 @@ Cross a busy station to the open gate, steering with a thumb stick below the sta
 - **What's kept.** The best score on the phone. When signed in: each player's latest solo walk (`excuse_walks`), how often it stopped a friend, and scores through `/glint/api/activity`.
 - **Code.** `shared/excuse.ts` (rules, no DOM), `server/excuse.ts` (`/excuse/api/station`, `/excuse/api/run`), `site/src/excuse/`, `e2e/excuse.spec.ts`.
 
+## Love All (`/loveall/`)
+
+Tennis with one thumb. While the ball is coming to you a swipe is your racket; while it is going away a drag moves you. Arrow keys and space work too.
+
+- **Physics.** `shared/loveall/physics.ts`: gravity, drag (0.51, as measured for new balls), lift from spin, and a bounce that trades spin for speed through the court's grip. It runs at 120 steps a second with no chance in it. Clay, hard and grass differ only in bounce and grip; those numbers are tuned by feel, not measured.
+- **Shots.** `site/src/loveall/gesture.ts` turns a path into aim, depth, pace, spin and bend. `solve()` then picks the lowest climb that reaches the target and clears the net, so hitting too hard without topspin goes long by itself. Mistiming turns the shot; stretching weakens it.
+- **Opponents.** Nine people in `shared/loveall/people.ts`, hitting with the same physics, each with their own habits. Beat one to meet the next; past the ninth they come round again, steadier and faster. A match is first to 7, by two.
+- **Long rally.** Count the shots you land before three misses, against a partner who asks for a little more each time.
+- **What's kept.** On the phone: `loveall.ladder` (opponents beaten) and `loveall.rally`. When signed in, results go through `/glint/api/activity` to the High scores page.
+- **Code.** `shared/loveall/match.ts` (rules, movement, opponents; no DOM), `site/src/loveall/`, `e2e/loveall.spec.ts`.
+
 ## High scores (`/scores/`)
 
 One page with a tab per game (`/scores/#lastcall`), for signed-in players. `server/scores.ts` defines every board; `shared/scores.ts` has the shapes. Glint, Word Handoff and Case Closed? are scored from what the server already keeps, the phone games from reported plays plus `phone_bests`: bests a phone held before it reported plays, sent when its player opens the hub or this page. A phone's old bests go to the first account that syncs it (`scores.owner` in localStorage).

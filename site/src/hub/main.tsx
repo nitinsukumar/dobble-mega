@@ -136,6 +136,22 @@ function BadlyArt() {
   );
 }
 
+function LoveAllArt() {
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect width="200" height="140" fill="#3f8a63" />
+      <path d="M62 18H138L186 140H14Z" fill="#2c63b8" stroke="#fff" strokeWidth="3" />
+      <path d="M52 44H148M100 44V92M33 92H167" stroke="#fff" strokeWidth="2.5" fill="none" />
+      <path d="M36 50H164V67H36Z" fill="#12303f" fillOpacity="0.5" />
+      <path d="M36 50H164" stroke="#fff" strokeWidth="4" />
+      <path d="M60 128C70 60 96 34 122 34" fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" />
+      <ellipse cx="136" cy="112" rx="12" ry="5" fill="#12303f" fillOpacity="0.4" />
+      <circle cx="136" cy="82" r="15" fill="#e6f23c" />
+      <path d="M126 71c6 6 6 16 0 22M146 71c-6 6-6 16 0 22" fill="none" stroke="#fff" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -197,6 +213,7 @@ const GAMES: {
   { id: 'lastcall', name: 'Last Call', Art: LastCallArt, description: 'Make a word before the next letter leaves.', detail: 'Daily, practice and live versus', filters: ['word', 'daily', 'versus'] },
   { id: 'excuse', name: 'Excuse Me', Art: ExcuseArt, description: 'Cross the busy station without bumping anyone.', detail: 'Beat your best, or two on one phone', filters: ['versus'] },
   { id: 'badly', name: 'Badly Put', Art: BadlyArt, description: 'Guess the film from a terrible description.', detail: 'English, Hindi, Tamil and Malayalam', filters: ['versus'] },
+  { id: 'loveall', name: 'Love All', Art: LoveAllArt, description: 'Tennis with one thumb, and real spin.', detail: 'Nine opponents, or one long rally', filters: [] },
 ];
 
 function Hub() {

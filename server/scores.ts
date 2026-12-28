@@ -67,6 +67,9 @@ export function highScores(db: Db): Board[] {
       board('badly', String(c), `Most films in ${CHALLENGE_NAME[c]}`, ['film', 'films'], `${plays} AND label = ?`, ['badly', 'solo', CHALLENGE_NAME[c]], { best: `badly.${c}` }),
     ),
     board('badly', 'room', 'Games won with friends', won, wins, ['badly', 'room']),
+    // A won match sends its place on the ladder; a lost one sends no score.
+    board('loveall', 'ladder', 'Highest on the ladder', ['opponent beaten', 'opponents beaten'], plays, ['loveall', 'match'], { best: 'loveall.ladder' }),
+    board('loveall', 'rally', 'Long rally', ['shot', 'shots'], plays, ['loveall', 'rally'], { best: 'loveall.rally' }),
   ];
 }
 

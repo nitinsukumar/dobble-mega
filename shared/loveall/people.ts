@@ -1,0 +1,70 @@
+import type { SurfaceName } from './physics.ts';
+
+/** How an opponent plays. Everyone hits with the same physics as you; only habits and skill differ. */
+export interface Person {
+  name: string;
+  habit: string;
+  /** how to beat them, shown after a loss */
+  tip: string;
+  surface: SurfaceName;
+  shirt: string;
+  left?: boolean;
+  /** running speed, m/s */
+  legs: number;
+  /** seconds before they start for the ball */
+  react: number;
+  /** how far a shot strays from its target, in metres */
+  stray: number;
+  /** rally and serve pace, m/s */
+  pace: number;
+  serve: number;
+  /** usual spin, rad/s: topspin above zero, slice below */
+  spin: number;
+  /** how wide and how deep they aim: 0 is the middle, 1 is the line */
+  wide: number;
+  deep: number;
+  /** how often they play a lob, a drop shot, or go for the open court */
+  lob?: number;
+  drop?: number;
+  hunt: number;
+  /** come forward after a good shot */
+  net?: number;
+}
+
+export const PEOPLE: readonly Person[] = [
+  { name: 'Sunday Suresh', habit: 'Gets it back, gently, down the middle.', tip: 'Hit to one side, then the other. Suresh hates running.', surface: 'hard', shirt: '#f2a33a', legs: 3.1, react: 0.42, stray: 1.0, pace: 21, serve: 24, spin: 90, wide: 0.3, deep: 0.55, hunt: 0.05 },
+  { name: 'Lobby Lata', habit: 'Everything goes up. Way up.', tip: 'Let the lob bounce, wait for it to drop to waist height, then hit it hard.', surface: 'clay', shirt: '#7b4bb3', legs: 3.6, react: 0.36, stray: 0.85, pace: 22, serve: 27, spin: 120, wide: 0.5, deep: 0.75, lob: 0.5, hunt: 0.15 },
+  { name: 'Slice Sebastian', habit: 'Keeps the ball so low you can’t attack it.', tip: 'Low balls won’t go fast and stay in. Pull back first for topspin.', surface: 'grass', shirt: '#2f8f83', legs: 4.0, react: 0.32, stray: 0.72, pace: 26, serve: 31, spin: -150, wide: 0.62, deep: 0.7, drop: 0.08, hunt: 0.25 },
+  { name: 'Netji', habit: 'Hits one shot and comes charging in.', tip: 'Lob over the top, or hit past the side Netji leaves open.', surface: 'grass', shirt: '#3b3f8f', legs: 4.5, react: 0.27, stray: 0.6, pace: 28, serve: 35, spin: 30, wide: 0.7, deep: 0.8, net: 0.85, hunt: 0.4 },
+  { name: 'Leela Lefty', habit: 'Left-handed, with topspin that jumps at your shoulder.', tip: 'Step inside the baseline and take it before it jumps.', surface: 'clay', shirt: '#e2603a', left: true, legs: 4.6, react: 0.25, stray: 0.5, pace: 30, serve: 34, spin: 330, wide: 0.8, deep: 0.8, hunt: 0.45 },
+  { name: 'Thunder Thomas', habit: 'One big serve, one big forehand, no plan B.', tip: 'Just get the serve back. Thomas misses in long rallies.', surface: 'grass', shirt: '#22252b', legs: 4.4, react: 0.26, stray: 0.55, pace: 36, serve: 47, spin: 70, wide: 0.82, deep: 0.85, hunt: 0.6 },
+  { name: 'Dropshot Dev', habit: 'Pushes you back, then drops it short.', tip: 'Stand a step further in. Dev only drops it when you are deep.', surface: 'hard', shirt: '#1f9e58', legs: 4.7, react: 0.24, stray: 0.46, pace: 29, serve: 35, spin: 140, wide: 0.78, deep: 0.85, drop: 0.3, hunt: 0.5 },
+  { name: 'Backboard Bina', habit: 'Never attacks. Never misses, either.', tip: 'Be patient. Open the court with a wide ball before you go for it.', surface: 'clay', shirt: '#d64d6f', legs: 4.9, react: 0.22, stray: 0.52, pace: 24, serve: 28, spin: 160, wide: 0.5, deep: 0.7, hunt: 0.1 },
+  { name: 'The Professor', habit: 'Always hits it where you aren’t.', tip: 'Recover to the middle after every shot, and change your spin.', surface: 'hard', shirt: '#8a1f3d', legs: 5.1, react: 0.2, stray: 0.33, pace: 33, serve: 41, spin: 210, wide: 0.86, deep: 0.85, lob: 0.08, drop: 0.1, net: 0.2, hunt: 0.85 },
+];
+
+/** Past the top, everyone comes back a little faster and steadier. */
+export function opponent(rung: number): Person {
+  const p = PEOPLE[rung % PEOPLE.length];
+  const season = Math.min(5, Math.floor(rung / PEOPLE.length));
+  if (!season) return p;
+  return {
+    ...p,
+    legs: Math.min(7.2, p.legs + 0.5 * season),
+    react: Math.max(0.15, p.react - 0.04 * season),
+    stray: p.stray * 0.85 ** season,
+    pace: p.pace + 1.5 * season,
+    serve: p.serve + 1.5 * season,
+    wide: Math.min(0.88, p.wide + 0.1 * season),
+    hunt: Math.min(1, p.hunt + 0.12 * season),
+  };
+}
+
+/** Rally mode's partner reaches nearly everything, and asks a little more of you every shot. */
+export function partner(shots: number): Person {
+  const k = 1 - Math.exp(-shots / 14);
+  return {
+    name: 'The rally', habit: '', tip: '', surface: 'hard', shirt: '#f2a33a', legs: 7.5, react: 0.05, stray: 0.12,
+    pace: 17 + 17 * k, serve: 20, spin: 90 + 160 * k, wide: 0.15 + 0.76 * k, deep: 0.55 + 0.3 * k, drop: 0.16 * k, lob: 0.05, hunt: 0.95 * k,
+  };
+}

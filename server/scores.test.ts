@@ -77,6 +77,13 @@ test('every game has high scores, best first, one row per player', async () => {
   assert.deepEqual(await rows('badly.60'), [['Ada', 14], ['Bo', 11]]);
   assert.deepEqual(await rows('badly.120'), [['Bo', 19]]);
   assert.deepEqual(await rows('badly.room'), [['Ada', 1]]);
+  // Love All: a won match counts for its rung, a lost one for nothing.
+  db.recordActivity(b, 'loveall', 'match', 'vs Netji', 4, 'won');
+  db.recordActivity(a, 'loveall', 'match', 'vs Lobby Lata', null, 'lost');
+  db.recordActivity(b, 'loveall', 'rally', null, 31, null);
+  await bests({ 'loveall.rally': 44 });
+  assert.deepEqual(await rows('loveall.ladder'), [['Bo', 4]]);
+  assert.deepEqual(await rows('loveall.rally'), [['Ada', 44], ['Bo', 31]]);
 
   db.setDisabled(b, true);
   assert.deepEqual(await rows('excuse.solo'), [['Ada', 12]]);

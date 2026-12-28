@@ -9,6 +9,7 @@ export const GAME_NAME: Record<AnyGame, string> = {
   lastcall: 'Last Call',
   excuse: 'Excuse Me',
   badly: 'Badly Put',
+  loveall: 'Love All',
 };
 
 const MODE_NAME: Record<string, string> = {
@@ -27,6 +28,8 @@ const MODE_NAME: Record<string, string> = {
   solo: 'Solo',
   together: 'Two players',
   room: 'With friends',
+  match: 'Match',
+  rally: 'Long rally',
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -73,6 +76,7 @@ export function describeEvent(e: ActivityEvent): { game: string; what: string; o
         : e.game === 'pocket' ? plural(e.score, 'swap')
         : e.game === 'bellwether' ? (e.mode === 'versus' ? `solved in ${e.score}s` : plural(e.score, 'try', 'tries'))
         : e.game === 'badly' && e.mode === 'solo' ? plural(e.score, 'film')
+        : e.game === 'loveall' ? (e.mode === 'match' ? null : plural(e.score, 'shot'))
         : e.game === 'excuse' ? plural(e.score, 'crossing')
         : plural(e.score, 'point');
       return {

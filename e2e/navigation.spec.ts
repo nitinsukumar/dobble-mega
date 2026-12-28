@@ -11,7 +11,7 @@ test('Bellwether first-visit Back opens the tower collection and browser Back re
   await expect(page.getByRole('region', { name: 'All towers' })).toBeVisible({ timeout: 2500 });
   await page.goBack();
   await expect(page).toHaveURL(`${SITE}/`);
-  await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(8);
+  await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(9);
 });
 
 const entries = [
@@ -23,6 +23,7 @@ const entries = [
   ['Last Call', LAST_CALL, '/lastcall/'],
   ['Excuse Me', SITE, '/excuse/'],
   ['Badly Put', SITE, '/badly/'],
+  ['Love All', SITE, '/loveall/'],
 ] as const;
 
 for (const [game, origin, path] of entries) {
@@ -33,7 +34,7 @@ for (const [game, origin, path] of entries) {
     await expect(home).toBeVisible({ timeout: 2500 });
     await home.click();
     await expect(page).toHaveURL(`${origin}/`);
-    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(8);
+    await expect(page.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(9);
   });
 }
 

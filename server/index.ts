@@ -466,6 +466,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/badly/') && !path.startsWith('/badly/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('badly/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/loveall/')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('loveall/index.html', DIST_SITE);
+      }
       if (page && site && path.startsWith('/excuse/') && !path.startsWith('/excuse/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('excuse/index.html', DIST_SITE);
       }
@@ -481,6 +484,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
     app.get('/scores', (_req, reply) => reply.redirect('/scores/'));
     app.get('/badly', (_req, reply) => reply.redirect('/badly/'));
+    app.get('/loveall', (_req, reply) => reply.redirect('/loveall/'));
     app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));
