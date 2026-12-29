@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEEP, LEVEL, LEVELS, canMove, homes, hue, isHome, isSorted, isStuck, move, numbered, replay, solve, topRun, type Cols } from './game.ts';
+import { DEEP, LEVEL, LEVELS, canMove, doneCount, hue, isDone, isSorted, isStuck, move, numbered, replay, solve, topRun, type Cols } from './game.ts';
 
-/** Colours 0, 1, 2 with coins 0–4, 5–9, 10–14; three homes and two spares. */
+/** Colours 0, 1, 2 with hoops 0–4, 5–9, 10–14. */
 const board = (...cols: Cols): Cols => cols;
 
-test('coins go only onto their own colour or an empty column, and a run moves together', () => {
+test('hoops go only onto their own colour or an empty post, and a run moves together', () => {
   const b = board([0, 5, 6], [7, 1], [], [], []);
   assert.equal(topRun(b[0]), 2);
   assert.equal(canMove(b, 0, 1), 0, 'blue on red');
@@ -18,20 +18,20 @@ test('coins go only onto their own colour or an empty column, and a run moves to
   assert.equal(canMove(b, 0, -1), 0);
 });
 
-test('only as many coins go across as there is room for', () => {
+test('only as many hoops go across as there is room for', () => {
   const b = board([0, 5, 6], [10, 1, 7, 8], [], [], []);
   assert.equal(canMove(b, 0, 1), 1);
   assert.deepEqual(move(b, 0, 1), [[0, 5], [10, 1, 7, 8, 6], [], [], []]);
 });
 
-test('a colour is home only in its own column, and then it stays put', () => {
-  const b = board([], [5, 6, 7, 8, 9], [0, 1, 2, 3, 4], [10, 11, 12, 13, 14], []);
-  assert.equal(isHome(b, 1), true);
-  assert.equal(isHome(b, 2), false, 'all one colour, but in the wrong column');
-  assert.equal(homes(b), 1);
+test('a colour is done on any post, once all its hoops are there, and then it stays put', () => {
+  const b = board([], [0, 1, 2, 3], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [4]);
+  assert.equal(isDone(b, 2), true);
+  assert.equal(isDone(b, 1), false);
+  assert.equal(doneCount(b), 2);
   assert.equal(isSorted(b), false);
-  assert.equal(canMove(b, 1, 0), 0);
-  assert.equal(isSorted(replay(b, [[2, 0], [3, 2]])), true);
+  assert.equal(canMove(b, 2, 0), 0);
+  assert.equal(isSorted(move(b, 4, 1)), true);
 });
 
 test('a board with nowhere to go is stuck, and a sorted one is not', () => {
@@ -50,7 +50,7 @@ for (const level of LEVELS) {
       assert.deepEqual(d.cols.flat().sort((a, b) => a - b), Array.from({ length: colours * DEEP }, (_, i) => i));
       assert.ok(d.cols.slice(0, colours).every((c) => c.length === DEEP), 'five rows, spares empty');
       assert.ok(d.cols.every((c) => new Set(c.map(hue)).size !== 1), 'nothing starts done');
-      const way = solve(d.cols, colours)!;
+      const way = solve(d.cols)!;
       assert.equal(way.length, d.par);
       assert.ok(isSorted(replay(d.cols, way)));
       if (n < 4) assert.deepEqual(numbered(level, n), d);
@@ -60,5 +60,5 @@ for (const level of LEVELS) {
 }
 
 test('the solver says when it cannot see a way', () => {
-  assert.equal(solve([[0, 5], [6, 1]], 2), null);
+  assert.equal(solve([[0, 5], [6, 1]]), null);
 });

@@ -8,7 +8,7 @@
  *   Glint game results and Case Closed? progress. Other writes answer "you're offline".
  */
 // Invalidate page shells without dropping the cached API data or hashed assets.
-const PAGES = 'pages-v2';
+const PAGES = 'pages-v3';
 const ASSETS = 'assets-v1';
 const API = 'api-v1';
 const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/stack/', '/scores/'];
@@ -228,10 +228,14 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);
-        try {
-          const res = await withTimeout(fetch(req), 6000);
+        // Kept even when it comes too late to show, so a slow phone isn't left on an old page.
+        const fresh = fetch(req).then((res) => {
           if (res.ok) cache.put(shell, res.clone());
           return res;
+        });
+        e.waitUntil(fresh.catch(() => {}));
+        try {
+          return await withTimeout(fresh, 6000);
         } catch {
           return (await cache.match(shell)) ?? (await cache.match('/')) ?? new Response('Offline', { status: 503 });
         }

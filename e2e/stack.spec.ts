@@ -4,13 +4,13 @@ import { COLOURS, DEEP, LEVEL, numbered, solve, type Cols, type Level, type Move
 const SITE = 'http://127.0.0.1:8841';
 const lanes = (page: Page, board: string) => page.getByRole('group', { name: board }).getByRole('button');
 
-/** Reads a board off the page: the coins' names, top first. */
+/** Reads a board off the page: the hoops' names, top first. */
 async function read(page: Page, board: string, colours: number): Promise<Cols> {
   const used = Array<number>(colours).fill(0);
   const labels = await lanes(page, board).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!));
-  return labels.map((l, i) => {
+  return labels.map((l) => {
     const what = l.split(': ')[1];
-    const names = what === 'empty' ? [] : what === 'done' ? Array<string>(DEEP).fill(COLOURS[i]) : what.split(', ').reverse();
+    const names = what === 'empty' ? [] : what.startsWith('done') ? Array<string>(DEEP).fill(what.split(', ')[1]) : what.split(', ').reverse();
     return names.map((x) => {
       const c = COLOURS.indexOf(x);
       return c * DEEP + used[c]++;
@@ -36,9 +36,9 @@ test('a guest sorts a board with no timer: tap, drag, undo, hint, come back late
   await page.screenshot({ path: 'test-results/stack-home.png', fullPage: true });
   await start(page, 'easy');
   const d = numbered('easy', 1);
-  const way = solve(d.cols, 5)!;
+  const way = solve(d.cols)!;
   const board = 'Easy board 1';
-  expect(await read(page, board, 5)).toHaveLength(8);
+  expect(await read(page, board, 5)).toHaveLength(7);
   const before = await lanes(page, board).nth(way[0][0]).getAttribute('aria-label');
 
   // Tap to lift, tap again to put it back; nothing has moved.
@@ -53,25 +53,25 @@ test('a guest sorts a board with no timer: tap, drag, undo, hint, come back late
   // Drag across.
   const box = async (i: number) => (await lanes(page, board).nth(i).boundingBox())!;
   const [a, b] = [await box(way[0][0]), await box(way[0][1])];
-  await page.mouse.move(a.x + a.width / 2, a.y + 40);
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height * 0.7);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + 60, { steps: 6 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.6, { steps: 6 });
   await page.mouse.up();
   await expect(page.getByLabel('1 moves, target')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(lanes(page, board).nth(way[0][0])).toHaveAttribute('aria-label', before!);
 
-  // A coin can't go on another colour.
+  // A hoop can't go on another colour.
   const tops = d.cols.slice(0, 5).map((c) => Math.floor(c.at(-1)! / DEEP));
   const other = tops.findIndex((c) => c !== tops[0]);
   await lanes(page, board).nth(0).click();
   await lanes(page, board).nth(other).click();
-  await expect(page.getByRole('status')).toHaveText(/own colour, or in an empty column/);
+  await expect(page.getByRole('status')).toHaveText(/own colour, or on an empty post/);
   await lanes(page, board).nth(other).click();
 
   await page.getByRole('button', { name: 'Hint' }).click();
-  await expect(page.locator('.cs-hint-from')).toHaveCount(1);
-  await expect(page.locator('.cs-hint-to')).toHaveCount(1);
+  await expect(page.locator('[data-hint=from]')).toHaveCount(1);
+  await expect(page.locator('[data-hint=to]')).toHaveCount(1);
 
   // Half way, leave, and carry on from the same place.
   const half = Math.floor(way.length / 2);
@@ -95,14 +95,14 @@ test('a guest sorts a board with no timer: tap, drag, undo, hint, come back late
 
 test('the keyboard can play', async ({ page }) => {
   await start(page, 'medium');
-  const [from, to] = solve(numbered('medium', 1).cols, 5)![0];
+  const [from, to] = solve(numbered('medium', 1).cols)![0];
   await lanes(page, 'Medium board 1').nth(from).press('Enter');
   await expect(lanes(page, 'Medium board 1').nth(from)).toHaveAttribute('aria-pressed', 'true');
   await lanes(page, 'Medium board 1').nth(to).press('Space');
   await expect(page.getByLabel('1 moves, target')).toBeVisible();
 });
 
-test('two phones race on the same board by link, and a refresh keeps your coins', async ({ browser }) => {
+test('two phones race on the same board by link, and a refresh keeps your hoops', async ({ browser }) => {
   const phone = async () => (await browser.newContext({ viewport: { width: 375, height: 667 } })).newPage();
   const [a, b] = [await phone(), await phone()];
   await a.goto(`${SITE}/stack/`);
@@ -122,20 +122,20 @@ test('two phones race on the same board by link, and a refresh keeps your coins'
   await a.getByRole('button', { name: 'Start the race' }).click();
 
   const mine = 'Your board';
-  await expect(lanes(a, mine)).toHaveCount(8);
+  await expect(lanes(a, mine)).toHaveCount(7);
   await a.waitForTimeout(500);
   await a.screenshot({ path: 'test-results/stack-count.png' });
   await expect(lanes(a, mine).first()).not.toHaveAttribute('aria-disabled', 'true');
   await expect(lanes(b, mine).first()).not.toHaveAttribute('aria-disabled', 'true');
   const cols = await read(a, mine, 5);
   expect(await read(b, mine, 5)).toEqual(cols);
-  const way = solve(cols, 5)!;
+  const way = solve(cols)!;
 
   await play(a, mine, way.slice(0, 6));
   const then = await read(a, mine, 5);
   await expect.poll(() => read(b, 'Asha’s board', 5)).toEqual(then);
   await a.reload();
-  await expect(lanes(a, mine)).toHaveCount(8);
+  await expect(lanes(a, mine)).toHaveCount(7);
   expect(await read(a, mine, 5)).toEqual(then);
   await play(b, mine, way.slice(0, -1));
   await b.waitForTimeout(400);
@@ -159,9 +159,9 @@ test('two people race on one phone, each from their own end', async ({ page }) =
   await page.getByRole('button', { name: 'Race on this phone' }).click();
   const [one, two] = ['Player 1, board', 'Player 2, board'];
   await expect(lanes(page, one).first()).not.toHaveAttribute('aria-disabled', 'true');
-  const cols = await read(page, one, 5);
-  expect(await read(page, two, 5)).toEqual(cols);
-  const way = solve(cols, 5)!;
+  const cols = await read(page, one, 6);
+  expect(await read(page, two, 6)).toEqual(cols);
+  const way = solve(cols)!;
 
   // The far player drags upside down.
   const at = async (i: number) => {
@@ -178,20 +178,20 @@ test('two people race on one phone, each from their own end', async ({ page }) =
   await play(page, one, way.slice(0, 3));
   await play(page, two, way.slice(1));
   await expect(page.getByRole('region', { name: 'Player 2' }).getByRole('status')).toHaveText('You win!');
-  await expect(page.getByRole('region', { name: 'Player 1' }).getByRole('status')).toHaveText(/^Beaten with \d of 5 home$/);
+  await expect(page.getByRole('region', { name: 'Player 1' }).getByRole('status')).toHaveText(/^Beaten with \d of 6 done$/);
   await expect(page.getByLabel('Player 1 has 0 wins, player 2 has 1')).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/stack-table-won.png' });
   await page.getByRole('button', { name: 'Race again' }).click();
   await expect(lanes(page, one).first()).not.toHaveAttribute('aria-disabled', 'true');
-  expect(await read(page, one, 5)).not.toEqual(cols);
+  expect(await read(page, one, 6)).not.toEqual(cols);
 });
 
 for (const [w, h] of [[320, 568], [844, 390], [1280, 800]] as const) {
   test(`hard, and a race on one screen, fit ${w} by ${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await start(page, 'hard');
-    await expect(lanes(page, 'Hard board 1')).toHaveCount(9);
+    await expect(lanes(page, 'Hard board 1')).toHaveCount(10);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `test-results/stack-hard-${w}.png` });
     for (const x of ['Undo', 'Hint', 'Start again']) await expect(page.getByRole('button', { name: x })).toBeInViewport({ ratio: 1 });

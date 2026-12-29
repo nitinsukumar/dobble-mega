@@ -13,7 +13,7 @@ import { Room } from './Room.tsx';
 import { Solo } from './Solo.tsx';
 import { Table } from './Table.tsx';
 import { isMuted, setMuted, unlock } from './sound.ts';
-import { loadDone, loadLevel, loadLog, loadName, loadSeat, saveLevel, saveName } from './store.ts';
+import { loadDone, loadLevel, loadLog, loadName, loadSeat, loadShapes, saveLevel, saveName, saveShapes } from './store.ts';
 import '../site.css';
 import './stack.css';
 
@@ -33,6 +33,7 @@ function App() {
   const [page, setPage] = useState<Page>(firstPage);
   const [level, setLevelState] = useState(loadLevel);
   const [muted, setMutedState] = useState(isMuted);
+  const [shapes, setShapes] = useState(loadShapes);
   const [signIn, setSignIn] = useState(false);
   const [name, setName] = useState(() => loadName() || session?.user.name.slice(0, NAME_MAX) || '');
   const [code, setCode] = useState(() => invited() ?? '');
@@ -133,14 +134,14 @@ function App() {
     <main className="cs-card">
       {top}
       <h1>Color Stack</h1>
-      <p className="cs-lede">Five rows of mixed-up coins. Move them until every colour is in its own column. There’s no timer.</p>
+      <p className="cs-lede">Five rows of mixed-up hoops. Move them until every colour has a post to itself. There’s no timer.</p>
       <div className="cs-pick">
         {LEVELS.map((l) => {
           const n = loadDone(l) + 1;
           return (
             <button key={l} className="cs-go" onClick={() => go({ at: 'solo', level: l })}>
               {LEVEL[l].name}
-              <small>{LEVEL[l].colours} colours, {LEVEL[l].spare} spare columns</small>
+              <small>{LEVEL[l].colours} colours, {LEVEL[l].spare} empty posts</small>
               <em>{loadLog(l, n).length ? `Carry on with board ${n}` : `Board ${n}`}</em>
             </button>
           );
@@ -150,10 +151,21 @@ function App() {
       <section>
         <h2>How it works</h2>
         <ul className="cs-rules">
-          <li>Coins of one colour at the top of a column move together.</li>
-          <li>Put them on the same colour, or in an empty column.</li>
-          <li>The colour at the foot of a column shows whose home it is.</li>
+          <li>Tap a post to lift its top hoop, then tap where it should go.</li>
+          <li>Hoops go on the same colour, or on an empty post.</li>
+          <li>Matching hoops underneath follow by themselves.</li>
         </ul>
+        <label className="cs-check">
+          <input
+            type="checkbox"
+            checked={shapes}
+            onChange={(e) => {
+              setShapes(e.target.checked);
+              saveShapes(e.target.checked);
+            }}
+          />
+          Put a shape on each colour
+        </label>
       </section>
       {!session && (
         <p className="cs-note">

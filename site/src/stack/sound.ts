@@ -27,13 +27,14 @@ export function unlock() {
   }
 }
 
-function tone(freq: number, secs: number, type: OscillatorType, volume: number, wait = 0) {
+function tone(freq: number, secs: number, type: OscillatorType, volume: number, wait = 0, to = freq) {
   if (muted || !ctx) return;
   const at = ctx.currentTime + wait;
   const o = ctx.createOscillator();
   const a = ctx.createGain();
   o.type = type;
-  o.frequency.value = freq;
+  o.frequency.setValueAtTime(freq, at);
+  if (to !== freq) o.frequency.exponentialRampToValueAtTime(to, at + secs * 0.7);
   a.gain.setValueAtTime(volume, at);
   a.gain.exponentialRampToValueAtTime(0.001, at + secs);
   o.connect(a).connect(ctx.destination);
@@ -41,18 +42,29 @@ function tone(freq: number, secs: number, type: OscillatorType, volume: number, 
   o.stop(at + secs);
 }
 
+/** A tiny tap you can feel, on phones that have one (Android). */
+export function buzz(ms: number) {
+  try {
+    if (!muted) navigator.vibrate?.(ms);
+  } catch {
+    /* not allowed here */
+  }
+}
+
 export const sounds = {
-  lift: () => tone(1250, 0.05, 'triangle', 0.07),
-  /** one clack per coin, higher as the column fills */
-  drop: (coins: number, height: number) => {
-    for (let i = 0; i < coins; i++) {
-      tone(620 + 70 * (height + i), 0.07, 'triangle', 0.16, i * 0.05);
-      tone(2300, 0.025, 'square', 0.025, i * 0.05);
-    }
+  /** a hoop sliding up its post */
+  lift: () => tone(420, 0.1, 'sine', 0.12, 0, 820),
+  /** and away across the board */
+  send: () => tone(700, 0.16, 'sine', 0.05, 0.02, 520),
+  /** a soft, hollow plop, a little higher for each hoop already there */
+  land: (level: number) => {
+    const f = 300 * 2 ** ((level * 2.4) / 12);
+    tone(f * 2.1, 0.13, 'sine', 0.24, 0, f);
+    tone(f * 5, 0.03, 'triangle', 0.06);
   },
-  no: () => tone(150, 0.12, 'triangle', 0.14),
-  home: () => [659, 988].forEach((f, i) => tone(f, 0.3, 'sine', 0.12, 0.1 + i * 0.09)),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, 'triangle', 0.13, 0.15 + i * 0.11)),
+  no: () => tone(190, 0.14, 'triangle', 0.14, 0, 140),
+  home: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, 'sine', 0.1, i * 0.055)),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, 'triangle', 0.12, 0.35 + i * 0.1)),
   lose: () => [392, 330].forEach((f, i) => tone(f, 0.35, 'sine', 0.1, i * 0.16)),
   tick: () => tone(880, 0.08, 'sine', 0.1),
 };

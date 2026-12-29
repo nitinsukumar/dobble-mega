@@ -200,10 +200,12 @@ Cross a busy station to the open gate, steering with a thumb stick below the sta
 
 ## Color Stack (`/stack/`)
 
-Sort five rows of mixed-up coins until every colour is in its own column. No timer.
+Sort five rows of mixed-up hoops until every colour has a post to itself. No timer.
 
-- **Rules.** `shared/stack/game.ts`. Coins of one colour at the top of a column move together, onto the same colour or into an empty column. Column i is the home of colour i, and a colour that is home stays put. Easy is 5 colours and 3 spare columns, Medium 5 and 2, Hard 7 and 2.
-- **Boards.** Dealt from a seed, so board 12 is the same on every phone. `solve()` (a beam search, about 20 ms) proves each one can be sorted, sets the target, and gives the hints. Changing `solve`, `deal` or `numbered` can change the numbered boards.
+- **Rules.** `shared/stack/game.ts`. The top hoop, and matching ones under it, go onto the same colour or an empty post. A colour can finish on any post and then stays put. Easy is 5 colours, Medium 6, Hard 8, each with 2 empty posts.
+- **Boards.** Dealt from a seed, so board 12 is the same on every phone. `solve()` (a beam search, about 30 ms) proves each one can be sorted, sets the target, and gives the hints. Changing `solve`, `deal`, `numbered` or `LEVEL` can change the numbered boards.
+- **Drawing.** `hoops.ts` traces each hoop as a real torus once per size and colour, in plain JavaScript, so there are no image files and no WebGL. `stage.ts` copies those pictures to a canvas and moves them: up the post, across, down, each hoop following the last. The buttons over the posts are what taps, keyboards and tests use.
+- **Old phones.** Sizes are worked out in JavaScript. The first version used CSS container units, which Android browsers before Chrome 105 don't have, and the board vanished there. Keep container units and `:has()` out of `stack.css`.
 - **Two players.** The same board for both, first to sort it wins. On one phone each player has an end (`Table.tsx`); on two, rooms over `/stack/ws` joined by code or link (`/stack/r/CODE`). The server deals and checks every move, and either player can pick the level and start.
 - **What's kept.** On the phone: boards sorted per level (`stack.done.easy` and so on) and the unfinished board. When signed in, results go through `/glint/api/activity` to the High scores page.
 - **Code.** `shared/stack/`, `server/stack.ts`, `site/src/stack/`, `e2e/stack.spec.ts`.

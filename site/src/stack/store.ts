@@ -22,7 +22,7 @@ export const saveDone = (l: Level, n: number) => write(`stack.done.${l}`, String
 /** Moves made on an unfinished board, so you can put the phone down and come back. */
 export function loadLog(l: Level, n: number): Move[] {
   try {
-    const v = JSON.parse(read(`stack.log.${l}`) ?? 'null') as { n: number; log: unknown } | null;
+    const v = JSON.parse(read(`stack.hoops.${l}`) ?? 'null') as { n: number; log: unknown } | null;
     if (v?.n !== n || !Array.isArray(v.log)) return [];
     const cols = LEVEL[l].colours + LEVEL[l].spare;
     const ok = (x: unknown) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < cols;
@@ -31,7 +31,11 @@ export function loadLog(l: Level, n: number): Move[] {
     return [];
   }
 }
-export const saveLog = (l: Level, n: number, log: Move[]) => write(`stack.log.${l}`, JSON.stringify({ n, log }));
+export const saveLog = (l: Level, n: number, log: Move[]) => write(`stack.hoops.${l}`, JSON.stringify({ n, log }));
+
+/** Marks on the hoops, for telling colours apart. */
+export const loadShapes = () => read('stack.shapes') === '1';
+export const saveShapes = (on: boolean) => write('stack.shapes', on ? '1' : '0');
 
 export const loadLevel = (): Level => {
   const l = read('stack.level');

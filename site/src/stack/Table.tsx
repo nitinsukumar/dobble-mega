@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { randomSeed } from '../../../shared/rng.ts';
-import { LEVEL, deal, homes, isSorted, isStuck, move, replay, type Cols, type Level, type Move } from '../../../shared/stack/game.ts';
+import { LEVEL, deal, doneCount, isSorted, isStuck, move, replay, type Cols, type Level, type Move } from '../../../shared/stack/game.ts';
 import { reportPlay } from '../activity.ts';
 import { Board } from './Board.tsx';
 import { useCountdown } from './bits.tsx';
@@ -35,13 +35,12 @@ function Side({ start, level, who, flip, count, result, onWin }: {
     const after = move(cols, from, to);
     setLog([...log, [from, to]]);
     if (isSorted(after)) onWin();
-    else if (homes(after) > homes(cols)) sounds.home();
   };
   return (
     <section className={`cs-side${flip ? ' cs-turned' : ''}${result ? ` cs-${result}` : ''}`} aria-label={who}>
-      <Board cols={cols} colours={colours} label={`${who}, board`} onMove={play} disabled={count > 0 || !!result} flip={flip} />
+      <Board cols={cols} label={`${who}, board`} onMove={play} disabled={count > 0 || !!result} flip={flip} />
       <div className="cs-side-foot">
-        <p role="status">{result ? (result === 'won' ? 'You win!' : `Beaten with ${homes(cols)} of ${colours} home`) : isStuck(cols) ? 'No moves left. Undo.' : `${homes(cols)} of ${colours} home`}</p>
+        <p role="status">{result ? (result === 'won' ? 'You win!' : `Beaten with ${doneCount(cols)} of ${colours} done`) : isStuck(cols) ? 'No moves left. Undo.' : `${doneCount(cols)} of ${colours} done`}</p>
         <button className="cs-second" disabled={!log.length || !!result} onClick={() => setLog(log.slice(0, -1))}>Undo</button>
       </div>
       {count > 0 && <p className="cs-count" aria-hidden="true">{count}</p>}

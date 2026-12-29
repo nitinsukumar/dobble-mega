@@ -1,23 +1,20 @@
 import { rng, shuffle } from '../rng.ts';
 
-/** Coins of each colour, and how many a column holds. */
+/** Hoops of each colour, and how many a post holds. */
 export const DEEP = 5;
 
-export const COLOURS = ['red', 'yellow', 'green', 'blue', 'purple', 'orange', 'black'];
+export const COLOURS = ['red', 'yellow', 'green', 'blue', 'purple', 'orange', 'pink', 'aqua'];
 
 export type Level = 'easy' | 'medium' | 'hard';
 export const LEVELS: readonly Level[] = ['easy', 'medium', 'hard'];
 export const LEVEL: Record<Level, { name: string; colours: number; spare: number }> = {
-  easy: { name: 'Easy', colours: 5, spare: 3 },
-  medium: { name: 'Medium', colours: 5, spare: 2 },
-  hard: { name: 'Hard', colours: 7, spare: 2 },
+  easy: { name: 'Easy', colours: 5, spare: 2 },
+  medium: { name: 'Medium', colours: 6, spare: 2 },
+  hard: { name: 'Hard', colours: 8, spare: 2 },
 };
 export const isLevel = (x: unknown): x is Level => LEVELS.includes(x as Level);
 
-/**
- * Columns of coins, bottom first. A coin is a number, so each one can be followed as it moves;
- * its colour is `hue(coin)`. Column i is the home of colour i, and the columns after those are spare.
- */
+/** Posts of hoops, bottom first. A hoop is a number, so each one can be followed as it moves; its colour is `hue(hoop)`. */
 export type Cols = number[][];
 export type Move = [from: number, to: number];
 export interface Deal {
@@ -26,23 +23,23 @@ export interface Deal {
   par: number;
 }
 
-export const hue = (coin: number) => Math.floor(coin / DEEP);
+export const hue = (hoop: number) => Math.floor(hoop / DEEP);
 
-/** A colour is home when all of its coins are in its own column. Those coins stay put. */
-export const isHome = (cols: Cols, i: number) => cols[i].length === DEEP && cols[i].every((c) => hue(c) === i);
+/** A post is done when it holds every hoop of one colour. Those hoops stay put. */
+export const isDone = (cols: Cols, i: number) => topRun(cols[i]) === DEEP;
 
-/** The coins that lift together: everything of one colour at the top of a column. */
+/** The hoops that move together: everything of one colour at the top of a post. */
 export function topRun(col: number[]): number {
   let n = 0;
   while (n < col.length && hue(col[col.length - 1 - n]) === hue(col[col.length - 1])) n++;
   return n;
 }
 
-/** How many coins would go across: 0 when the move isn't allowed. */
+/** How many hoops would go across: 0 when the move isn't allowed. */
 export function canMove(cols: Cols, from: number, to: number): number {
   const a = cols[from];
   const b = cols[to];
-  if (!a?.length || !b || from === to || isHome(cols, from)) return 0;
+  if (!a?.length || !b || from === to || isDone(cols, from)) return 0;
   if (b.length && hue(b[b.length - 1]) !== hue(a[a.length - 1])) return 0;
   return Math.min(topRun(a), DEEP - b.length);
 }
@@ -59,33 +56,22 @@ export function move(cols: Cols, from: number, to: number): Cols {
 
 export const replay = (cols: Cols, log: readonly Move[]): Cols => log.reduce((c, [from, to]) => move(c, from, to), cols);
 
-/** Sorted: every coin is in its own colour's column. */
-export const isSorted = (cols: Cols) => cols.every((col, i) => !col.length || isHome(cols, i));
-export const homes = (cols: Cols) => cols.filter((_, i) => isHome(cols, i)).length;
+/** Sorted: every colour has a post to itself. */
+export const isSorted = (cols: Cols) => cols.every((col, i) => !col.length || isDone(cols, i));
+export const doneCount = (cols: Cols) => cols.filter((_, i) => isDone(cols, i)).length;
 export const isStuck = (cols: Cols) => !isSorted(cols) && !cols.some((_, a) => cols.some((_, b) => canMove(cols, a, b) > 0));
 
-/** Runs that still have to move at least once: a floor on the moves left. */
-function runsAway(cols: Cols): number {
-  let n = 0;
-  cols.forEach((col, i) => {
-    col.forEach((c, j) => {
-      if (j === 0 ? hue(c) !== i : hue(c) !== hue(col[j - 1])) n++;
-    });
-  });
-  return n;
-}
+/** Runs of one colour on the board. A sorted board has one for each colour. */
+const runs = (cols: Cols) => cols.reduce((n, col) => n + col.filter((c, j) => !j || hue(c) !== hue(col[j - 1])).length, 0);
 
-/** Spare columns are interchangeable, and so are coins of one colour. */
-function key(cols: Cols, colours: number): string {
-  const s = cols.map((col) => String.fromCharCode(...col.map((c) => 97 + hue(c))));
-  return `${s.slice(0, colours).join('.')}/${s.slice(colours).sort().join('.')}`;
-}
+/** Posts are interchangeable, and so are hoops of one colour. */
+const key = (cols: Cols) => cols.map((col) => String.fromCharCode(...col.map((c) => 97 + hue(c)))).sort().join('.');
 
 /** Finds a short way through, or null when it can't see one. `width` is how many boards it keeps in mind. */
-export function solve(start: Cols, colours: number, width = 120): Move[] | null {
+export function solve(start: Cols, width = 300): Move[] | null {
   interface Node { cols: Cols; last: Move | null; back: Node | null; cost: number }
   let edge: Node[] = [{ cols: start, last: null, back: null, cost: 0 }];
-  const seen = new Set([key(start, colours)]);
+  const seen = new Set([key(start)]);
   for (let depth = 0; edge.length && depth < 120; depth++) {
     const next: Node[] = [];
     for (const node of edge) {
@@ -95,20 +81,20 @@ export function solve(start: Cols, colours: number, width = 120): Move[] | null 
         return path;
       }
       for (let from = 0; from < node.cols.length; from++) {
-        let triedSpare = false;
+        let triedEmpty = false;
         const whole = topRun(node.cols[from]) === node.cols[from].length;
         for (let to = 0; to < node.cols.length; to++) {
           if (!canMove(node.cols, from, to)) continue;
-          if (to >= colours && !node.cols[to].length) {
-            // One empty spare is as good as another, and swapping a whole pile between spares does nothing.
-            if (triedSpare || (whole && from >= colours)) continue;
-            triedSpare = true;
+          if (!node.cols[to].length) {
+            // One empty post is as good as another, and moving a whole pile to one does nothing.
+            if (triedEmpty || whole) continue;
+            triedEmpty = true;
           }
           const cols = move(node.cols, from, to);
-          const k = key(cols, colours);
+          const k = key(cols);
           if (seen.has(k)) continue;
           seen.add(k);
-          next.push({ cols, last: [from, to], back: node, cost: runsAway(cols) - 0.5 * cols.filter((c) => !c.length).length });
+          next.push({ cols, last: [from, to], back: node, cost: runs(cols) - 0.5 * cols.filter((c) => !c.length).length });
         }
       }
     }
@@ -122,11 +108,11 @@ export function deal(level: Level, seed: number): Deal {
   const { colours, spare } = LEVEL[level];
   const random = rng(seed);
   for (;;) {
-    const coins = shuffle(Array.from({ length: colours * DEEP }, (_, i) => i), random);
-    const cols: Cols = Array.from({ length: colours + spare }, (_, i) => (i < colours ? coins.slice(i * DEEP, (i + 1) * DEEP) : []));
-    // Well mixed: no coin starts on its own colour more than a couple of times.
+    const hoops = shuffle(Array.from({ length: colours * DEEP }, (_, i) => i), random);
+    const cols: Cols = Array.from({ length: colours + spare }, (_, i) => (i < colours ? hoops.slice(i * DEEP, (i + 1) * DEEP) : []));
+    // Well mixed: no hoop starts on its own colour more than a couple of times.
     if (cols.reduce((n, col) => n + col.filter((c, j) => j > 0 && hue(c) === hue(col[j - 1])).length, 0) > 3) continue;
-    const way = solve(cols, colours);
+    const way = solve(cols);
     if (way) return { cols, par: way.length };
   }
 }

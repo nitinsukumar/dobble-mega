@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { buildServer } from './index.ts';
 import { Db } from './db.ts';
-import { LEVEL, isSorted, move, solve, type Move } from '../shared/stack/game.ts';
+import { isSorted, move, solve, type Move } from '../shared/stack/game.ts';
 import type { ClientMsg, RoomView, ServerMsg } from '../shared/stack/proto.ts';
 
 async function setup(countdown = 0) {
@@ -67,7 +67,7 @@ test('two players get the same board, and the first to sort it wins', async () =
 
   a.send({ t: 'move', g: 1, k: 0, from: 5, to: 0 });
   a.send({ t: 'move', g: 1, k: 0, from: '__proto__' as never, to: 0 });
-  const way = solve(v.start, LEVEL.medium.colours)!;
+  const way = solve(v.start)!;
   a.send({ t: 'move', g: 1, k: 0, from: way[0][0], to: way[0][1] });
   a.send({ t: 'move', g: 1, k: 0, from: way[1][0], to: way[1][1] });
   await b.until((x) => x.players[0].moves === 1);
@@ -95,7 +95,7 @@ test('moves wait for the countdown, can be undone, and survive a dropped connect
   a.send({ t: 'start' });
   const v = await a.until((x) => x.phase === 'playing');
   assert.ok(v.startsIn > 0 && v.startsIn <= 150);
-  const way = solve(v.start, LEVEL.easy.colours)!;
+  const way = solve(v.start)!;
   const go = (k: number, m: Move) => a.send({ t: 'move', g: 1, k, from: m[0], to: m[1] });
   go(0, way[0]);
   await new Promise((ok) => setTimeout(ok, 200));

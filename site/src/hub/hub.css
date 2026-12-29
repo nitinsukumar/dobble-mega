@@ -74,7 +74,7 @@ body { background: #eef1ee; }
 .tile-excuse { --cover: #d5ddd6; }
 .tile-badly { --cover: #7c1d33; }
 .tile-loveall { --cover: #2c63b8; }
-.tile-stack { --cover: #ffb9cc; }
+.tile-stack { --cover: #1b2350; }
 .tile-case h2 { font-family: 'Courier Prime', ui-monospace, monospace; letter-spacing: 0; }
 .tile-handoff h2, .tile-lastcall h2 { font-family: 'Roboto Slab Variable', Georgia, serif; }
 .tile-badly h2 { font-family: 'Rozha One', Georgia, serif; font-weight: 400; letter-spacing: 0; }

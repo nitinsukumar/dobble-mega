@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LEVEL, homes, isStuck, move, replay, type Move } from '../../../shared/stack/game.ts';
+import { LEVEL, doneCount, isStuck, replay, type Move } from '../../../shared/stack/game.ts';
 import type { ClientMsg, RoomView } from '../../../shared/stack/proto.ts';
 import { reportPlay } from '../activity.ts';
 import { Board } from './Board.tsx';
@@ -22,10 +22,8 @@ function Race({ view, at, seat, online, send, onQuit }: { view: RoomView; at: nu
   const rival = view.players.find((p) => p.id !== view.you);
 
   const play = (a: number, b: number) => {
-    const after = move(cols, a, b);
     send({ t: 'move', g: view.gameId, k: log.length, from: a, to: b });
     setLog([...log, [a, b]]);
-    if (homes(after) > homes(cols)) sounds.home();
   };
   const undo = () => {
     send({ t: 'undo', g: view.gameId, k: log.length });
@@ -40,17 +38,17 @@ function Race({ view, at, seat, online, send, onQuit }: { view: RoomView; at: nu
       </div>
       {rival && (
         <section className="cs-rival" aria-label={rival.name}>
-          <p><strong>{rival.name}</strong> {rival.connected ? `${homes(rival.cols)} of ${colours} home` : 'lost connection'}</p>
-          <Board cols={rival.cols} colours={colours} label={`${rival.name}’s board`} disabled />
+          <p><strong>{rival.name}</strong> {rival.connected ? `${doneCount(rival.cols)} of ${colours} done` : 'lost connection'}</p>
+          <Board cols={rival.cols} label={`${rival.name}’s board`} disabled quiet />
         </section>
       )}
       <div className="cs-middle">
-        <Board cols={cols} colours={colours} label="Your board" onMove={play} disabled={count > 0 || !online} />
+        <Board cols={cols} label="Your board" onMove={play} disabled={count > 0 || !online || view.phase !== 'playing'} />
         {count > 0 && <p className="cs-count" role="status">{count}</p>}
-        <p className="cs-say" role="status">{!online ? 'Reconnecting…' : isStuck(cols) ? 'No moves left. Undo.' : count > 0 ? 'Same board for both. First to sort it wins.' : `You: ${homes(cols)} of ${colours} home`}</p>
+        <p className="cs-say" role="status">{!online ? 'Reconnecting…' : isStuck(cols) ? 'No moves left. Undo.' : count > 0 ? 'Same board for both. First to sort it wins.' : `You: ${doneCount(cols)} of ${colours} done`}</p>
       </div>
       <div className="cs-tools">
-        <button className="cs-second" disabled={!log.length || !online} onClick={undo}>Undo</button>
+        <button className="cs-second" disabled={!log.length || !online || view.phase !== 'playing'} onClick={undo}>Undo</button>
       </div>
     </main>
   );
@@ -78,6 +76,14 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
     reportPlay({ game: 'stack', mode: 'room', label: `vs ${rival.name}`.slice(0, 60), score: me.moves, result: won ? 'won' : 'lost' });
   }, [view]);
 
+  // Show the last hoops landing before the result.
+  const [ended, setEnded] = useState(-1);
+  useEffect(() => {
+    if (view?.phase !== 'finished') return;
+    const t = setTimeout(() => setEnded(view.gameId), 1600);
+    return () => clearTimeout(t);
+  }, [view?.phase, view?.gameId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const quit = () => {
     leave();
     onLeave();
@@ -100,7 +106,7 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
       </main>
     );
   }
-  if (view.phase === 'playing') return <Race key={view.gameId} view={view} at={room.at} seat={room.seat} online={online} send={send} onQuit={quit} />;
+  if (view.phase === 'playing' || (view.phase === 'finished' && ended !== view.gameId)) return <Race key={view.gameId} view={view} at={room.at} seat={room.seat} online={online} send={send} onQuit={quit} />;
 
   const me = view.players.find((p) => p.id === view.you)!;
   const rival = view.players.find((p) => p.id !== view.you);
@@ -123,7 +129,7 @@ export function Room({ hello, onLeave }: { hello: ClientMsg; onLeave(): void }) 
       {over ? (
         <div role="status" className="cs-end">
           <h1>{won ? 'You win!' : `${rival?.name ?? 'They'} won`}</h1>
-          <p className="cs-lede">{won ? `Sorted in ${me.moves} moves.` : `You had ${homes(me.cols)} of ${colours} colours home.`}</p>
+          <p className="cs-lede">{won ? `Sorted in ${me.moves} moves.` : `You had ${doneCount(me.cols)} of ${colours} colours done.`}</p>
         </div>
       ) : (
         <>
