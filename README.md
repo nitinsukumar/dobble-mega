@@ -198,6 +198,16 @@ Cross a busy station to the open gate, steering with a thumb stick below the sta
 - **What's kept.** The best score on the phone. When signed in: each player's latest solo walk (`excuse_walks`), how often it stopped a friend, and scores through `/glint/api/activity`.
 - **Code.** `shared/excuse.ts` (rules, no DOM), `server/excuse.ts` (`/excuse/api/station`, `/excuse/api/run`), `site/src/excuse/`, `e2e/excuse.spec.ts`.
 
+## Color Stack (`/stack/`)
+
+Sort five rows of mixed-up coins until every colour is in its own column. No timer.
+
+- **Rules.** `shared/stack/game.ts`. Coins of one colour at the top of a column move together, onto the same colour or into an empty column. Column i is the home of colour i, and a colour that is home stays put. Easy is 5 colours and 3 spare columns, Medium 5 and 2, Hard 7 and 2.
+- **Boards.** Dealt from a seed, so board 12 is the same on every phone. `solve()` (a beam search, about 20 ms) proves each one can be sorted, sets the target, and gives the hints. Changing `solve`, `deal` or `numbered` can change the numbered boards.
+- **Two players.** The same board for both, first to sort it wins. On one phone each player has an end (`Table.tsx`); on two, rooms over `/stack/ws` joined by code or link (`/stack/r/CODE`). The server deals and checks every move, and either player can pick the level and start.
+- **What's kept.** On the phone: boards sorted per level (`stack.done.easy` and so on) and the unfinished board. When signed in, results go through `/glint/api/activity` to the High scores page.
+- **Code.** `shared/stack/`, `server/stack.ts`, `site/src/stack/`, `e2e/stack.spec.ts`.
+
 ## Love All (`/loveall/`)
 
 Tennis with one thumb. While the ball is coming to you, slide to aim and let go to hit, or flick; while it is going away a drag moves you. Arrow keys and space work too.

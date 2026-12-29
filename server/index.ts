@@ -13,6 +13,7 @@ import { registerPocketDuel, type PocketDuelOptions } from './pocket-duel.ts';
 import { registerBellwether, type BellwetherOptions } from './bellwether.ts';
 import { registerExcuse } from './excuse.ts';
 import { registerBadly, type BadlyOptions } from './badly.ts';
+import { registerStack, type StackOptions } from './stack.ts';
 import { registerScores } from './scores.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
@@ -61,6 +62,7 @@ export interface ServerOptions {
   bellwether?: BellwetherOptions;
   lastCall?: LastCallOptions;
   badly?: BadlyOptions;
+  stack?: StackOptions;
 }
 
 /** Shorter duel phases for the browser tests; never read in production. */
@@ -416,6 +418,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   registerBellwether(app, opts.bellwether);
   registerLastCall(app, opts.lastCall);
   registerBadly(app, opts.badly);
+  registerStack(app, opts.stack);
   registerExcuse(app, db);
   registerScores(app, db);
 
@@ -466,6 +469,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/badly/') && !path.startsWith('/badly/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('badly/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/stack/') && !path.startsWith('/stack/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('stack/index.html', DIST_SITE);
+      }
       if (page && site && path.startsWith('/loveall/')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('loveall/index.html', DIST_SITE);
       }
@@ -484,6 +490,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/lastcall', (_req, reply) => reply.redirect('/lastcall/'));
     app.get('/scores', (_req, reply) => reply.redirect('/scores/'));
     app.get('/badly', (_req, reply) => reply.redirect('/badly/'));
+    app.get('/stack', (_req, reply) => reply.redirect('/stack/'));
     app.get('/loveall', (_req, reply) => reply.redirect('/loveall/'));
     app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }

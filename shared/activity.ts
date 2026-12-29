@@ -1,5 +1,5 @@
 /** Games that keep progress on the phone report finished plays so the host can see them. */
-export type ActivityGame = 'pocket' | 'bellwether' | 'lastcall' | 'excuse' | 'badly' | 'loveall';
+export type ActivityGame = 'pocket' | 'bellwether' | 'lastcall' | 'excuse' | 'badly' | 'loveall' | 'stack';
 
 export const ACTIVITY_MODES: Record<ActivityGame, readonly string[]> = {
   pocket: ['path', 'duel'],
@@ -8,12 +8,13 @@ export const ACTIVITY_MODES: Record<ActivityGame, readonly string[]> = {
   excuse: ['solo', 'together'],
   badly: ['solo', 'room'],
   loveall: ['match', 'rally'],
+  stack: ['solo', 'room', 'together'],
 };
 
 export const ACTIVITY_RESULTS: readonly string[] = ['won', 'lost', 'draw', 'solved'];
 
 /** Every game on the site, in the order the host's page lists them. */
-export const ALL_GAMES = ['glint', 'handoff', 'case', 'pocket', 'bellwether', 'lastcall', 'excuse', 'badly', 'loveall'] as const;
+export const ALL_GAMES = ['glint', 'handoff', 'case', 'pocket', 'bellwether', 'lastcall', 'excuse', 'badly', 'loveall', 'stack'] as const;
 export type AnyGame = (typeof ALL_GAMES)[number];
 
 /** One thing a player did, from any game. */

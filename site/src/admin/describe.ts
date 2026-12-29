@@ -10,6 +10,7 @@ export const GAME_NAME: Record<AnyGame, string> = {
   excuse: 'Excuse Me',
   badly: 'Badly Put',
   loveall: 'Love All',
+  stack: 'Color Stack',
 };
 
 const MODE_NAME: Record<string, string> = {
@@ -77,6 +78,7 @@ export function describeEvent(e: ActivityEvent): { game: string; what: string; o
         : e.game === 'bellwether' ? (e.mode === 'versus' ? `solved in ${e.score}s` : plural(e.score, 'try', 'tries'))
         : e.game === 'badly' && e.mode === 'solo' ? plural(e.score, 'film')
         : e.game === 'loveall' ? (e.mode === 'match' ? null : plural(e.score, 'shot'))
+        : e.game === 'stack' ? plural(e.score, 'move')
         : e.game === 'excuse' ? plural(e.score, 'crossing')
         : plural(e.score, 'point');
       return {

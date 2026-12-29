@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
 import type { AnyGame } from '../shared/activity.ts';
 import { CHALLENGES, CHALLENGE_NAME } from '../shared/badly/game.ts';
+import { LEVEL, LEVELS } from '../shared/stack/game.ts';
 import { PHONE_BESTS, type Board, type ScoreRow } from '../shared/scores.ts';
 
 const DECK = { easy: 'Easy', classic: 'Classic', mega: 'Mega', insane: 'Insane' };
@@ -70,6 +71,10 @@ export function highScores(db: Db): Board[] {
     // A won match sends its place on the ladder; a lost one sends no score.
     board('loveall', 'ladder', 'Highest on the ladder', ['opponent beaten', 'opponents beaten'], plays, ['loveall', 'match'], { best: 'loveall.ladder' }),
     board('loveall', 'rally', 'Long rally', ['shot', 'shots'], plays, ['loveall', 'rally'], { best: 'loveall.rally' }),
+    ...LEVELS.map((l) =>
+      board('stack', l, `Boards sorted, ${LEVEL[l].name}`, ['board', 'boards'], solved.replace(' GROUP BY', ' AND label LIKE ? GROUP BY'), ['stack', 'solo', `${LEVEL[l].name} %`], { best: `stack.${l}` }),
+    ),
+    board('stack', 'room', 'Races won', won, wins, ['stack', 'room']),
   ];
 }
 

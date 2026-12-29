@@ -84,6 +84,14 @@ test('every game has high scores, best first, one row per player', async () => {
   await bests({ 'loveall.rally': 44 });
   assert.deepEqual(await rows('loveall.ladder'), [['Bo', 4]]);
   assert.deepEqual(await rows('loveall.rally'), [['Ada', 44], ['Bo', 31]]);
+  // Color Stack: a board counts once however often it is sorted, and only for its own level.
+  for (const label of ['Easy 1', 'Easy 1', 'Easy 2', 'Hard 1']) db.recordActivity(b, 'stack', 'solo', label, 24, 'solved');
+  await bests({ 'stack.easy': 5 });
+  db.recordActivity(a, 'stack', 'room', 'vs Bo', 27, 'won');
+  assert.deepEqual(await rows('stack.easy'), [['Ada', 5], ['Bo', 2]]);
+  assert.deepEqual(await rows('stack.medium'), []);
+  assert.deepEqual(await rows('stack.hard'), [['Bo', 1]]);
+  assert.deepEqual(await rows('stack.room'), [['Ada', 1]]);
 
   db.setDisabled(b, true);
   assert.deepEqual(await rows('excuse.solo'), [['Ada', 12]]);

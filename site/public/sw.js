@@ -11,7 +11,7 @@
 const PAGES = 'pages-v2';
 const ASSETS = 'assets-v1';
 const API = 'api-v1';
-const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/scores/'];
+const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/stack/', '/scores/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [

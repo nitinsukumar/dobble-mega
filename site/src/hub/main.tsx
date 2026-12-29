@@ -152,6 +152,29 @@ function LoveAllArt() {
   );
 }
 
+function StackArt() {
+  const lanes = [['#d62f45', 3], ['#f5b916', 2], ['#1c8a5b', 3], ['#2a66cf', 1]] as const;
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <rect x="12" y="6" width="176" height="134" rx="14" fill="#451237" />
+      {lanes.map(([colour, coins], i) => (
+        <g key={colour}>
+          <rect x={20 + i * 41} y="14" width="37" height="118" rx="10" fill="#fff" />
+          <rect x={20 + i * 41} y="118" width="37" height="14" rx="6" fill={colour} />
+          {Array.from({ length: coins }, (_, j) => (
+            <g key={j}>
+              <circle cx={38.5 + i * 41} cy={102 - j * 33} r="15.5" fill={colour} />
+              <circle cx={38.5 + i * 41} cy={102 - j * 33} r="10.5" fill="none" stroke="#fff" strokeOpacity="0.75" strokeWidth="2.5" />
+            </g>
+          ))}
+        </g>
+      ))}
+      <circle cx="161.5" cy="60" r="15.5" fill="#d62f45" />
+      <circle cx="161.5" cy="60" r="10.5" fill="none" stroke="#fff" strokeOpacity="0.75" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -214,6 +237,7 @@ const GAMES: {
   { id: 'excuse', name: 'Excuse Me', Art: ExcuseArt, description: 'Cross the busy station without bumping anyone.', detail: 'Beat your best, or two on one phone', filters: ['versus'] },
   { id: 'badly', name: 'Badly Put', Art: BadlyArt, description: 'Guess the film from a terrible description.', detail: 'English, Hindi, Tamil and Malayalam', filters: ['versus'] },
   { id: 'loveall', name: 'Love All', Art: LoveAllArt, description: 'Tennis with one thumb, and real spin.', detail: 'Nine opponents, or one long rally', filters: [] },
+  { id: 'stack', name: 'Color Stack', Art: StackArt, description: 'Sort the coins into their own colours. No timer.', detail: 'Three levels, or race someone', filters: ['versus'] },
 ];
 
 function Hub() {
