@@ -1,0 +1,121 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fill, type Candidate } from '../shared/innings/eleven.ts';
+import type { Famous } from '../shared/innings/famous.ts';
+import type { Format } from '../shared/innings/library.ts';
+import type { SeasonPack, Side } from '../shared/innings/world.ts';
+
+// Made-up players throughout: the real library isn't in the repo.
+const side = (name: string, p: number): Side => ({ name, power: { test: p, odi: p, t20: p }, ground: `${name} Oval`, pitch: 'true' });
+const pack = (year: number): SeasonPack => ({
+  year, country: 'India', clubs: ['Mumbai', 'Delhi', 'Tamil Nadu', 'Karnataka', 'Punjab', 'Bengal', 'Kerala', 'Baroda'].map((n) => side(n, 60)), nations: ['India', 'Australia', 'England', 'Pakistan', 'Sri Lanka', 'New Zealand'].map((n) => side(n, 75)),
+  leagues: [], tours: [], grounds: [{ name: 'City Ground', city: 'Kolkata', home: 'India', matches: 90, spin: 0.5, runs: 300, pitch: 'true' }],
+});
+const squad = (team: string, year: number, f: Format): Candidate[] => fill(team, 'India', year, f, []);
+const ids = (t: string, y: number) => squad(t, y, 't20').map((c) => c.id).slice(0, 11);
+const famous = (): Famous => {
+  const [a, b] = [ids('Reds', 2016), ids('Blues', 2016)];
+  const bat = (id: string, runs: number, out = false) => ({ id, runs, balls: 12, fours: 1, sixes: 0, out: out ? 'b Someone' : null, how: out ? ('bowled' as const) : null });
+  const blank = { extras: { wide: 0, 'no-ball': 0, bye: 0, 'leg bye': 0 }, striker: null, partner: null, bowler: null, last: null, next: null, stand: { runs: 0, balls: 0 }, falls: [], overs: [], age: 0, over: [], free: false, why: null, bowl: [] };
+  return {
+    id: 'one', title: 'Last over', year: 2016, day: '2016-04-03', kind: 't20', overs: 20, event: '', stage: '', ground: 'City Ground', pitch: 'true', sky: 'night', side: 0, me: a[6]!, goal: 'win', real: 'Reds won by 4 wickets', did: '34* from 10 balls', left: 6, toss: { won: 0, chose: 'bowl' },
+    teams: [{ name: 'Reds', ids: a }, { name: 'Blues', ids: b }],
+    innings: [{ ...blank, side: 1, runs: 155, wickets: 0, balls: 120, target: null, why: 'overs', bat: [bat(b[0]!, 80), bat(b[1]!, 75)] }, { ...blank, side: 0, runs: 150, wickets: 6, balls: 114, target: 156, bat: [...a.slice(0, 6).map((x) => bat(x, 10, true)), bat(a[6]!, 10), bat(a[7]!, 80)], striker: a[6]!, partner: a[7]! }],
+  };
+};
+
+/** The game's server, with an account's saves held in memory. */
+async function serve(page: Page) {
+  const saves = new Map<number, { rev: number; name: string; about: string; data: unknown }>();
+  const stars: Record<string, number> = {};
+  await page.addInitScript(() => localStorage.setItem('glint.session', JSON.stringify({ token: 't', user: { id: 1, name: 'Host', createdAt: 0, isAdmin: true } })));
+  await page.route('**/innings/api/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const [what, id, more] = url.pathname.replace('/innings/api/', '').split('/');
+    const q = (k: string) => url.searchParams.get(k) ?? '';
+    const send = (json: unknown, status = 200) => route.fulfill({ status, json });
+    if (what === 'about') return send({ matches: 2, players: 2, upTo: '2026-12-21' });
+    if (what === 'season') return send(pack(Number(q('year'))));
+    if (what === 'candidates') return send({ squad: squad(q('team'), Number(q('year')), q('format') as Format) });
+    if (what === 'famous' && more) { stars[id!] = Math.max(stars[id!] ?? 0, (req.postDataJSON() as { stars: number }).stars); return send({ ok: true }); }
+    if (what === 'famous' && id) return send({ match: famous(), squads: [squad('Reds', 2016, 't20').slice(0, 11), squad('Blues', 2016, 't20').slice(0, 11)] });
+    if (what === 'famous') return send({ rows: [{ id: 'one', title: 'Last over', year: 2016, kind: 't20', sides: ['Reds', 'Blues'], who: 'Someone', ground: 'City Ground', job: 'Make 6 from 6 balls', stars: stars.one ?? 0 }] });
+    if (what === 'saves' && !id) return send({ saves: [...saves].map(([slot, s]) => ({ id: slot, slot, name: s.name, about: s.about, rev: s.rev, at: Date.now(), deleted: null })) });
+    if (what === 'saves' && req.method() === 'PUT') {
+      const b = req.postDataJSON() as { base: number; name: string; about: string; data: unknown };
+      const was = saves.get(Number(id));
+      if ((was?.rev ?? 0) !== b.base) return send({ error: 'moved on', rev: was?.rev }, 409);
+      saves.set(Number(id), { rev: b.base + 1, name: b.name, about: b.about, data: b.data });
+      return send({ rev: b.base + 1 });
+    }
+    if (what === 'saves') { const s = saves.get(Number(id)); return s ? send({ ...s, at: Date.now() }) : send({ error: 'Nothing there' }, 404); }
+    return send({ error: 'No' }, 404);
+  });
+  return { saves, stars };
+}
+test.use({ baseURL: 'http://127.0.0.1:8841' });
+
+const begin = async (page: Page) => {
+  await page.goto('/innings/#new/player');
+  await page.getByLabel('Name', { exact: true }).fill('Asha Rao');
+  await page.getByRole('button', { name: 'Start your career' }).click();
+  await page.getByRole('button', { name: 'Start 2008' }).click();
+  await expect(page.getByRole('heading', { name: 'Asha Rao' })).toBeVisible();
+};
+
+test('starts a career, plays a match without watching, and it’s all there on another phone', async ({ page, browser }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { saves } = await serve(page);
+  await begin(page);
+  for (const t of ['Train', 'Life', 'Diary', 'Record', 'Next']) await page.getByRole('tab', { name: t }).click();
+  await page.getByRole('button', { name: 'Play it out without you watching' }).click();
+  await expect(page.getByRole('heading', { name: /^(Won|Lost|Drawn|A draw|Match drawn|Tied)/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await page.getByRole('tab', { name: 'Record' }).click();
+  await expect(page.getByText('Nothing yet. It starts with one match.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save and leave' }).click();
+  await expect.poll(() => saves.size).toBe(1);
+  await expect.poll(() => (saves.get(1)!.data as { career: { stats: { club: { odi: { m: number }; test: { m: number }; t20: { m: number } } } } }).career.stats.club).toBeTruthy();
+
+  const other = await browser.newPage({ baseURL: 'http://127.0.0.1:8841', viewport: { width: 320, height: 640 } });
+  const there = await serve(other);
+  there.saves.set(1, structuredClone(saves.get(1)!));
+  await other.goto('/innings/');
+  await other.getByRole('button', { name: /^Asha Rao/ }).click();
+  await expect(other.getByRole('heading', { name: 'Asha Rao' })).toBeVisible();
+  expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off a small screen').toBe(true);
+  await other.close();
+  expect(errors).toEqual([]);
+});
+
+test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({ page }) => {
+  await serve(page);
+  await begin(page);
+  await page.getByRole('tab', { name: 'Train' }).click();
+  await page.getByRole('button', { name: /Captain’s puzzle/ }).click();
+  await page.getByText('Club', { exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  for (let n = 1; n <= 3; n++) {
+    await expect(page.getByRole('heading', { name: `Batter ${n} of 3` })).toBeVisible();
+    await page.locator('.in-place g').first().press('ArrowLeft');
+    await page.getByRole('button', { name: 'Bowl to them' }).click();
+    await expect(page.getByText(/out of 100/)).toBeVisible();
+    await page.getByRole('button', { name: n < 3 ? 'Next batter' : /./ }).last().click();
+  }
+  await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText(/puzzle is up \d+ to \d+/);
+});
+
+test('takes over a famous match in the last over, and can come back to it', async ({ page }) => {
+  await serve(page);
+  await page.goto('/innings/#famous');
+  await page.getByRole('button', { name: /Last over/ }).click();
+  await expect(page.getByText(/Reds are 150 for 6 after 19.0 overs, chasing 156/)).toBeVisible();
+  await page.getByRole('button', { name: 'Take over' }).click();
+  await expect(page.locator('.in-score')).toContainText('150/6', { timeout: 40_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.reload();
+  await page.goto('/innings/#famous');
+  await page.getByRole('button', { name: 'Carry on: Last over' }).click();
+  await expect(page.locator('.in-score')).toContainText('150/6', { timeout: 40_000 });
+});

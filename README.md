@@ -210,6 +210,24 @@ Sort five rows of mixed-up hoops until every colour has a post to itself. No tim
 - **What's kept.** On the phone: boards sorted per level (`stack.done.easy` and so on) and the unfinished board. When signed in, results go through `/glint/api/activity` to the High scores page.
 - **Code.** `shared/stack/`, `server/stack.ts`, `site/src/stack/`, `e2e/stack.spec.ts`.
 
+## The Long Innings (`/innings/`)
+
+A long cricket career game. It is private: only the host and people let in from the admin page can open it, and only they see it on the hub.
+
+- **Ways in:** make a player, take over a real one in any year, captain a country, play one tour or cup, one match, or a famous match from the moment that mattered. Five saved games per person, saved after every ball on the phone and the account.
+- **Careers** (`career.ts`): five stages, from domestic cricket to the Hall of Fame, about 80 hours in all. You move up on what you've done, never on time served. Between matches there is training (`training.ts`: skills only grow by playing their mini-game), injuries, staff, money, sponsors and the franchise auction.
+- **Matches** (`match.ts`, `simulate.ts`, `middle.ts`): `match.ts` is the scorebook, as plain data that can be saved after any ball. `simulate.ts` plays the balls you don't. `middle.ts` is where a ball played by hand meets the match, and `seat.ts` decides which ones are yours. `factors.ts` holds everything else that tips a ball: strengths and weaknesses, nerves, tiredness, rhythm, wind and footmarks.
+- **Famous matches** (`famous.ts`): `server/cricket-data/famous.txt` lists the matches, whose shoes you're in and where each starts. `8-famous.py` works out the exact state from the ball-by-ball record.
+- **Playing:** one thumb. Flick where the ball should go, just before it arrives; hold first to hit it in the air; tap to block; do nothing to leave it. After a hit, tap to run and swipe down to send them back. Arrow keys, Shift and Space do the same.
+- **Bowling:** hold and slide to move the mark, let go as the ring closes, and flick at the end for something different. On a keyboard: arrows, Space, and A, D, W or S for the flick. A skied hit is yours to catch.
+- **Fielding:** slip catches, high catches and run outs, ten at a time.
+- **The engine** is in `shared/innings/`: the ball's flight, swing, bounce and turn (`flight.ts`), who bowls what (`bowling.ts`), shots and timing (`batting.ts`), fielding (`field.ts`), running (`running.ts`), catches and throws (`catching.ts`), the computer's batters (`robot.ts`), and a session with the bat (`nets.ts`) or the ball (`spell.ts`). Challenge targets are in `targets.ts`. It runs at 240 steps a second and the same seed always bowls the same balls.
+- **The player library** (Players and teams) covers everyone who played from 2000 to 2027: careers, yearly ratings and squads. It is private: `server/innings.ts` answers only the host and people the host has let in from the admin page. The data is about real players, lives in `server/cricket-data/` and is never committed.
+- **Rebuilding it:** put Cricsheet's `all_male_json.zip` (as `male.zip`) and `people.csv` and a Wikidata list of ESPNcricinfo IDs (`wikidata.csv`) in `server/cricket-data/raw/`, then run `scripts/cricket/1-matches.py` to `9-ratings.py` in order, each with `server/cricket-data`. The second fetches Wikipedia slowly and picks up where it left off. Only `library.db` goes to the server. Match data is from [Cricsheet](https://cricsheet.org); career figures are from Wikipedia (CC BY-SA).
+- **Ratings** weigh each year most, fade either side, count runs and wickets for less against weaker sides, compare scoring with that year's, and lean on the career average when there's little to go on. Those with hardly any ball-by-ball are marked as estimates.
+- **The picture** is in `site/src/innings/`: `figure.ts` builds a player from a body, a face and painted kit, `rig.ts` poses the skeleton, `moves.ts` holds the batting and bowling movements, and `view.ts` puts it all in the ground.
+- **Players** come from Microsoft's [Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence). `scripts/build-players.mjs` and `scripts/build-player-textures.py` turn the originals into the small files in `site/src/innings/models/`.
+
 ## Love All (`/loveall/`)
 
 Cartoon tennis with one thumb. While the ball is coming, hold and slide to aim, and let go as the ring closes. Flick up at the end for power, pull back first for topspin, flick down for slice. While it is going away a drag moves you. On a keyboard: arrows, space, 1 to 3 for the flicks and 4 for the star.

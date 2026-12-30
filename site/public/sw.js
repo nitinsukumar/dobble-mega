@@ -8,10 +8,10 @@
  *   Glint game results and Case Closed? progress. Other writes answer "you're offline".
  */
 // Invalidate page shells without dropping the cached API data or hashed assets.
-const PAGES = 'pages-v3';
+const PAGES = 'pages-v4';
 const ASSETS = 'assets-v1';
 const API = 'api-v1';
-const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/stack/', '/scores/'];
+const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/stack/', '/innings/', '/scores/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
 const QUEUED = [
@@ -163,6 +163,8 @@ self.addEventListener('fetch', (e) => {
   const path = url.pathname;
   const isApi = /^\/(glint|case|handoff|pocket|bellwether|excuse|badly|scores)\/api\//.test(path);
   if (path === '/glint/api/ws' || path.endsWith('/health') || path === '/sw.js') return;
+  // The Long Innings keeps its own saves on the phone, and its player data is private: never a stale or shared copy.
+  if (path.startsWith('/innings/api/')) return;
 
   if (isApi && req.method !== 'GET') {
     const q = QUEUED.find((x) => x.method === req.method && x.re.test(path));

@@ -15,6 +15,7 @@ import { registerExcuse } from './excuse.ts';
 import { registerBadly, type BadlyOptions } from './badly.ts';
 import { registerStack, type StackOptions } from './stack.ts';
 import { registerScores } from './scores.ts';
+import { registerInnings, type InningsOptions } from './innings.ts';
 import { registerLastCall, type LastCallOptions } from './lastcall.ts';
 import type { Episode } from '../shared/case.ts';
 import { ACTIVITY_MODES, ACTIVITY_RESULTS, type ActivityGame } from '../shared/activity.ts';
@@ -63,6 +64,7 @@ export interface ServerOptions {
   lastCall?: LastCallOptions;
   badly?: BadlyOptions;
   stack?: StackOptions;
+  innings?: InningsOptions;
 }
 
 /** Shorter duel phases for the browser tests; never read in production. */
@@ -379,6 +381,13 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
         return { ok: true };
       });
 
+      /** Lets someone into The Long Innings, or takes it back. */
+      api.post<{ Params: { id: string }; Body: { allowed?: boolean } }>('/admin/members/:id/innings', async (req, reply) => {
+        if (!admin(req)) return reply.code(403).send({ error: 'Only the host of the circle can do that.' });
+        db.setInnings(Number(req.params.id), req.body?.allowed === true);
+        return { ok: true };
+      });
+
       api.get<{ Querystring: { token?: string } }>('/ws', { websocket: true, config: { open: true } }, (socket, req) => {
         const user = db.userByToken(req.query.token);
         if (!user) {
@@ -421,6 +430,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   registerStack(app, opts.stack);
   registerExcuse(app, db);
   registerScores(app, db);
+  registerInnings(app, db, opts.innings);
 
   const site = existsSync(DIST_SITE);
   if (existsSync(DIST)) {
@@ -475,6 +485,9 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
       if (page && site && path.startsWith('/loveall/')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('loveall/index.html', DIST_SITE);
       }
+      if (page && site && path.startsWith('/innings/') && !path.startsWith('/innings/api')) {
+        return reply.header('Cache-Control', 'no-cache').sendFile('innings/index.html', DIST_SITE);
+      }
       if (page && site && path.startsWith('/excuse/') && !path.startsWith('/excuse/api')) {
         return reply.header('Cache-Control', 'no-cache').sendFile('excuse/index.html', DIST_SITE);
       }
@@ -492,6 +505,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
     app.get('/badly', (_req, reply) => reply.redirect('/badly/'));
     app.get('/stack', (_req, reply) => reply.redirect('/stack/'));
     app.get('/loveall', (_req, reply) => reply.redirect('/loveall/'));
+    app.get('/innings', (_req, reply) => reply.redirect('/innings/'));
     app.get('/excuse', (_req, reply) => reply.redirect('/excuse/'));
   }
   app.get(BASE, (_req, reply) => reply.redirect(`${BASE}/`));

@@ -101,6 +101,8 @@ export const api = {
   revokeInvite: (code: string) => call<{ ok: true }>(`/admin/invites/${code}`, { method: 'DELETE' }),
   setMemberDisabled: (id: number, disabled: boolean) =>
     call<{ ok: true }>(`/admin/members/${id}`, { method: 'POST', body: JSON.stringify({ disabled }) }),
+  setMemberInnings: (id: number, allowed: boolean) =>
+    call<{ ok: true }>(`/admin/members/${id}/innings`, { method: 'POST', body: JSON.stringify({ allowed }) }),
   signIn: (name: string, recoveryCode: string) =>
     call<{ user: SessionUser; token: string }>('/session', { method: 'POST', body: JSON.stringify({ name, recoveryCode }) }),
   me: () => call<{ user: SessionUser; stats: Stats }>('/me'),
@@ -165,6 +167,8 @@ export interface Circle {
     lastSeen: number | null;
     lastActive: number | null;
     isAdmin: boolean;
+    /** let into The Long Innings */
+    innings: boolean;
     disabled: boolean;
     invitedBy: string | null;
     counts: Record<AnyGame, number>;

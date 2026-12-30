@@ -178,6 +178,20 @@ function StackArt() {
   );
 }
 
+function InningsArt() {
+  return (
+    <svg viewBox="0 0 200 140" aria-hidden="true" className="tile-art">
+      <ellipse cx="100" cy="128" rx="86" ry="14" fill="#3f8f4a" />
+      <path d="M84 128 92 104h16l8 24Z" fill="#d9c08c" />
+      {[88, 100, 112].map((x) => <rect key={x} x={x - 3} y="52" width="6" height="66" rx="3" fill="#f4e3b8" />)}
+      <path d="M86 50h13M101 50h13" stroke="#f4e3b8" strokeWidth="5" strokeLinecap="round" />
+      <g transform="rotate(32 146 78)"><rect x="135" y="38" width="22" height="74" rx="8" fill="#e8c27a" /><rect x="142" y="12" width="8" height="30" rx="4" fill="#1b1b1b" /></g>
+      <circle cx="54" cy="66" r="17" fill="#c22b2b" />
+      <path d="M44 54q9 12 3 26M50 50q10 15 4 32" fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="3 3" />
+    </svg>
+  );
+}
+
 function PocketArt() {
   const rows = ['FAKE', 'LOAN', 'BUGS'];
   const font = "'Unbounded Variable', 'Unbounded', system-ui, sans-serif";
@@ -243,15 +257,21 @@ const GAMES: {
   { id: 'stack', name: 'Color Stack', Art: StackArt, description: 'Sort the hoops by colour. No timer.', detail: 'Three levels, or race someone', filters: ['versus'] },
 ];
 
+/** Private for now: only shown to the people the host has let in. */
+const INNINGS: typeof GAMES[number] = { id: 'innings', name: 'The Long Innings', Art: InningsArt, description: 'A whole cricket career, one ball at a time.', detail: 'Careers, captaincy and famous matches', filters: [] };
+
 function Hub() {
   const session = useSession();
   const [signIn, setSignIn] = useState(false);
   const [episodes, setEpisodes] = useState<EpisodeSummary[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
-  const games = filter === 'all' ? GAMES : GAMES.filter((game) => game.filters.includes(filter));
+  const [cricket, setCricket] = useState(false);
+  const mine = cricket ? [INNINGS, ...GAMES] : GAMES;
+  const games = filter === 'all' ? mine : mine.filter((game) => game.filters.includes(filter));
 
   useEffect(() => {
-    if (!session) return setEpisodes(null);
+    if (!session) { setCricket(false); return setEpisodes(null); }
+    fetch('/innings/api/about', { headers: { authorization: `Bearer ${session.token}` } }).then((r) => setCricket(r.ok), () => setCricket(false));
     void syncBests();
     caseApi.episodes().then(setEpisodes).catch(() => setEpisodes(null));
   }, [session]);
@@ -268,7 +288,7 @@ function Hub() {
       <main className="hub-main">
         <div className="hub-heading">
           <div className="hub-title">
-            <h1>{GAMES.length} games</h1>
+            <h1>{mine.length} games</h1>
             <HighScoresLink />
           </div>
           <div className="hub-filters" role="group" aria-label="Filter games">
@@ -277,7 +297,7 @@ function Hub() {
             ))}
           </div>
         </div>
-        <p className="hub-result" role="status">{games.length} of {GAMES.length} games shown</p>
+        <p className="hub-result" role="status">{games.length} of {mine.length} games shown</p>
         <ul className="tiles" aria-label="Games">
           {games.map(({ id, name, Art, description, detail }) => (
             <li key={id} className={`tile-${id}`}>

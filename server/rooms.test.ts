@@ -365,11 +365,15 @@ test('rounds are tagged with the symbol set; a pre-symset database upgrades its 
   // Rewind to the previous schema, then write a row the way the old code did (no symset).
   const version = (db.sql.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   // (the activity table Excuse Me's walks and phone bests came after symset, so they go too)
+  // (and so do The Long Innings' saves, stars and who's been let in)
+  db.sql.exec('DROP TABLE innings_stars');
+  db.sql.exec('DROP TABLE innings_saves');
+  db.sql.exec('ALTER TABLE users DROP COLUMN innings');
   db.sql.exec('DROP TABLE phone_bests');
   db.sql.exec('DROP TABLE excuse_walks');
   db.sql.exec('DROP TABLE activity');
   db.sql.exec('ALTER TABLE rounds DROP COLUMN symset');
-  db.sql.exec(`PRAGMA user_version = ${version - 4}`);
+  db.sql.exec(`PRAGMA user_version = ${version - 7}`);
   db.sql.prepare('INSERT INTO rounds (game_id, user_id, mode, deck, round, target, held, center, won, ms, wrong, size_rel, edge) VALUES (1, ?, ?, ?, 1, 5, 0, 20, 1, 1700, ?, 1, 0.5)').run(u.id, 'sprint', 'mega', '[]');
   db.sql.close();
 

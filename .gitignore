@@ -13,6 +13,8 @@ server/cases/
 server/handoff-data/
 # Pocket Letter puzzle pack (solutions; never commit)
 server/pocket-data/
+# The Long Innings' player library (real players; never commit)
+server/cricket-data
 dist-site
 # Playwright output
 test-results/

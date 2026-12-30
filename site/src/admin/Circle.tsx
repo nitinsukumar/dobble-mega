@@ -179,7 +179,16 @@ function MemberRow({ m, open, onToggle, onChanged }: { m: Member; open: boolean;
             {m.invitedBy ? `, invited by ${m.invitedBy}` : ''}.
           </p>
           {!m.isAdmin && (
-            <div>
+            <div className="row">
+              <button
+                className="btn btn-ghost btn-small"
+                onClick={async () => {
+                  await api.setMemberInnings(m.id, !m.innings);
+                  onChanged();
+                }}
+              >
+                {m.innings ? 'Take away The Long Innings' : 'Let them play The Long Innings'}
+              </button>
               <button
                 className="btn btn-danger btn-small"
                 onClick={async () => {

@@ -102,6 +102,9 @@ const SEEN_EVERY_MS = 60_000;
 type UserRow = { id: number; name: string; created_at: number; is_admin: number };
 const toUser = (r: UserRow): User => ({ id: r.id, name: r.name, createdAt: r.created_at, isAdmin: !!r.is_admin });
 
+/** How long a deleted career can still be brought back. */
+const INNINGS_KEPT = 30 * 24 * 60 * 60 * 1000;
+
 export class Db {
   readonly sql: DatabaseSync;
 
@@ -324,6 +327,28 @@ export class Db {
          score INTEGER NOT NULL,
          PRIMARY KEY (user_id, board)
        );`,
+      // The Long Innings: who the host has let in
+      `ALTER TABLE users ADD COLUMN innings INTEGER NOT NULL DEFAULT 0;`,
+      // The Long Innings: five saved games each. A deleted one is kept for 30 days.
+      `CREATE TABLE innings_saves (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         user_id INTEGER NOT NULL REFERENCES users(id),
+         slot INTEGER NOT NULL,
+         name TEXT NOT NULL,
+         about TEXT NOT NULL,
+         rev INTEGER NOT NULL,
+         saved_at INTEGER NOT NULL,
+         deleted_at INTEGER,
+         data TEXT NOT NULL
+       );
+       CREATE UNIQUE INDEX innings_slot ON innings_saves(user_id, slot) WHERE deleted_at IS NULL;`,
+      // The Long Innings: famous matches won, and how well
+      `CREATE TABLE innings_stars (
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        famous TEXT NOT NULL,
+        stars INTEGER NOT NULL,
+        PRIMARY KEY (user_id, famous)
+      ) WITHOUT ROWID;`,
     ];
     for (let v = version; v < steps.length; v++) {
       this.sql.exec('BEGIN');
@@ -522,15 +547,16 @@ export class Db {
     return (this.sql
       .prepare(
         `SELECT u.id, u.name, u.email, u.created_at AS createdAt, u.last_seen AS lastSeen, u.is_admin AS isAdmin,
-                u.disabled_at AS disabledAt, i.name AS invitedBy
+                u.disabled_at AS disabledAt, u.innings, i.name AS invitedBy
          FROM users u LEFT JOIN users i ON i.id = u.invited_by`,
       )
-      .all() as { id: number; lastSeen: number | null; disabledAt: number | null; isAdmin: number }[])
+      .all() as { id: number; lastSeen: number | null; disabledAt: number | null; isAdmin: number; innings: number }[])
       .map((r) => {
         const c = counts.get(r.id);
         return {
           ...r,
           isAdmin: !!r.isAdmin,
+          innings: !!r.isAdmin || !!r.innings,
           disabled: r.disabledAt !== null,
           counts: c?.counts ?? (Object.fromEntries(ALL_GAMES.map((g) => [g, 0])) as Record<AnyGame, number>),
           plays: c?.plays ?? 0,
@@ -616,6 +642,57 @@ export class Db {
       this.sql.prepare('UPDATE users SET disabled_at = ? WHERE id = ? AND is_admin = 0').run(disabled ? Date.now() : null, userId);
       if (disabled) this.sql.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     });
+  }
+
+  /** The Long Innings is private: the host, and whoever the host lets in. */
+  setInnings(userId: number, allowed: boolean) {
+    this.sql.prepare('UPDATE users SET innings = ? WHERE id = ?').run(allowed ? 1 : 0, userId);
+  }
+
+  inningsAllowed(userId: number): boolean {
+    return !!this.sql.prepare('SELECT 1 FROM users WHERE id = ? AND disabled_at IS NULL AND (is_admin = 1 OR innings = 1)').get(userId);
+  }
+
+  /** Every saved game, without the game itself; deleted ones for as long as they can come back. */
+  inningsSaves(userId: number, now = Date.now()) {
+    this.sql.prepare('DELETE FROM innings_saves WHERE deleted_at < ?').run(now - INNINGS_KEPT);
+    return this.sql
+      .prepare('SELECT id, slot, name, about, rev, saved_at AS at, deleted_at AS deleted FROM innings_saves WHERE user_id = ? ORDER BY deleted_at DESC, slot')
+      .all(userId) as { id: number; slot: number; name: string; about: string; rev: number; at: number; deleted: number | null }[];
+  }
+  inningsStars(userId: number): Record<string, number> {
+    return Object.fromEntries((this.sql.prepare('SELECT famous, stars FROM innings_stars WHERE user_id = ?').all(userId) as { famous: string; stars: number }[]).map((r) => [r.famous, r.stars]));
+  }
+  /** Keeps the best of what they've had. */
+  addInningsStars(userId: number, famous: string, stars: number) {
+    this.sql.prepare('INSERT INTO innings_stars (user_id, famous, stars) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET stars = max(stars, excluded.stars)').run(userId, famous, stars);
+  }
+  inningsSave(userId: number, slot: number): { rev: number; at: number; name: string; data: string } | null {
+    return (this.sql.prepare('SELECT rev, saved_at AS at, name, data FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').get(userId, slot) as { rev: number; at: number; name: string; data: string } | undefined) ?? null;
+  }
+  /** Writes a game down, unless another phone has got further since `base`. Returns the revision now held. */
+  putInningsSave(userId: number, slot: number, s: { base: number; name: string; about: string; data: string }): { ok: boolean; rev: number } {
+    const now = this.sql.prepare('SELECT id, rev FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').get(userId, slot) as { id: number; rev: number } | undefined;
+    if ((now?.rev ?? 0) !== s.base) return { ok: false, rev: now?.rev ?? 0 };
+    const rev = s.base + 1;
+    if (now) this.sql.prepare('UPDATE innings_saves SET name = ?, about = ?, rev = ?, saved_at = ?, data = ? WHERE id = ?').run(s.name, s.about, rev, Date.now(), s.data, now.id);
+    else this.sql.prepare('INSERT INTO innings_saves (user_id, slot, name, about, rev, saved_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, slot, s.name, s.about, rev, Date.now(), s.data);
+    return { ok: true, rev };
+  }
+  copyInningsSave(userId: number, from: number, to: number): boolean {
+    if (from === to || this.inningsSave(userId, to)) return false;
+    return Number(this.sql.prepare(`INSERT INTO innings_saves (user_id, slot, name, about, rev, saved_at, data)
+      SELECT user_id, ?, substr(name, 1, 34) || ' copy', about, 1, ?, data FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL`).run(to, Date.now(), userId, from).changes) > 0;
+  }
+  renameInningsSave(userId: number, slot: number, name: string): boolean {
+    return Number(this.sql.prepare('UPDATE innings_saves SET name = ? WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').run(name, userId, slot).changes) > 0;
+  }
+  deleteInningsSave(userId: number, slot: number): boolean {
+    return Number(this.sql.prepare('UPDATE innings_saves SET deleted_at = ? WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').run(Date.now(), userId, slot).changes) > 0;
+  }
+  restoreInningsSave(userId: number, id: number, slot: number): boolean {
+    if (this.inningsSave(userId, slot)) return false;
+    return Number(this.sql.prepare('UPDATE innings_saves SET deleted_at = NULL, slot = ? WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL').run(slot, id, userId).changes) > 0;
   }
 
   // ---------- invites ----------

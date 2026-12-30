@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { HZ } from '../../../shared/innings/flight.ts';
+import { BALLS, ballName, GRIPS, gripOf, OVERSTEP, REACH, type Aim, type Ball, type Bowler, type Fingers } from '../../../shared/innings/bowling.ts';
+import { chanceFrom, grab, HANDS, type Chance, type Grab } from '../../../shared/innings/catching.ts';
+import { advance, along, newRunners, runFor, type Runners } from '../../../shared/innings/running.ts';
+import { takeOrDrop, yours, type Bowled } from '../../../shared/innings/spell.ts';
+import type { Side } from '../../../shared/innings/batting.ts';
+import type { Fielder } from '../../../shared/innings/field.ts';
+import type { Level } from '../../../shared/innings/nets.ts';
+import { CallOut, count, How, Last, OUT, Paused, Radar, Timing, useCallbackRef, type Call, type Line } from './bits.tsx';
+import { fingersOf, type Dot } from './gesture.ts';
+import { RUN } from './people.ts';
+import { Asking, type Query } from './review.tsx';
+import { sounds, unlock } from './sound.ts';
+import type { Moment, View } from './view.ts';
+
+/** The ring closes as the arm starts to come over, so there is still time to be late. */
+const RING_AT = -0.2;
+export const BOWL_HOW = [
+  ['Hold and slide', 'Starts the run-up and moves the mark to where the ball will land.'],
+  ['Let go', 'As the ring closes on the mark. Early goes full, late drags short.'],
+  ['Flick as you let go', 'Bowls something different: swing, turn, a bouncer or a slower ball.'],
+  ['A skied hit', 'Is yours to catch. Slide your hands under it and let go as it arrives.'],
+] as const;
+
+/** Whoever you're bowling to: in the nets, or in a match. */
+export interface Attack {
+  /** a ball they haven't learnt yet */
+  beyond?(ball: Ball): boolean;
+  level: Level;
+  bowler: Bowler;
+  side: Side;
+  men(): Fielder[];
+  deliver(a: Aim): Bowled;
+  book(b: Bowled, line: Line | null): void;
+  more(): boolean;
+  hint(): string;
+  /** is this chance yours to take? Any skied hit is, unless said */
+  mine?(b: Bowled): boolean;
+  query?(b: Bowled): Query | null;
+  score(): { big: ReactNode; small: ReactNode; about: string; last: { runs: number; out: boolean; extra?: string | null }[]; under?: ReactNode };
+}
+interface State {
+  phase: 'ready' | 'run' | 'flight' | 'done';
+  t: number;
+  aim: { x: number; y: number };
+  sent: Aim | null;
+  ball: Bowled | null;
+  runners: Runners;
+  chance: Chance | null;
+  hands: { u: number; z: number };
+  how: Grab | null;
+  told: boolean;
+  end: number;
+  cues: Set<string>;
+  steps: number;
+  asking: boolean;
+}
+interface Board { call: Call | null; error: number | null; about: string; line: Line | null; hint: string }
+
+function say(b: Bowled, how: Grab | null, side: Side): Call {
+  const c = b.contact;
+  const ball = ballName(b.delivery.ball, b.delivery.bowler, side);
+  if (b.out) return { big: OUT[b.out], tone: 'good', small: how === 'held' ? 'You held it' : b.out === 'caught' ? `At ${b.play!.by!.name.toLowerCase()}` : b.out === 'bowled' && c ? 'Through the gate' : ball };
+  if (b.extra === 'no-ball') return { big: 'No-ball', tone: 'bad', small: `You overstepped${b.runs ? `, and they took ${b.runs}` : ''}` };
+  if (b.extra === 'wide') return { big: 'Wide', tone: 'bad', small: 'Too far from the bat' };
+  if (how) return { big: 'Dropped', tone: 'bad', small: how === 'missed' ? 'You weren’t under it' : 'You let go at the wrong moment' };
+  const small = !c ? 'Left alone' : c.how === 'miss' ? 'Beat the bat' : c.how === 'edge' ? 'Found the edge' : c.shot.id === 'defend' ? 'Blocked' : c.shot.name;
+  if (b.runs === 6) return { big: 'Six', tone: 'bad', small };
+  if (b.play?.hit.rope != null && !b.play.by) return { big: 'Four', tone: 'bad', small };
+  return { big: b.runs ? count(b.runs, 'run') : 'Dot ball', tone: 'plain', small };
+}
+
+export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { view: View; on: Attack; finish: string; onDone: () => void; onFinish: () => void; extra?: ReactNode }) {
+  const [board, setBoard] = useState<Board>(() => ({ call: null, error: null, about: '', line: null, hint: on.hint() }));
+  const [paused, setPaused] = useState(false);
+  const [first] = useState<State>(() => ({ phase: 'ready', t: 0, aim: { x: 0.1, y: 6 }, sent: null, ball: null, runners: newRunners(), chance: null, hands: { u: 0, z: 1.2 }, how: null, told: false, end: 0, cues: new Set(), steps: 0, asking: false }));
+  const s = useRef(first).current;
+  const touch = useRef<HTMLDivElement>(null);
+  const stop = useRef(false);
+  const [query, setQuery] = useState<Query | null>(null);
+  stop.current = paused || !!query;
+  const done = useCallbackRef(onDone);
+  const dots = useRef<Dot[]>([]);
+  const start = useRef({ x: 0, y: 0, u: 0, z: 0 });
+  const trail = useRef<{ t: number; x: number; y: number }[]>([]);
+  const { bowler } = on;
+  const long = bowler.spin ? RUN.spin : RUN.fast;
+
+  const setOff = () => {
+    if (s.phase !== 'ready' || stop.current) return;
+    s.phase = 'run';
+    s.t = -long;
+    s.sent = null;
+    s.ball = null;
+    s.chance = null;
+    s.how = null;
+    s.told = false;
+    s.runners = newRunners();
+    s.cues.clear();
+    trail.current = [];
+    view.newBall();
+    setBoard((b) => ({ ...b, call: null, error: null, line: null }));
+  };
+  const move = (x: number, y: number) => {
+    s.aim = { x: Math.max(-REACH.x, Math.min(REACH.x, x)), y: Math.max(REACH.full, Math.min(REACH.short, y)) };
+  };
+  const letGo = (fingers: Fingers, force: number, late: number) => {
+    if (s.phase !== 'run' || s.sent) return;
+    const error = s.t - late - RING_AT;
+    if (error < -0.45) {
+      // Far too soon: he pulls out and walks back.
+      s.phase = 'ready';
+      setBoard((b) => ({ ...b, hint: 'Keep holding until the ring closes on the mark.' }));
+      return;
+    }
+    s.sent = { ...s.aim, fingers, force, error };
+  };
+
+  useEffect(() => {
+    view.cut = true;
+    let raf = 0;
+    let before = performance.now();
+    const cue = (name: string, f: () => void) => {
+      if (s.cues.has(name)) return;
+      s.cues.add(name);
+      f();
+    };
+    const finish = (b: Bowled) => {
+      s.told = true;
+      s.phase = 'done';
+      const q = on.query?.(b) ?? null;
+      if (q) {
+        s.asking = true;
+        setQuery({ ...q, then: () => { q.then(); s.asking = false; setQuery(null); tell(b); } });
+      } else tell(b);
+    };
+    const tell = (b: Bowled) => {
+      s.end = s.t + 1.5;
+      const line = b.play ? { x: b.play.at.x, y: b.play.at.y, runs: b.runs, out: !!b.out } : null;
+      on.book(b, line);
+      if (b.out || b.runs >= 4) sounds.crowd(!!b.out);
+      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: on.hint() });
+    };
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const real = (now - before) / 1000;
+      before = now;
+      const dt = stop.current ? 0 : Math.min(0.05, real);
+      if (s.phase !== 'ready') s.t += dt;
+      if (s.phase === 'run') {
+        const n = Math.floor((s.t + long) * 5.4);
+        if (!bowler.spin && n > s.steps) sounds.step();
+        s.steps = n;
+        if (s.t >= 0) {
+          s.sent ??= { ...s.aim, fingers: null, force: 0, error: OVERSTEP + 0.03 };
+          s.ball = on.deliver(s.sent);
+          if (yours(s.ball) && (on.mine?.(s.ball) ?? true)) {
+            const p = s.ball.play!;
+            s.chance = chanceFrom(p.hit, p.step, s.ball.contact!.at);
+            p.step = s.chance.step;
+            p.at = p.hit.at[p.step];
+            p.caught = false;
+            s.ball.runs = 1;
+            s.hands = { u: 0, z: 1.2 };
+          }
+          s.phase = 'flight';
+        }
+      }
+      const b = s.ball;
+      let shown: Bowled | null = null;
+      let grabbing: Moment['grab'] = null;
+      let running: Moment['running'] = null;
+      if (b && (s.phase === 'flight' || s.phase === 'done')) {
+        const step = s.t * HZ;
+        const bounce = b.delivery.path.bounces[0];
+        if (bounce !== undefined && step >= bounce && !(b.play && b.step < bounce)) cue('pitch', sounds.pitch);
+        // The batter doesn't show their hand until they have to.
+        if (step >= b.step - (b.contact ? 44 : 60)) shown = b;
+        if (step >= b.step) {
+          if (b.contact?.v) cue('bat', () => sounds.bat(b.contact!.how, b.contact!.shot.id === 'defend'));
+          else if (b.out === 'bowled') cue('bat', sounds.wicket);
+          else if (b.out === 'lbw') cue('bat', sounds.pad);
+        }
+        const p = b.play;
+        const since = p ? s.t - b.step / HZ : 0;
+        if (p && since >= 0) {
+          if (s.chance) {
+            if (since > 0.45) {
+              if (dots.current.length && !s.cues.has('hands')) {
+                const last = dots.current[dots.current.length - 1];
+                start.current = { ...start.current, x: last.x, y: last.y, u: 0, z: 1.2 };
+              }
+              cue('hands', () => { view.cut = true; setBoard((x) => ({ ...x, hint: 'Yours! Get your hands under it. Let go as it arrives.' })); });
+              if (since < p.step / HZ + 1) grabbing = { c: s.chance, hands: s.hands, t: since, how: s.how, who: p.by!.name };
+            }
+            if (!s.how && since > p.step / HZ + HANDS[on.level].late) decide(null);
+          }
+          if (p.by && !(s.chance && !s.how)) {
+            if (since * HZ >= p.step) cue('take', () => (p.caught ? sounds.gloves() : undefined));
+          }
+          const out = b.out;
+          if (p.by && !out) {
+            runFor(s.runners, since, b.runs);
+            const dead = advance(s.runners, since, p.back / HZ);
+            running = { runs: s.runners.runs, k: along(s.runners, since) };
+            const settled = !s.chance || !!s.how;
+            if (!s.told && settled && (dead || (since * HZ > p.step && s.runners.runs >= b.runs && !s.runners.leg))) finish(b);
+          } else if (!s.told && since * HZ >= (out ? p.step : Math.min(p.step, HZ * 1.1)) && (!s.chance || s.how)) finish(b);
+        } else if (!s.told && step >= b.step + 14 && !p) finish(b);
+        if (s.told && !s.asking && s.t > s.end) {
+          if (!on.more()) {
+            cancelAnimationFrame(raf);
+            done.current();
+            return;
+          }
+          s.phase = 'ready';
+          view.newBall();
+          setBoard((x) => ({ ...x, call: null }));
+        }
+      }
+      const left = RING_AT - s.t;
+      const aiming = s.phase === 'ready' || s.phase === 'run';
+      view.draw({
+        phase: s.phase === 'ready' ? 'wait' : s.phase, t: s.phase === 'ready' ? -99 : s.t, delivery: s.phase === 'flight' || s.phase === 'done' ? b!.delivery : null, result: shown, swung: null,
+        ring: s.phase === 'run' && !s.sent ? Math.min(1, Math.max(0, left / 0.75)) : null, mark: false, dt, from: 'bowler', aim: aiming ? s.sent ?? s.aim : null, running, grab: grabbing,
+      });
+      if (touch.current) {
+        touch.current.dataset.phase = s.phase;
+        // For the browser tests: milliseconds until the moment to let go, of the ball or of a catch.
+        touch.current.dataset.left = s.phase === 'run' && !s.sent ? String(Math.round(left * 1000)) : grabbing && !s.how ? String(Math.round((s.chance!.step / HZ - grabbing.t) * 1000)) : '';
+        touch.current.dataset.off = grabbing ? `${(s.chance!.u - s.hands.u).toFixed(3)},${(s.chance!.z - s.hands.z).toFixed(3)}` : '';
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    const hide = () => document.hidden && setPaused(true);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', hide);
+    };
+    // Everything that changes is kept in `s`, which lasts as long as the spell.
+  }, []);
+
+  const decide = (error: number | null) => {
+    if (!s.chance || s.how || !s.ball) return;
+    s.how = grab(s.chance, s.hands, error, on.level);
+    takeOrDrop(s.ball, s.how === 'held');
+    if (s.how !== 'missed') sounds.gloves();
+  };
+  /** Seconds since the bat, less a little for a touch that happened before this frame. */
+  const catchLeft = (late: number) => s.t - late - s.ball!.step / HZ - s.chance!.step / HZ;
+  const catching = () => !!s.chance && !s.how && s.cues.has('hands');
+
+  useEffect(() => {
+    const held = new Set<string>();
+    let raf = 0;
+    const slide = () => {
+      raf = requestAnimationFrame(slide);
+      const x = Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft'));
+      const y = Number(held.has('ArrowUp')) - Number(held.has('ArrowDown'));
+      if (!x && !y) return;
+      if (catching()) s.hands = clampHands(s.hands.u + x * 0.035, s.hands.z + y * 0.03);
+      else if (!s.sent) move(s.aim.x - x * 0.018, s.aim.y - y * 0.09);
+    };
+    raf = requestAnimationFrame(slide);
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.key === 'Escape') return setPaused((p) => !p);
+      if (stop.current) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        unlock();
+        setOff();
+      }
+      if (e.key.startsWith('Arrow')) e.preventDefault();
+      held.add(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+    };
+    const up = (e: KeyboardEvent) => {
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      held.delete(k);
+      if (k !== ' ' || stop.current) return;
+      if (catching()) decide(catchLeft(0));
+      else letGo(held.has('a') ? 'left' : held.has('d') ? 'right' : held.has('w') ? 'up' : held.has('s') ? 'down' : null, 0.85, 0);
+    };
+    addEventListener('keydown', down);
+    addEventListener('keyup', up);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('keydown', down);
+      removeEventListener('keyup', up);
+    };
+  }, []);
+
+  const scale = () => Math.max(0.8, Math.min(1.8, innerWidth / 390));
+  const press = (e: React.PointerEvent) => {
+    if (!e.isPrimary || stop.current) return;
+    unlock();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* the touch has already ended */
+    }
+    dots.current = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }];
+    start.current = { x: e.clientX, y: e.clientY, u: s.hands.u, z: s.hands.z };
+    trail.current = [];
+    if (s.phase === 'ready') setOff();
+    from.current = { ...s.aim };
+  };
+  const from = useRef({ x: 0, y: 0 });
+  const drag = (e: React.PointerEvent) => {
+    if (!e.isPrimary || !dots.current.length || stop.current) return;
+    dots.current.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    const [dx, dy] = [(e.clientX - start.current.x) / scale(), (e.clientY - start.current.y) / scale()];
+    if (catching()) s.hands = clampHands(start.current.u + dx * 0.0075, start.current.z - dy * 0.0075);
+    else if (s.phase === 'run' && !s.sent) {
+      trail.current.push({ t: e.timeStamp, ...s.aim });
+      move(from.current.x - dx * 0.0075, from.current.y + dy * 0.04);
+    }
+  };
+  const lift = (e: React.PointerEvent) => {
+    if (!e.isPrimary || !dots.current.length) return;
+    dots.current.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    const all = dots.current;
+    dots.current = [];
+    if (stop.current) return;
+    const late = Math.max(0, Math.min(0.05, (performance.now() - e.timeStamp) / 1000));
+    if (catching()) return decide(catchLeft(late));
+    const f = fingersOf(all, scale());
+    // The flick itself shouldn't drag the mark away from where it was aimed.
+    if (f) {
+      const was = trail.current.find((p) => p.t >= f.since);
+      if (was && s.phase === 'run' && !s.sent) s.aim = { x: was.x, y: was.y };
+    }
+    letGo(f?.way ?? null, f?.force ?? 0, late);
+  };
+
+  const none = GRIPS[bowler.id].none;
+  const name = (k: 'left' | 'up' | 'down' | 'right') => {
+    const ball = gripOf(bowler, k);
+    const called = ballName(ball, bowler, on.side);
+    return bowler.spin && k === 'down' ? 'Slower, higher' : ball === none ? `Big ${(bowler.arm === -1 ? called : BALLS[ball].name).toLowerCase()}` : called;
+  };
+  const score = on.score();
+  return (
+    <>
+      {!paused && (
+        <>
+          <div className="in-touch" ref={touch} onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} />
+          <header className="in-hud">
+            <button type="button" className="in-quit" onClick={() => setPaused(true)}>Pause</button>
+            <p className="in-score" aria-live="polite">
+              <strong>{score.big}</strong>
+              <span>{score.small}</span>
+            </p>
+            <Radar men={on.men()} lines={board.line ? [board.line] : []} flip />
+          </header>
+          {score.under}
+          <CallOut call={board.call} />
+          <footer className="in-foot">
+            {board.hint && <p className="in-hint">{board.hint}</p>}
+            <div className="in-line">
+              <span>{board.about || score.about}</span>
+              <Last balls={score.last} bowling />
+            </div>
+            <Timing error={board.error} wide={0.2} />
+            <ul className="in-grips" aria-label="Flick as you let go">
+              {(['left', 'up', 'down', 'right'] as const).map((k) => <li key={k} className={on.beyond?.(gripOf(bowler, k)) ? 'in-unlearnt' : ''}><i className={`in-way in-way-${k}`} aria-label={`Flick ${k}`} />{name(k)}{on.beyond?.(gripOf(bowler, k)) && <svg viewBox="0 0 24 24" role="img" aria-label="not learnt yet"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" /></svg>}</li>)}
+            </ul>
+          </footer>
+        </>
+      )}
+      {query && <Asking query={query} />}
+      {paused && <Paused finish={leave} onResume={() => setPaused(false)} onFinish={onFinish}>{extra}<How rows={BOWL_HOW} /></Paused>}
+    </>
+  );
+}
+export const clampHands = (u: number, z: number) => ({ u: Math.max(-2.6, Math.min(2.6, u)), z: Math.max(0.12, Math.min(2.2, z)) });
