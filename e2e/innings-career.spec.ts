@@ -119,3 +119,23 @@ test('takes over a famous match in the last over, and can come back to it', asyn
   await page.getByRole('button', { name: 'Carry on: Last over' }).click();
   await expect(page.locator('.in-score')).toContainText('150/6', { timeout: 40_000 });
 });
+
+test.describe('on the hub', () => {
+  // Otherwise the offline worker makes the requests, and the stand-in below never sees them.
+  test.use({ serviceWorkers: 'block' });
+  test('the game comes last, and only for people who’ve been let in', async ({ page, request }) => {
+    let allowed = false;
+    await page.route('**/innings/api/about', (r) => r.fulfill(allowed ? { json: { matches: 2, players: 2, upTo: '2026-12-21' } } : { status: 403, json: { error: 'Private' } }));
+    const session = await (await request.post('/glint/api/session', { data: { name: 'Host', recoveryCode: 'host-code-1234' } })).json();
+    await page.addInitScript((v) => localStorage.setItem('glint.session', v), JSON.stringify(session));
+    const games = page.getByRole('list', { name: 'Games' }).getByRole('link');
+    const asked = page.waitForResponse('**/innings/api/about');
+    await page.goto('/');
+    await asked;
+    await expect(games).toHaveCount(10);
+    allowed = true;
+    await page.reload();
+    await expect(games).toHaveCount(11);
+    await expect(games.last()).toHaveAccessibleName('The Long Innings');
+  });
+});

@@ -266,7 +266,7 @@ function Hub() {
   const [episodes, setEpisodes] = useState<EpisodeSummary[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [cricket, setCricket] = useState(false);
-  const mine = cricket ? [INNINGS, ...GAMES] : GAMES;
+  const mine = cricket ? [...GAMES, INNINGS] : GAMES;
   const games = filter === 'all' ? mine : mine.filter((game) => game.filters.includes(filter));
 
   useEffect(() => {
