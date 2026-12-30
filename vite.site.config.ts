@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { boot, OLDEST } from './boot/plugin.ts';
 import { resolve } from 'node:path';
 
 // The home page (/), Case Closed? (/case/), Word Handoff (/handoff/), Pocket Letter (/pocket/), Bellwether (/bellwether/) and the host's admin page (/admin/). Glint keeps its own build (vite.config.ts).
@@ -9,12 +10,12 @@ const API = process.env.API_ORIGIN ?? 'http://localhost:8787';
 export default defineConfig({
   root: 'site',
   base: '/',
-  plugins: [react()],
+  plugins: [react(), boot()],
   define: { __BASE__: JSON.stringify('/glint') },
   build: {
     outDir: '../dist-site',
     emptyOutDir: true,
-    target: 'es2022',
+    target: OLDEST,
     rollupOptions: {
       input: {
         main: resolve('site/index.html'),

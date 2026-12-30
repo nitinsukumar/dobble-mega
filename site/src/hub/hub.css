@@ -12,7 +12,7 @@ body { background: #eef1ee; }
 .hub-top, .hub-main, .hub-foot {
   width: min(100%, 1100px);
   margin-inline: auto;
-  padding-inline: var(--hub-gutter);
+  padding-left: var(--hub-gutter); padding-right: var(--hub-gutter);
 }
 .hub-top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -25,7 +25,7 @@ body { background: #eef1ee; }
   text-decoration: none; color: var(--hub-ink);
 }
 .hub-mark span { color: var(--muted); font-weight: 500; }
-.hub-main { flex: 1; padding-block: clamp(12px, 3vw, 34px) 18px; }
+.hub-main { flex: 1; padding-top: clamp(12px, 3vw, 34px); padding-bottom: 18px; }
 .hub-heading {
   display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap;
   gap: 12px 22px; margin-bottom: 15px;
@@ -91,5 +91,5 @@ body { background: #eef1ee; }
   .tile .tile-status { font-size: 12px; }
 }
 @media (max-width: 420px) {
-  .hub-filters button { padding-inline: 8px; font-size: 12px; }
+  .hub-filters button { padding-left: 8px; padding-right: 8px; font-size: 12px; }
 }

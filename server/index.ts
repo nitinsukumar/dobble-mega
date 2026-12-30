@@ -161,6 +161,7 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
   app.addHook('onClose', async () => rooms.stop());
   const allow = limiter(30, 10 * 60_000);
   const playLimit = limiter(120, 10 * 60_000);
+  const troubleLimit = limiter(12, 10 * 60_000);
 
   const bearer = (h: string | undefined) => (h?.startsWith('Bearer ') ? h.slice(7) : undefined);
 
@@ -315,6 +316,16 @@ export function buildServer(db: Db, opts: ServerOptions = {}) {
         });
         if (daily) db.dailyFinish(user.id, b.day!, id, st[0].score, st[0].avgReactionMs);
         return { id };
+      });
+
+      /** A page that couldn't start, or broke, says what happened (boot/boot.js). Kept in the log, with no name on it. */
+      api.post<{ Body: { page?: string; stage?: string; what?: string; screen?: string } }>('/trouble', { config: { open: true }, bodyLimit: 4096 }, async (req, reply) => {
+        if (!troubleLimit(req.ip)) return reply.code(429).send({ error: 'Enough for now.' });
+        const words = (v: unknown, long: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, long);
+        const b = req.body ?? {};
+        // The room code in a link is nobody's business.
+        app.log.warn({ trouble: { page: words(b.page, 80).replace(/\/r\/.*/, '/r/'), stage: words(b.stage, 12), what: words(b.what, 600), screen: words(b.screen, 30), browser: words(req.headers['user-agent'], 260) } }, 'page trouble');
+        return { ok: true };
       });
 
       // ---------- plays from games that keep progress on the phone ----------

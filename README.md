@@ -60,6 +60,25 @@ npm test           # deck maths, rules, rooms over real WebSockets
 npm run typecheck
 ```
 
+### Checking on Android
+
+`npm run android` builds, opens every game in real Chrome on Android, and plays Color Stack and The Long Innings by touch. It takes about a minute and says what failed. `node scripts/android.mjs https://nitinsugu.io` checks the live site instead (without The Long Innings' nets, which need a sign-in).
+
+- **A real phone:** turn on USB debugging (Settings > Developer options), plug it in and unlock it. The check uses it instead of the emulators.
+- **Emulators:** `old` is Android 11 with Chrome 91, `new` is Android 15 with Chrome 124. To set them up (about 8 GB):
+
+```bash
+brew install --cask android-commandlinetools
+sdkmanager --licenses
+sdkmanager platform-tools emulator 'system-images;android-30;google_apis;arm64-v8a' 'system-images;android-35;google_apis;arm64-v8a'
+avdmanager create avd -n old -d pixel_4 -k 'system-images;android-30;google_apis;arm64-v8a'
+avdmanager create avd -n new -d pixel_7 -k 'system-images;android-35;google_apis;arm64-v8a'
+```
+
+The check first shows two plain canvases. If those don't appear, the emulator is at fault and not a game: `old` can't show 3D at all, so 3D is only judged on `new`.
+
+`boot/` goes into every page. `boot.js` fills in functions older browsers lack, reloads once without saved copies if a game doesn't start, then says what went wrong and reports it (`page trouble` in the server log). The build targets Chrome 73 and Safari 13.
+
 ## Deploy (Hostinger VPS)
 
 The VPS runs Docker. Caddy serves HTTPS for `nitinsugu.io` and routes `/glint` to the game container.
