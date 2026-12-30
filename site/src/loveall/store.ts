@@ -34,3 +34,12 @@ export const saveYou = (you: 'man' | 'woman') => {
     /* private mode */
   }
 };
+/** Whether time slows while you aim. */
+export const readSlow = () => {
+  try {
+    return localStorage.getItem('loveall.slow') !== '0';
+  } catch {
+    return true;
+  }
+};
+export const saveSlow = (on: boolean) => put('loveall.slow', on ? 1 : 0);

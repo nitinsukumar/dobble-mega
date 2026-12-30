@@ -68,7 +68,7 @@ function strokeOf(m: Match, seat: Seat, a: Actor, dt: number): Stroke | null {
     const when = due ?? m.plan.i;
     let t = (m.i - when) / HZ;
     const meet = m.flight!.at[Math.min(m.flight!.at.length - 1, when)];
-    const slice = seat === 0 ? (m.pending?.spin ?? 0) < -0.2 : m.them.spin < -60;
+    const slice = seat === 0 ? m.pending?.shot === 'slice' : m.them.spin < -60;
     const kind = kindOf(m, seat, m.plan.ball, m.plan.side, slice);
     // Until you swipe, hold the racket back and ready.
     if (due === null) t = Math.min(t, -0.2);
@@ -118,8 +118,10 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
   const streak = new Mesh(tail, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }));
   streak.frustumCulled = false;
   // ---- help on the court ----
-  const ring = new Mesh(new RingGeometry(0.86, 1, 40), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthWrite: false }));
+  const ring = new Mesh(new RingGeometry(0.86, 1, 40), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
+  // It keeps its size: only the timing ring closes.
+  ring.scale.setScalar(0.32);
   const box = new Mesh(new CircleGeometry(1, 4), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.16, depthWrite: false }));
   box.geometry.rotateZ(Math.PI / 4);
   box.rotation.x = -Math.PI / 2;
@@ -241,7 +243,6 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
       if (ring.visible) {
         const q = at(f!.at[first]);
         ring.position.set(q.x, 0.012, q.z);
-        ring.scale.setScalar(0.3 + ((first - m.i) / HZ) * 0.5);
       }
       box.visible = e.help && m.server === 0 && m.mode === 'match' && (m.phase === 'ready' || m.phase === 'toss');
       if (box.visible) {

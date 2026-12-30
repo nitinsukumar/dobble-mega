@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
 import { useSession } from '../../../web/src/api.ts';
 import { HZ, SURFACES, type Vec } from '../../../shared/loveall/physics.ts';
-import { LAG, MISSES, TOSS_TOP, TO_WIN, aimAt, newMatch, preview, serveBox, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Swing, type Why } from '../../../shared/loveall/match.ts';
+import { LAG, MISSES, TOSS_TOP, TO_WIN, aimAt, circle, newMatch, preview, serveBox, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Shot, type Swing, type Why } from '../../../shared/loveall/match.ts';
 import { PEOPLE, opponent } from '../../../shared/loveall/people.ts';
 import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
@@ -12,14 +12,24 @@ import { SignInDialog } from '../SignIn.tsx';
 import { draw, viewOf, type View } from './draw.ts';
 import type { Extras, Mark, Pop } from './overlay.ts';
 import type { View3D } from './view3d.ts';
-import { read, type Dot } from './gesture.ts';
 import { isMuted, setMuted, sounds, unlock } from './sound.ts';
-import { notePlayed, played, readLadder, readRally, readYou, saveLadder, saveRally, saveYou } from './store.ts';
+import { notePlayed, played, readLadder, readRally, readSlow, readYou, saveLadder, saveRally, saveSlow, saveYou } from './store.ts';
 import '../site.css';
 import './loveall.css';
 
 /** Thumbs need a little longer than rackets: the match runs slightly slower than life. */
 const PACE = 0.8;
+/** While you aim, time slows just enough to give you this many seconds, but never below SLOW. Then it runs on, so the last part of the ball's flight always has the same rhythm. */
+const THINK = 2;
+const SLOW = 0.26;
+const RESUME = 40;
+/** Steps of holding until you are fully ready, which narrows the circle. */
+const READY = 60;
+const SHOTS: { id: Shot; name: string; about: string }[] = [
+  { id: 'topspin', name: 'Topspin', about: 'safe' },
+  { id: 'power', name: 'Power', about: 'fast, risky' },
+  { id: 'slice', name: 'Slice', about: 'low, slow' },
+];
 
 interface Board {
   score: [number, number];
@@ -77,6 +87,12 @@ function App() {
   const [you, setYou] = useState(readYou);
   const youRef = useRef(you);
   youRef.current = you;
+  const [shot, setShot] = useState<Shot>('topspin');
+  const shotRef = useRef(shot);
+  shotRef.current = shot;
+  const [slow, setSlow] = useState(readSlow);
+  const slowRef = useRef(slow);
+  slowRef.current = slow;
 
   const finish = useCallback(() => {
     const m = match.current;
@@ -161,8 +177,14 @@ function App() {
     const thumbScale = () => Math.max(0.8, Math.min(1.5, Math.min(view.w, view.h) / 390));
     let finger: number | null = null;
     let last = { x: 0, y: 0 };
-    let dots: Dot[] = [];
-    let mine = false;
+    let typing = false;
+    /** how long you have been set for this ball, 0 to 1 */
+    let ready = 0;
+    /** the target just hit at, shown until the ball comes down */
+    let sent: Extras['sent'] = null;
+    let rate = PACE;
+    /** the slowed rate for this ball, once a thumb is down */
+    let eased: number | null = null;
     // The target on the far court: it waits deep in the middle for each new ball, and a thumb slides it.
     let aim: { x: number; y: number } | null = null;
     let aimed: unknown = null;
@@ -172,6 +194,7 @@ function App() {
       const now = serving ? 'serve' + m.score + m.second : m.plan;
       if (!aim || aimed !== now) {
         aimed = now;
+        ready = 0;
         aim = serving ? aimAt(m, serveBox(m).x, 5.2) : aimAt(m, 0, 8.6);
       }
       return aim;
@@ -185,30 +208,20 @@ function App() {
     };
     /** steps until the best moment to let go */
     const due = (m: Match) => (m.phase === 'rally' ? (m.plan ? m.plan.i - LAG - m.i : Infinity) : m.phase === 'toss' ? TOSS_TOP - LAG - m.t : Infinity);
-    /** Quick strokes are flicks. After a longer slide the ball always goes to the target, and a fast finish only adds pace and spin. */
-    const flick = () => {
-      const end = dots.at(-1);
-      if (!end) return null;
-      let k = dots.length - 1;
-      while (k > 0 && end.t - dots[k - 1].t < 70) k--;
-      const speed = Math.hypot(end.x - dots[k].x, end.y - dots[k].y) / thumbScale() / Math.max(16, end.t - dots[k].t);
-      const quick = end.t - dots[0].t < 320;
-      const s = quick || speed > 0.8 ? read(dots, thumbScale()) : null;
-      return s && !quick ? { ...s, spin: Math.max(0, s.spin), to: { ...target(match.current) } } : s;
-    };
-    const place = (m: Match): Swing => ({ aim: 0, depth: 0.7, pace: 0.4, spin: 0, bend: 0, to: { ...target(m) } });
+    const place = (m: Match): Swing => ({ aim: 0, depth: 0.7, pace: 0.4, spin: 0, bend: 0, to: { ...target(m) }, shot: shotRef.current, ready });
+    const aiming = (m: Match) => yours(m) && m.contact === null && (m.phase !== 'rally' || !!m.plan);
     const hit = (s: Swing) => {
       const m = match.current;
       const late = m.phase === 'rally' && m.hitter === 1 && m.plan && m.contact === null && m.i > m.plan.i - LAG + windowOf(m);
-      if (swing(m, s)) return;
+      const r = circle(m, s.to!, s);
+      if (swing(m, s)) return void (sent = { to: s.to!, r });
       if (late) pops.push({ at: { ...m.players[0], z: 2 }, text: 'Too late', age: 0, color: '#ffd9c9' });
     };
     const down = (e: PointerEvent) => {
       if (!playing.current || finger !== null || (e.target as Element).closest('button')) return;
       finger = e.pointerId;
       last = { x: e.clientX, y: e.clientY };
-      dots = [{ ...last, t: e.timeStamp }];
-      mine = yours(match.current);
+      typing = false;
       stage.setPointerCapture(e.pointerId);
       if (match.current.server === 0) toss(match.current);
     };
@@ -216,9 +229,6 @@ function App() {
       if (e.pointerId !== finger) return;
       const m = match.current;
       if (yours(m)) {
-        for (const c of e.getCoalescedEvents?.() ?? []) dots.push({ x: c.clientX, y: c.clientY, t: c.timeStamp });
-        if (dots.at(-1)?.t !== e.timeStamp) dots.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-        if (dots.length > 400) dots.splice(0, 200);
         slide(e.clientX - last.x, last.y - e.clientY);
       } else {
         const k = 0.045 / thumbScale();
@@ -233,23 +243,23 @@ function App() {
       const left = due(m);
       if (playing.current && yours(m) && e.type === 'pointerup' && m.contact === null) {
         // Letting go long before the ball arrives only sets the aim.
-        if (left < (m.phase === 'toss' ? 30 : 42)) {
-          dots.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-          hit(flick() ?? place(m));
-        } else if (left < 90 && flick()) pops.push({ at: { ...m.players[0], z: 2 }, text: 'Too soon, try again', age: 0, color: '#ffd9c9' });
+        if (left < (m.phase === 'toss' ? 30 : RESUME)) hit(place(m));
+        else if (m.phase === 'toss') pops.push({ at: { ...m.players[0], z: 2 }, text: 'Hold until the ring closes', age: 0, color: '#ffd9c9' });
       }
-      dots = [];
     };
     // ---- arrows move and aim, space swings ----
     const keys = new Set<string>();
     const keydown = (e: KeyboardEvent) => {
+      const pick = playing.current && !e.metaKey && !e.ctrlKey && !e.altKey ? SHOTS[Number(e.key) - 1] : undefined;
+      if (pick) return setShot(pick.id);
       if (!playing.current || (e.key !== ' ' && !e.key.startsWith('Arrow')) || (e.target as Element).closest?.('button')) return;
       e.preventDefault();
+      typing = true;
       if (e.key !== ' ') return void keys.add(e.key);
       if (e.repeat) return;
       const m = match.current;
       if (m.server === 0 && toss(m)) return;
-      if (yours(m) && m.contact === null && due(m) < 42) hit(place(m));
+      if (yours(m) && m.contact === null && due(m) < RESUME) hit(place(m));
     };
     const keyup = (e: KeyboardEvent) => keys.delete(e.key);
     stage.addEventListener('pointerdown', down);
@@ -270,20 +280,14 @@ function App() {
       }
       const turn = yours(m);
       if (finger !== null) {
-        // A thumb resting from a drag starts its swing from where it is.
-        if (turn && !mine) dots = [{ ...last, t: now }];
-        if (m.server === 0 && m.phase === 'ready' && toss(m)) dots = [{ ...last, t: now }];
-        if (turn && m.contact === null && due(m) < 20) {
-          // A finished upward flick counts even if the thumb stays on the glass, and nobody misses for holding on.
-          const s = dots.length > 2 && now - dots[dots.length - 1].t > 60 ? flick() : null;
-          const end = m.phase === 'rally' && due(m) <= -windowOf(m);
-          if (end || (s?.up && s.depth > 0.6)) {
-            hit(s ?? place(m));
-            dots = [{ ...last, t: now }];
-          }
-        }
+        if (m.server === 0 && m.phase === 'ready') toss(m);
+        // Nobody misses for holding on: the swing comes, late.
+        if (m.phase === 'rally' && turn && m.contact === null && due(m) <= -windowOf(m)) hit(place(m));
       }
-      mine = turn;
+      if (aiming(m)) {
+        target(m);
+        if (finger !== null || typing) ready = Math.min(1, ready + 1 / READY);
+      }
       if (keys.size) {
         const x = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
         const y = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'));
@@ -296,7 +300,6 @@ function App() {
           const clean = e.timing === 'perfect' || e.timing === 'good';
           sounds.hit(e.kmh, e.seat === 1 || clean, e.shot === 'Slice' || e.shot === 'Drop shot', e.seat === 1);
           if (e.seat === 0) {
-            dots = [];
             navigator.vibrate?.(e.timing === 'perfect' ? 14 : 7);
             const p = m.players[0];
             const word = e.timing === 'perfect' ? 'Perfect' : e.timing === 'early' ? 'Early' : e.timing === 'late' ? 'Late' : e.stretched ? 'Stretched' : 'Good';
@@ -333,7 +336,7 @@ function App() {
         m.phase === 'pause' || played() > 4 ? ''
         : m.server === 0 && m.phase === 'ready' ? 'Hold to throw the ball up'
         : m.phase === 'toss' && m.server === 0 ? 'Slide to aim, let go as the ring closes'
-        : m.rally > 6 && m.hitter === 1 ? 'Flick up instead for a harder shot'
+        : m.rally > 4 && m.hitter === 1 ? 'Red is out. Power widens the circle'
         : m.phase === 'rally' && m.hitter === 1 ? 'Slide to aim, let go as the ring closes'
         : m.phase === 'rally' && m.rally > 1 ? 'Drag to choose where you stand'
         : '';
@@ -350,26 +353,32 @@ function App() {
         seen = match.current;
         pops = [];
         marks = [];
-        dots = [];
         finger = null;
+        sent = null;
+        rate = PACE;
         owed = 0;
         shown = boardOf(seen);
         keys.clear();
       }
-      if (playing.current || !calm.matches) for (owed += dt * PACE; owed >= 1 / HZ; owed -= 1 / HZ) tick(now);
+      const now0 = match.current;
+      const hush = playing.current && slowRef.current && aiming(now0) && now0.phase !== 'ready' && (finger !== null || keys.size > 0) && due(now0) > RESUME;
+      eased = hush ? (eased ?? Math.max(SLOW, Math.min(PACE, (due(now0) - RESUME) / HZ / THINK))) : null;
+      rate += ((eased ?? PACE) - rate) * (1 - Math.exp(-dt * 16));
+      if (playing.current || !calm.matches) for (owed += dt * rate; owed >= 1 / HZ; owed -= 1 / HZ) tick(now);
       for (const p of [...pops, ...marks]) p.age += dt;
       pops = pops.filter((p) => p.age < 1.1);
       marks = marks.filter((p) => p.age < 1.6);
       if (match.current.phase !== 'pause') won = null;
       const m = match.current;
-      let aiming: Extras['aim'] = null;
-      if (playing.current && yours(m) && m.contact === null && (m.phase !== 'rally' || m.plan)) {
+      let help: Extras['aim'] = null;
+      if (playing.current && aiming(m)) {
         const to = target(m);
-        const key = `${to.x.toFixed(2)},${to.y.toFixed(2)},${m.phase === 'rally' ? m.plan!.i + ':' + m.plan!.ball.x.toFixed(2) : 's' + m.players[0].x.toFixed(1)}`;
-        if (key !== path.key) path = { key, at: preview(m, to) };
-        aiming = { to, path: path.at, held: finger !== null || keys.size > 0 };
+        const key = `${shotRef.current}${to.x.toFixed(2)},${to.y.toFixed(2)},${m.phase === 'rally' ? m.plan!.i + ':' + m.plan!.ball.x.toFixed(2) : 's' + m.players[0].x.toFixed(1)}`;
+        if (key !== path.key) path = { key, at: preview(m, to, shotRef.current) };
+        help = { to, path: path.at, held: finger !== null || keys.size > 0, r: circle(m, to, { shot: shotRef.current, ready }), left: due(m) };
+        sent = null;
       }
-      const extras = { aim: aiming, pops, marks, help: playing.current, dt: playing.current || !calm.matches ? dt * PACE : 0 };
+      const extras = { aim: help, sent, pops, marks, help: playing.current, dt: playing.current || !calm.matches ? dt * rate : 0 };
       held += extras.dt;
       if (deep) {
         // Behind the menu, half the frames are plenty.
@@ -389,7 +398,10 @@ function App() {
         const m = match.current;
         const left = m.phase === 'rally' && m.hitter === 1 && m.plan && m.contact === null ? m.plan.i - LAG - m.i : -999;
         stage.dataset.left = String(left);
-        stage.dataset.aim = aiming ? `${aiming.to.x.toFixed(1)},${aiming.to.y.toFixed(1)}` : '';
+        stage.dataset.aim = help ? `${help.to.x.toFixed(1)},${help.to.y.toFixed(1)}` : '';
+        stage.dataset.circle = help ? help.r.toFixed(2) : '';
+        stage.dataset.due = String(help ? help.left : -999);
+        stage.dataset.rate = rate.toFixed(2);
         stage.dataset.phase = m.phase;
       }
       frame = requestAnimationFrame(loop);
@@ -436,6 +448,20 @@ function App() {
           </header>
           {say && <p role="status" className={`la-say${say.good ? ' la-good' : ''}`}>{say.text}</p>}
           {hint && !say && <p className="la-hint">{hint}</p>}
+          <div className="la-shots" role="group" aria-label="Shot">
+            {SHOTS.map((k) => (
+              <button
+                key={k.id}
+                aria-pressed={shot === k.id}
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={() => setShot(k.id)}
+                onClick={() => setShot(k.id)}
+              >
+                {k.name}
+                <small>{k.about}</small>
+              </button>
+            ))}
+          </div>
         </>
       )}
       {screen !== 'play' && (
@@ -495,20 +521,30 @@ function App() {
               </label>
             ))}
           </fieldset>
+          <fieldset className="la-you">
+            <legend>While you aim</legend>
+            {[true, false].map((on) => (
+              <label key={String(on)}>
+                <input type="radio" name="slow" checked={slow === on} onChange={() => { setSlow(on); saveSlow(on); }} />
+                <span>{on ? 'Time slows' : 'Real speed'}</span>
+              </label>
+            ))}
+          </fieldset>
 
           <section>
             <h2>Your racket</h2>
             <dl className="la-how">
-              <div><dt>Slide and let go</dt><dd>Your thumb moves the target: sideways for direction, up for deep, down for short. Let go as the ring closes.</dd></div>
-              <div><dt>Flick up</dt><dd>A harder shot, the way you flick. It can go out.</dd></div>
-              <div><dt>Pull back, then flick up</dt><dd>Topspin. It dips in, so you can hit harder.</dd></div>
-              <div><dt>Flick down</dt><dd>Slice, low and slow. A short one is a drop shot.</dd></div>
+              <div><dt>Hold and slide</dt><dd>Moves the target: sideways for direction, up for deep, down for short. The longer you are set, the smaller its circle.</dd></div>
+              <div><dt>Let go as the ring closes</dt><dd>On time lands in the middle of the circle. Early or late lands towards its edge.</dd></div>
+              <div><dt>Red part of the circle</dt><dd>That much of it is out. Aim further in, or trust your timing.</dd></div>
+              <div><dt>Topspin</dt><dd>The safe one. It dips in and kicks up.</dd></div>
+              <div><dt>Power</dt><dd>Fast, but the circle is wide and the timing is tighter. Best on a ball at waist height.</dd></div>
+              <div><dt>Slice</dt><dd>Low and slow. It buys you time to get back.</dd></div>
+              <div><dt>Aim short</dt><dd>A drop shot, with topspin or slice.</dd></div>
               <div><dt>Aim over someone at the net</dt><dd>It goes up as a lob.</dd></div>
-              <div><dt>Curve your flick</dt><dd>The ball bends the same way.</dd></div>
               <div><dt>Drag after you hit</dt><dd>Move. Go up to the net to volley.</dd></div>
             </dl>
-            <p className="la-note">After you hit, a circle shows where the ball will land. Red means out.</p>
-            <p className="la-note">Hit as the ring closes. Early pulls the ball across you, late pushes it the other way.</p>
+            <p className="la-note">Stretching, fast balls and awkward heights widen the circle, so make your opponent play from there.</p>
             <p className="la-note">Watch the ball’s tail: orange is topspin and kicks up, blue is slice and stays low.</p>
           </section>
 

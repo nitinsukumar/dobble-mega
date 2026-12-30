@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HALF_L, HALF_W, SERVICE } from './physics.ts';
-import { LAG, aimAt, landing, preview, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Swing } from './match.ts';
+import { LAG, aimAt, circle, landing, preview, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Shot, type Swing } from './match.ts';
 import { PEOPLE, opponent } from './people.ts';
 
 const PLAIN: Swing = { aim: 0, depth: 0.75, pace: 0.4, spin: 0.2, bend: 0 };
@@ -240,4 +240,63 @@ test('the target stays inside the lines, and a shot going out says so', () => {
   events(m, (e) => e.type === 'hit');
   const land = landing(m)!;
   assert.equal(land.out, land.at.y > 11.885 + 0.04 || Math.abs(land.at.x) > 4.115 + 0.04);
+});
+
+/** Hits at `to` this far off the best moment, as a share of the window, and says where it came down. */
+const placedAt = (shot: Shot, to: { x: number; y: number }, off: number, seed = 5) => {
+  const m = incoming(seed);
+  const plan = m.plan!;
+  while (m.i < plan.i - LAG + Math.round(off * windowOf(m))) step(m);
+  const r = circle(m, to, { shot, ready: 1 });
+  assert.ok(swing(m, { ...PLAIN, to, shot, ready: 1 }));
+  events(m, (e) => e.type === 'hit');
+  const at = m.flight!.at[m.flight!.bounces[0]];
+  return { r, from: Math.hypot(at.x - to.x, at.y - to.y), kmh: m.speed * 3.6 };
+};
+
+test('every shot lands inside the circle it showed, and a clean one near the middle', () => {
+  for (const shot of ['topspin', 'power', 'slice'] as const)
+    for (const to of [{ x: -3.7, y: 11 }, { x: 0, y: 8.6 }, { x: 2.5, y: 6 }])
+      for (let seed = 1; seed < 5; seed++) {
+        assert.ok(placedAt(shot, to, 0, seed).from < 0.45);
+        for (const off of [-1.8, -0.9, 0.5, 1]) {
+          const s = placedAt(shot, to, off, seed);
+          assert.ok(s.from < s.r + 0.4, `${shot} at ${off}: ${s.from.toFixed(2)} m off in a ${s.r.toFixed(2)} m circle`);
+        }
+      }
+});
+
+test('power is faster and riskier than topspin, and slice is slower', () => {
+  const to = { x: 0, y: 9 };
+  const [top, power, slice] = (['topspin', 'power', 'slice'] as const).map((k) => placedAt(k, to, 0.9));
+  assert.ok(power.kmh > top.kmh + 10 && top.kmh > slice.kmh + 8, `${power.kmh} ${top.kmh} ${slice.kmh}`);
+  assert.ok(power.r > top.r * 1.4 && power.from > top.from);
+});
+
+test('being ready early narrows the circle, and being out of position widens it', () => {
+  const m = incoming();
+  const to = { x: 0, y: 9 };
+  assert.ok(circle(m, to, { ready: 1 }) < circle(m, to, { ready: 0 }));
+  const near = circle(m, to, { ready: 1 });
+  m.players[0].x = m.plan!.x + 9;
+  assert.ok(circle(m, to, { ready: 1 }) > near * 1.3);
+});
+
+test('hitting down the middle beats the first opponent but not the last', () => {
+  const wins = (rung: number) => {
+    let n = 0;
+    for (let s = 0; s < 5; s++) {
+      const m = newMatch({ rung, seed: s });
+      for (let k = 0; k < 120 * 900 && m.phase !== 'over'; k++) {
+        toss(m);
+        const due = m.phase === 'toss' ? m.t - TOSS_TOP + LAG : m.plan && m.hitter === 1 ? m.i - m.plan.i + LAG : -1;
+        if (due >= 0 && yours(m) && m.contact === null) swing(m, { ...PLAIN, to: m.phase === 'toss' ? aimAt(m, serveBox(m).x, 5.2) : { x: 0, y: 8.6 } });
+        step(m);
+      }
+      if (m.score[0] > m.score[1]) n++;
+    }
+    return n;
+  };
+  assert.ok(wins(0) >= 4);
+  assert.ok(wins(PEOPLE.length - 1) <= 1);
 });

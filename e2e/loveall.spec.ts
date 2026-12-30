@@ -121,3 +121,48 @@ test('sliding a thumb moves the target, and letting go as the ring closes hits t
   await page.mouse.up();
   await expect(page.locator('.la-score strong')).toHaveText('1', { timeout: 10_000 });
 });
+
+test('time slows while you aim, unless you ask for real speed, and the shot buttons change the circle', async ({ page }) => {
+  await page.goto(`${SITE}/loveall/`);
+  const stage = page.locator('.la-stage');
+  await expect(stage).toHaveAttribute('data-view', '3d', { timeout: 20_000 });
+  const slowest = async () => {
+    await page.getByRole('button', { name: 'Play match' }).click();
+    await expect(page.getByText('Hold to throw the ball up')).toBeVisible();
+    await page.mouse.move(195, 560);
+    await page.mouse.down();
+    // Watch one toss up to the moment to hit.
+    await expect(stage).toHaveAttribute('data-phase', 'toss');
+    const rate = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const el = document.querySelector<HTMLElement>('.la-stage')!;
+          let low = 9;
+          let seen = false;
+          const look = () => {
+            const left = Number(el.dataset.due);
+            if (left > 0) seen = true;
+            if (seen) low = Math.min(low, Number(el.dataset.rate));
+            if (seen && left <= 0) return done(low);
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
+    await page.mouse.up();
+    return rate;
+  };
+  expect(await slowest()).toBeLessThan(0.5);
+  await page.getByRole('button', { name: 'Quit' }).click();
+  await page.getByRole('radio', { name: 'Real speed' }).check();
+  expect(await slowest()).toBeGreaterThan(0.75);
+
+  const circle = async () => Number(await stage.getAttribute('data-circle'));
+  await page.getByRole('button', { name: 'Quit' }).click();
+  await page.getByRole('button', { name: 'Play match' }).click();
+  await expect.poll(circle).toBeGreaterThan(0);
+  const safe = await circle();
+  await page.getByRole('button', { name: /Power/ }).click();
+  await expect(page.getByRole('button', { name: /Power/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(circle).toBeGreaterThan(safe * 1.4);
+});

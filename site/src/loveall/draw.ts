@@ -240,11 +240,10 @@ export function draw(g: G, scale: number, v: View, m: Match, e: Extras) {
   // Where the ball will land on your side.
   if (e.help && f && m.phase === 'rally' && m.hitter === 1 && m.i < first && f.at[first].y < 0) {
     const p = project(v, f.at[first].x, f.at[first].y, 0);
-    const wait = 1 + ((first - m.i) / HZ) * 1.6;
-    g.strokeStyle = 'rgb(255 255 255 / 0.8)';
+    g.strokeStyle = 'rgb(255 255 255 / 0.6)';
     g.lineWidth = 2;
     g.beginPath();
-    g.ellipse(p.x, p.y, 0.3 * wait * p.k, 0.3 * wait * p.k * SIN, 0, 0, 7);
+    g.ellipse(p.x, p.y, 0.3 * p.k, 0.3 * p.k * SIN, 0, 0, 7);
     g.stroke();
   }
 

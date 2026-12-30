@@ -38,9 +38,19 @@ export interface Swing {
   spin: number;
   /** -1 to 1: bends the ball that way in the air */
   bend: number;
-  /** a place picked on the court; pace and spin are then chosen to land there */
+  /** a place picked on the court; `shot` then sets the pace and spin, and `ready` is how long you were set for it, 0 to 1 */
   to?: { x: number; y: number };
+  shot?: Shot;
+  ready?: number;
 }
+
+export type Shot = 'topspin' | 'power' | 'slice';
+/** Pace in m/s, what being ready adds to it, spin in rad/s, and how wide a circle the ball may land in. */
+const SHOTS: Record<Shot, { pace: number; more: number; top: number; wide: number; serve: number; serveTop: number }> = {
+  topspin: { pace: 26, more: 3, top: 200, wide: 0.85, serve: 34, serveTop: 230 },
+  power: { pace: 33, more: 6, top: 100, wide: 1.5, serve: 46, serveTop: 70 },
+  slice: { pace: 19, more: 2, top: -150, wide: 0.75, serve: 31, serveTop: -110 },
+};
 
 export type Seat = 0 | 1;
 export type Timing = 'perfect' | 'good' | 'early' | 'late';
@@ -204,7 +214,7 @@ interface Strike {
   /** 0 balanced, 1 at full stretch */
   reach: number;
   stray?: { x: number; y: number };
-  /** ease off until it lands where it was aimed */
+  /** aimed at a target: ease off until it lands there, with `stray` holding all of the error */
   fit?: boolean;
 }
 
@@ -230,13 +240,13 @@ function struck(m: Match, seat: Seat, s: Strike, contact: Vec, volley: boolean, 
   }
   // Early drags the ball across the body, late pushes it out the other way. Both, and stretching, spoil the racket face.
   const right = p.side * d;
-  const miss = Math.sign(s.off) * Math.max(0, late - PERFECT / WINDOW);
+  const miss = s.fit ? 0 : Math.sign(s.off) * Math.max(0, late - PERFECT / WINDOW);
   const turn = right * miss * 0.15;
   const c = Math.cos(turn);
   const n = Math.sin(turn);
   // Turning towards the player's right (+x for the near player) is clockwise.
   const heading = { x: r.heading.x * c + r.heading.y * n, y: r.heading.y * c - r.heading.x * n };
-  const climb = r.climb + (serve ? -0.022 * miss : 0.018 * miss) + 0.035 * s.reach * s.reach;
+  const climb = r.climb + (serve ? -0.022 * miss : 0.018 * miss) + (s.fit ? 0 : 0.035 * s.reach * s.reach);
   return { ball: launch(from, r.speed, climb, heading, top, s.bend * 170 * d), speed: r.speed, top, shot: serve ? 'Serve' : named(top, target, climb, volley, from.z) };
 }
 
@@ -338,7 +348,10 @@ function yourServe(m: Match, s: Swing) {
 }
 
 function serveOf(m: Match, s: Swing): Strike {
-  if (s.to) return { target: s.to, pace: m.second ? 32 : 38, top: m.second ? 230 : 110, bend: 0, off: m.off, reach: 0, fit: true };
+  if (s.to) {
+    const kind = SHOTS[s.shot ?? 'topspin'];
+    return { target: s.to, pace: kind.serve, top: kind.serveTop, bend: 0, off: m.off, reach: 0, fit: true, stray: strayOf(m.off, circle(m, s.to, s), 1, s.shot) };
+  }
   const box = serveBox(m);
   return {
     target: { x: box.x + s.aim * 4.2, y: clamp(3.3 + 2.55 * s.depth, 3, 6.9) },
@@ -348,21 +361,50 @@ function serveOf(m: Match, s: Swing): Strike {
 
 /** Short of this is a drop shot, cut so that it dies. */
 const DROP = 4.6;
-const placed = (m: Match, to: { x: number; y: number }, off: number, reach: number, s?: Swing): Strike => {
-  const drop = to.y < DROP;
+const placed = (m: Match, s: Swing & { to: { x: number; y: number } }, off: number, reach: number): Strike => {
+  const { to } = s;
+  const kind = SHOTS[s.shot ?? 'topspin'];
   const them = m.players[1];
+  const rest = { target: to, bend: 0, off, reach, fit: true, stray: strayOf(off, circle(m, to, s, reach), m.players[0].side, s.shot) };
   // Aimed over the head of someone at the net, it goes up as a lob.
-  if (them.y < 6.5 && to.y > 7.5 && Math.abs(to.x - them.x) < 1.7) return { target: to, pace: 14, top: 60, bend: 0, off, reach, fit: true };
-  return { target: to, pace: drop ? 13 : Math.max(27, 17 + 25 * clamp(s?.pace ?? 0, 0, 1)), top: drop ? -130 : Math.max(150, rallySpin(s?.spin ?? 0)), bend: 0, off, reach, fit: true };
+  if (them.y < 6.5 && to.y > 7.5 && Math.abs(to.x - them.x) < 1.7) return { ...rest, pace: 14, top: 60 };
+  if (to.y < DROP && s.shot !== 'power') return { ...rest, pace: 13, top: -130 };
+  return { ...rest, pace: kind.pace + kind.more * (s.ready ?? 1), top: kind.top };
 };
+
+/** Clean timing hits the middle of the circle. Early drags the ball across you, late pushes it the other way, and both float it long. */
+function strayOf(off: number, wide: number, side: 1 | -1, shot?: Shot) {
+  // Swinging hard asks for better timing.
+  const clean = (shot === 'power' ? 4 : PERFECT) / WINDOW;
+  const e = Math.max(0, Math.abs(off) - clean) / (1 - clean);
+  return { x: Math.sign(off) * side * e * wide * 0.8, y: e * wide * 0.6 };
+}
+
+/** How far out of position you will be when the ball arrives, if you keep running. */
+function reachSoon(m: Match): number {
+  const p = m.players[0];
+  const plan = m.plan!;
+  const run = Math.max(0, (plan.i - m.i) / HZ - 0.12) * LEGS;
+  return clamp((Math.hypot(plan.x - p.x, plan.y - p.y) - run - 0.25) / STRETCH, 0, 1);
+}
+
+/** Radius of the circle a shot at this target will land in, whatever your timing. Hard shots, fast or awkward balls and stretching widen it; being ready early narrows it. */
+export function circle(m: Match, to: { x: number; y: number }, s: { shot?: Shot; ready?: number }, reach?: number): number {
+  const wide = SHOTS[s.shot ?? 'topspin'].wide;
+  if (m.phase !== 'rally') return wide * 0.85;
+  const near = to.y < DROP ? 0.85 : 1;
+  const z = m.plan?.ball.z ?? 1;
+  const awkward = Math.max(0, Math.abs(z - 1) - 0.4) * 0.35;
+  return wide * near * (1.4 - 0.4 * (s.ready ?? 1)) * (1 + 1.1 * (reach ?? (m.plan ? reachSoon(m) : 0))) * (1 + Math.max(0, m.speed - 22) * 0.025 + awkward);
+}
 
 /** Where you may aim: just inside the lines, or inside the box you are serving to. */
 export function aimAt(m: Match, x: number, y: number): { x: number; y: number } {
   if (m.server === 0 && m.phase !== 'rally') {
     const side = Math.sign(serveBox(m).x);
-    return { x: side * clamp(x * side, 0.3, HALF_W - 0.3), y: clamp(y, 3.4, SERVICE - 0.35) };
+    return { x: side * clamp(x * side, 0.25, HALF_W - 0.25), y: clamp(y, 3.4, SERVICE - 0.3) };
   }
-  return { x: clamp(x, 0.35 - HALF_W, HALF_W - 0.35), y: clamp(y, 2.4, HALF_L - 0.6) };
+  return { x: clamp(x, 0.25 - HALF_W, HALF_W - 0.25), y: clamp(y, 2.4, HALF_L - 0.4) };
 }
 
 /** Where your shot is about to land, and whether that is out. */
@@ -376,13 +418,14 @@ export function landing(m: Match): { at: Vec; out: boolean; left: number } | nul
 }
 
 /** The path the ball will take if you hit it cleanly at this target. */
-export function preview(m: Match, to: { x: number; y: number }): Vec[] {
+export function preview(m: Match, to: { x: number; y: number }, shot: Shot = 'topspin'): Vec[] {
   const serve = m.server === 0 && m.phase !== 'rally';
   if (!serve && !m.plan) return [];
   const p = m.players[0];
   const contact = serve ? { x: p.x + 0.35, y: p.y + 0.35, z: TOSS_HIGH } : m.plan!.ball;
   const volley = !serve && m.plan!.i < (m.flight?.bounces[0] ?? Infinity);
-  const s = serve ? { ...serveOf(m, { aim: 0, depth: 0, pace: 0, spin: 0, bend: 0, to }), off: 0 } : placed(m, to, 0, 0);
+  const want = { aim: 0, depth: 0, pace: 0, spin: 0, bend: 0, to, shot };
+  const s = serve ? { ...serveOf(m, want), off: 0, stray: undefined } : placed(m, want, 0, 0);
   const f = flight(struck(m, 0, s, contact, volley, serve).ball, SURFACES[m.surface], 1);
   return f.at.slice(0, (f.bounces[0] ?? f.at.length - 1) + 1);
 }
@@ -399,7 +442,7 @@ function yourShot(m: Match, s: Swing) {
   if (reach > 1) return;
   if (s.to) {
     m.players[0].side = plan.side;
-    return strike(m, 0, placed(m, s.to, m.off, reach, s));
+    return strike(m, 0, placed(m, { ...s, to: s.to }, m.off, reach));
   }
   const raw = m.ball.x * 0.5 + s.aim * 5.2;
   // The last metre to the line is easier to hit than to hit past.
@@ -438,10 +481,12 @@ function theirShot(m: Match) {
   p.side = m.plan!.side;
   const spread = HALF_W * them.wide;
   let x = (random() * 2 - 1) * spread;
+  // A soft ball to a balanced player is an invitation: they step in and go for the open court.
+  const gift = m.mode === 'match' && !m.serving && reach < 0.15 && m.speed < 32 && m.top > -60 && Math.abs(m.ball.x) < 2.2;
   // Hunters aim away from you.
-  if (random() < them.hunt) x = (you.x > 0.3 ? -1 : you.x < -0.3 ? 1 : random() < 0.5 ? 1 : -1) * spread * (0.8 + random() * 0.2);
+  if (random() < them.hunt * (gift ? 1.6 : 1)) x = (you.x > 0.3 ? -1 : you.x < -0.3 ? 1 : random() < 0.5 ? 1 : -1) * spread * (0.8 + random() * 0.2);
   let y = 5.5 + 5.4 * them.deep * (0.8 + random() * 0.3);
-  let pace = them.pace * (0.92 + random() * 0.16);
+  let pace = them.pace * (0.92 + random() * 0.16) * (gift ? 1 + 0.16 * them.hunt : 1);
   let top = them.spin * (0.85 + random() * 0.3);
   const roll = random();
   const atNet = you.y > -7;
@@ -459,7 +504,7 @@ function theirShot(m: Match) {
     x *= 0.6;
   }
   // Pace, spin, awkward heights and stretching make them miss, just as they do you.
-  const trouble = m.mode === 'rally' ? 0 : 1.6 * reach + Math.max(0, m.speed - 18) * 0.05 + Math.abs(m.ball.z - 1) * 0.4 + Math.min(m.rally, 40) * 0.05;
+  const trouble = m.mode === 'rally' ? 0 : 2.6 * reach + Math.max(0, m.speed - 25) * 0.09 + Math.abs(m.ball.z - 1) * 0.5 + clamp(m.rally - 6, 0, 40) * 0.08;
   const stray = them.stray * (1 + trouble);
   strike(m, 1, { target: { x, y: -y }, pace, top, bend: 0, off: 0, reach, stray: { x: gauss(random) * stray * 0.8, y: gauss(random) * stray } });
 }
