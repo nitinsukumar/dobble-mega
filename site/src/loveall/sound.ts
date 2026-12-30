@@ -71,6 +71,14 @@ export const sounds = {
     tone(clean ? 420 : 210, clean ? 190 : 110, 0.09, v, 'triangle');
     hiss(slice ? 3200 : 1500, slice ? 0.14 : 0.05, v * 0.8);
   },
+  star: () => {
+    tone(660, 990, 0.16, 0.08, 'triangle');
+    tone(990, 1480, 0.3, 0.06, 'triangle');
+  },
+  power: () => {
+    tone(120, 620, 0.35, 0.16, 'sawtooth');
+    hiss(900, 0.6, 0.25);
+  },
   bounce: () => tone(170, 90, 0.06, 0.12),
   net: () => hiss(500, 0.16, 0.2),
   won: () => hiss(1300, 0.9, 0.07, 0.15),

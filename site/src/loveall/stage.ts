@@ -203,7 +203,7 @@ function hairy(): BufferGeometry {
 }
 
 /** Stands on three sides, filled with people. They bob when a point is won. */
-function stands(wall: string): { group: Group; cheer(t: number, on: number): void } {
+function stands(wall: string, text: string): { group: Group; cheer(t: number, on: number): void } {
   const group = new Group();
   const concrete = new MeshStandardMaterial({ color: '#7d868c', roughness: 0.95 });
   const seat = new MeshStandardMaterial({ color: '#2a4a5e', roughness: 0.9 });
@@ -251,9 +251,9 @@ function stands(wall: string): { group: Group; cheer(t: number, on: number): voi
       group.add(p);
     }
   };
-  wallAt(wide * 2 + 0.6, 0, far, 0, 'LOVE ALL');
-  wallAt(36, -wide, 1, Math.PI / 2, 'LOVE ALL');
-  wallAt(36, wide, 1, -Math.PI / 2, 'LOVE ALL');
+  wallAt(wide * 2 + 0.6, 0, far, 0, text);
+  wallAt(36, -wide, 1, Math.PI / 2, text);
+  wallAt(36, wide, 1, -Math.PI / 2, text);
 
   const bodies = new InstancedMesh(seated(), new MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), people.length);
   const heads = new InstancedMesh(hairy(), new MeshStandardMaterial({ roughness: 0.85, vertexColors: true }), people.length);
@@ -371,10 +371,17 @@ export function makeRacket(color: string): Group {
   return g;
 }
 
+const MOODS: { sky: [string, string, string]; sun: string; bright: number; air: string; sign: string; wall?: string }[] = [
+  { sky: ['#1f8fe6', '#8fd6ff', '#e4f7ff'], sun: '#fff0d6', bright: 3.1, air: '#dcecff', sign: 'SEASIDE CUP' },
+  { sky: ['#2a3358', '#6b7aa6', '#b9c3dc'], sun: '#cfdcff', bright: 2.3, air: '#c3cdf0', sign: 'STORM CUP', wall: '#2c2a5c' },
+  { sky: ['#5a2f8c', '#ff8a5c', '#ffd98a'], sun: '#ffc98a', bright: 3.2, air: '#ffe0d0', sign: 'GOLDEN CUP', wall: '#7a1f3d' },
+];
+
 export interface Stage {
   scene: Scene;
   sun: DirectionalLight;
-  dress(surface: SurfaceName): void;
+  /** `mood` is the cup being played: seaside, storm or sunset */
+  dress(surface: SurfaceName, mood?: number): void;
   cheer(t: number, on: number): void;
 }
 
@@ -384,17 +391,18 @@ export function makeStage(): Stage {
   sky.width = 4;
   sky.height = 256;
   const g = sky.getContext('2d')!;
-  const b = g.createLinearGradient(0, 0, 0, 256);
-  b.addColorStop(0, '#3f86c4');
-  b.addColorStop(0.42, '#a9d0e6');
-  b.addColorStop(0.5, '#dfeaea');
-  b.addColorStop(1, '#dfeaea');
-  g.fillStyle = b;
-  g.fillRect(0, 0, 4, 256);
+  const paint = (mood: number) => {
+    const b = g.createLinearGradient(0, 0, 0, 256);
+    MOODS[mood].sky.forEach((c, i) => b.addColorStop([0, 0.42, 0.5][i], c));
+    g.fillStyle = b;
+    g.fillRect(0, 0, 4, 256);
+  };
+  paint(0);
   const st = new CanvasTexture(sky);
   st.colorSpace = SRGBColorSpace;
   scene.add(new Mesh(new SphereGeometry(120, 24, 16), new MeshBasicMaterial({ map: st, side: BackSide, fog: false, toneMapped: false })));
-  scene.add(new HemisphereLight('#dcecff', '#8a8468', 1.35));
+  const air = new HemisphereLight('#dcecff', '#8a8468', 1.35);
+  scene.add(air);
   const sun = new DirectionalLight('#fff0d6', 3.1);
   sun.position.set(-9, 17, 9);
   sun.castShadow = true;
@@ -410,19 +418,24 @@ export function makeStage(): Stage {
   scene.add(ground, net(), furniture());
 
   let crowd: ReturnType<typeof stands> | null = null;
-  let now: SurfaceName | null = null;
+  let now = '';
   return {
     scene,
     sun,
-    dress(surface) {
-      if (surface === now) return;
-      now = surface;
+    dress(surface, mood = 0) {
+      if (surface + mood === now) return;
+      now = surface + mood;
+      paint(mood);
+      st.needsUpdate = true;
+      sun.color.set(MOODS[mood].sun);
+      sun.intensity = MOODS[mood].bright;
+      air.color.set(MOODS[mood].air);
       const m = ground.material;
       m.map?.dispose();
       m.map = floor(surface);
       m.needsUpdate = true;
       if (crowd) scene.remove(crowd.group);
-      crowd = stands(SURFACE[surface].wall);
+      crowd = stands(MOODS[mood].wall ?? SURFACE[surface].wall, MOODS[mood].sign);
       scene.add(crowd.group);
     },
     cheer: (t, on) => crowd?.cheer(t, on),

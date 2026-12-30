@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HALF_L, HALF_W, SERVICE } from './physics.ts';
-import { LAG, aimAt, circle, landing, preview, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Shot, type Swing } from './match.ts';
-import { PEOPLE, opponent } from './people.ts';
+import { LAG, aimAt, arm, circle, landing, preview, MISSES, TO_WIN, TOSS_TOP, WINDOW, mulberry, newMatch, serveBox, stand, step, swing, toss, windowOf, yours, type Event, type Match, type Shot, type Swing } from './match.ts';
+import { HEROES, PEOPLE, opponent, roster } from './people.ts';
+import { POWERS, type PowerId } from './powers.ts';
+import { sceneOf } from './story.ts';
 
 const PLAIN: Swing = { aim: 0, depth: 0.75, pace: 0.4, spin: 0.2, bend: 0 };
 const events = (m: Match, until: (e: Event) => boolean, limit = 120 * 60): Event => {
@@ -266,9 +268,11 @@ test('every shot lands inside the circle it showed, and a clean one near the mid
       }
 });
 
-test('power is faster and riskier than topspin, and slice is slower', () => {
+test('power is faster and riskier than steady, topspin strays least, and slice is slowest', () => {
   const to = { x: 0, y: 9 };
   const [top, power, slice] = (['topspin', 'power', 'slice'] as const).map((k) => placedAt(k, to, 0.9));
+  const steady = placedAt('steady', to, 0.9);
+  assert.ok(top.r < steady.r && steady.r < power.r && slice.kmh < steady.kmh);
   assert.ok(power.kmh > top.kmh + 10 && top.kmh > slice.kmh + 8, `${power.kmh} ${top.kmh} ${slice.kmh}`);
   assert.ok(power.r > top.r * 1.4 && power.from > top.from);
 });
@@ -299,4 +303,65 @@ test('hitting down the middle beats the first opponent but not the last', () => 
   };
   assert.ok(wins(0) >= 4);
   assert.ok(wins(PEOPLE.length - 1) <= 1);
+});
+
+/** A ball coming to you in a match, with your star called up. */
+const charged = (power: PowerId, seed: number): Match | null => {
+  const m = newMatch({ rung: seed % 9, seed, you: { ...HEROES[0], power } });
+  m.server = 1;
+  for (let k = 0; k < 2000 && m.phase !== 'rally'; k++) step(m);
+  assert.equal(arm(m), false);
+  m.star[0] = 1;
+  assert.ok(arm(m));
+  while (m.phase === 'rally' && m.plan && m.i < m.plan.i - LAG) step(m);
+  return m.phase === 'rally' && m.hitter === 1 ? m : null;
+};
+
+test('every power shot lands in, near its target, and empties the star', () => {
+  for (const id of Object.keys(POWERS) as PowerId[]) {
+    let n = 0;
+    for (let seed = 0; seed < 12; seed++) {
+      const m = charged(id, seed);
+      if (!m) continue;
+      const to = { x: ((seed % 3) - 1) * 3, y: 9.5 };
+      swing(m, { ...PLAIN, to });
+      let hit = false;
+      while (m.phase === 'rally' && !hit) hit = step(m).some((e) => e.type === 'power' && e.seat === 0);
+      if (!hit) continue;
+      n++;
+      const f = m.flight!;
+      const at = f.at[f.bounces[0]];
+      assert.ok(!f.net && Math.hypot(at.x - to.x, at.y - to.y) < 0.6, `${id}: ${at.x.toFixed(1)},${at.y.toFixed(1)}`);
+      assert.ok(m.star[0] === 0 && !m.armed[0]);
+      for (const p of f.at) assert.ok(Number.isFinite(p.x + p.y + p.z));
+    }
+    assert.ok(n > 5, `${id} was hit ${n} times`);
+  }
+});
+
+test('good timing fills the star faster, and a long rally has no stars', () => {
+  const fill = (off: number) => {
+    const m = newMatch({ seed: 4 });
+    m.server = 1;
+    for (let k = 0; k < 2000 && m.phase !== 'rally'; k++) step(m);
+    while (m.i < m.plan!.i - LAG + off) step(m);
+    swing(m, { ...PLAIN, to: { x: 0, y: 8 } });
+    events(m, (e) => e.type === 'hit');
+    return m.star[0];
+  };
+  assert.ok(fill(0) > fill(12));
+  const m = incoming();
+  m.star[0] = 1;
+  assert.equal(arm(m), false);
+});
+
+test('rivals join as you beat them, and everyone has something to say', () => {
+  assert.equal(roster(0).length, 2);
+  assert.equal(roster(3).at(-1)!.name, PEOPLE[2].name);
+  assert.equal(new Set(roster(9).map((c) => c.power)).size, 11);
+  const names = new Set<string | null>([null, 'you', ...PEOPLE.map((p) => p.name)]);
+  for (let r = 0; r < 20; r++) for (const w of ['before', 'after'] as const) {
+    assert.ok(sceneOf(r, w).length > 0);
+    for (const l of sceneOf(r, w)) assert.ok(names.has(l.who) && l.text.length < 150);
+  }
 });

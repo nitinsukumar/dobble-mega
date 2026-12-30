@@ -109,7 +109,7 @@ export interface Flight {
 }
 
 /** The whole flight to the third bounce: the match simply plays it back. */
-export function flight(from: Ball, s: Surface, bounces = 3, limit = HZ * 9): Flight {
+export function flight(from: Ball, s: Surface, bounces = 3, limit = HZ * 9, trick?: { on?: number; up?: number; kick?: number }): Flight {
   const b: Ball = { p: { ...from.p }, v: { ...from.v }, w: { ...from.w } };
   const out: Flight = { at: [{ ...b.p }], bounces: [], net: null };
   for (let i = 1; i < limit; i++) {
@@ -132,6 +132,10 @@ export function flight(from: Ball, s: Surface, bounces = 3, limit = HZ * 9): Fli
     }
     if (b.p.z <= R && b.v.z < 0) {
       bounce(b, s);
+      if (trick && !out.bounces.length) {
+        b.v = { x: b.v.x * (trick.on ?? 1) + (trick.kick ?? 0), y: b.v.y * (trick.on ?? 1), z: b.v.z * (trick.up ?? 1) };
+        b.w = { x: 0, y: 0, z: 0 };
+      }
       out.bounces.push(i);
     }
     out.at.push({ ...b.p });

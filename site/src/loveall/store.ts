@@ -20,26 +20,23 @@ export const readRally = () => num('loveall.rally');
 export const saveRally = (n: number) => put('loveall.rally', Math.max(n, readRally()));
 export const played = () => num('loveall.played');
 export const notePlayed = () => put('loveall.played', played() + 1);
-export const readYou = (): 'man' | 'woman' => {
+const text = (key: string) => {
   try {
-    return localStorage.getItem('loveall.you') === 'woman' ? 'woman' : 'man';
+    return localStorage.getItem(key) ?? '';
   } catch {
-    return 'man';
+    return '';
   }
 };
-export const saveYou = (you: 'man' | 'woman') => {
+const keep = (key: string, v: string) => {
   try {
-    localStorage.setItem('loveall.you', you);
+    localStorage.setItem(key, v);
   } catch {
     /* private mode */
   }
 };
-/** Whether time slows while you aim. */
-export const readSlow = () => {
-  try {
-    return localStorage.getItem('loveall.slow') !== '0';
-  } catch {
-    return true;
-  }
-};
-export const saveSlow = (on: boolean) => put('loveall.slow', on ? 1 : 0);
+/** The name of whoever you play as. Before there were characters it was a man or a woman. */
+export const readHero = () => text('loveall.hero') || (text('loveall.you') === 'woman' ? 'Zoya' : 'Kabir');
+export const saveHero = (name: string) => keep('loveall.hero', name);
+/** Whether the story has been introduced. */
+export const introSeen = () => text('loveall.intro') === '1';
+export const noteIntro = () => keep('loveall.intro', '1');

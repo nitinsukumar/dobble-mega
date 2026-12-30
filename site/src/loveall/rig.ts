@@ -40,6 +40,8 @@ export interface Input {
   look: Vector3;
   /** bounce on the toes as the other player hits */
   split: number;
+  /** how high that bounce goes, in metres */
+  leap?: number;
 }
 
 interface Foot {
@@ -151,7 +153,7 @@ export class Rig {
     const S = H.clone().slerp(C, 0.5);
     const cycle = this.phase * Math.PI * 2;
     const bob = clamp(speed / 5, 0, 1) * 0.035 * Math.cos(cycle * 2);
-    const hop = i.split > 0 ? Math.sin(i.split * Math.PI) * 0.07 : 0;
+    const hop = i.split > 0 ? Math.sin(i.split * Math.PI) * (i.leap ?? 0.07) : 0;
     const hipAt = new Vector3(i.x, rest.hips.y - 0.03 - p.crouch + bob + hop, i.z);
     // Sit back a little as the chest comes forward, and drop the weight behind the ball.
     hipAt.x -= Math.sin(base) * p.lean * 0.12;

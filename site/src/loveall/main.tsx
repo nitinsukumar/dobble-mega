@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
 import { useSession } from '../../../web/src/api.ts';
 import { HZ, SURFACES, type Vec } from '../../../shared/loveall/physics.ts';
-import { LAG, MISSES, TOSS_TOP, TO_WIN, aimAt, circle, newMatch, preview, serveBox, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Shot, type Swing, type Why } from '../../../shared/loveall/match.ts';
-import { PEOPLE, opponent } from '../../../shared/loveall/people.ts';
+import { LAG, MISSES, TOSS_TOP, TO_WIN, aimAt, arm, circle, newMatch, preview, serveBox, stand, step, swing, toss, windowOf, yours, type Match, type Seat, type Shot, type Swing, type Why } from '../../../shared/loveall/match.ts';
+import { HEROES, PEOPLE, opponent, roster, type Character } from '../../../shared/loveall/people.ts';
+import { KINDS, powerOf } from '../../../shared/loveall/powers.ts';
+import { CUPS, INTRO, cupOf, sceneOf, type Line } from '../../../shared/loveall/story.ts';
 import { reportPlay } from '../activity.ts';
 import { GameHubLink } from '../GameHubLink.tsx';
 import { enableOffline } from '../offline.ts';
@@ -12,24 +14,19 @@ import { SignInDialog } from '../SignIn.tsx';
 import { draw, viewOf, type View } from './draw.ts';
 import type { Extras, Mark, Pop } from './overlay.ts';
 import type { View3D } from './view3d.ts';
+import { flickOf, type Dot } from './gesture.ts';
 import { isMuted, setMuted, sounds, unlock } from './sound.ts';
-import { notePlayed, played, readLadder, readRally, readSlow, readYou, saveLadder, saveRally, saveSlow, saveYou } from './store.ts';
+import { introSeen, noteIntro, notePlayed, played, readHero, readLadder, readRally, saveHero, saveLadder, saveRally } from './store.ts';
+import { Story } from './Story.tsx';
 import '../site.css';
 import './loveall.css';
 
 /** Thumbs need a little longer than rackets: the match runs slightly slower than life. */
 const PACE = 0.8;
-/** While you aim, time slows just enough to give you this many seconds, but never below SLOW. Then it runs on, so the last part of the ball's flight always has the same rhythm. */
-const THINK = 2;
-const SLOW = 0.26;
-const RESUME = 40;
 /** Steps of holding until you are fully ready, which narrows the circle. */
 const READY = 60;
-const SHOTS: { id: Shot; name: string; about: string }[] = [
-  { id: 'topspin', name: 'Topspin', about: 'safe' },
-  { id: 'power', name: 'Power', about: 'fast, risky' },
-  { id: 'slice', name: 'Slice', about: 'low, slow' },
-];
+/** A swing this many steps early still counts; sooner than that only sets the aim. */
+const SOON = 42;
 
 interface Board {
   score: [number, number];
@@ -38,6 +35,9 @@ interface Board {
   missed: number;
   second: boolean;
   ready: boolean;
+  /** the stars, in tenths, and whether each is called up */
+  star: [number, number];
+  armed: [boolean, boolean];
 }
 interface Result {
   mode: 'match' | 'rally';
@@ -49,7 +49,7 @@ interface Result {
   rung: number;
 }
 
-const boardOf = (m: Match): Board => ({ score: [...m.score], server: m.server, shots: m.shots, missed: m.missed, second: m.second, ready: m.phase === 'ready' && m.server === 0 });
+const boardOf = (m: Match): Board => ({ score: [...m.score], server: m.server, shots: m.shots, missed: m.missed, second: m.second, ready: m.phase === 'ready' && m.server === 0, star: [Math.floor(m.star[0] * 10), Math.floor(m.star[1] * 10)], armed: [...m.armed] });
 const same = (a: Board, b: Board) => JSON.stringify(a) === JSON.stringify(b);
 
 function call(why: Why, winner: Seat, serving: boolean): string {
@@ -66,6 +66,17 @@ function call(why: Why, winner: Seat, serving: boolean): string {
   }
 }
 
+/** Bring whoever is chosen into view in the row of players. */
+const show = (el: HTMLElement | null) => {
+  const row = el?.parentElement;
+  if (row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.clientWidth) / 2;
+};
+
+/** Someone's picture, or their colour until it is ready. */
+function Face({ c, src }: { c: Character; src?: string }) {
+  return <i className="la-face" style={{ background: c.shirt }}>{src && <img src={src} alt="" />}</i>;
+}
+
 function App() {
   const session = useSession();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -75,7 +86,10 @@ function App() {
   match.current ??= newMatch({ mode: 'rally' });
   const playing = useRef(false);
   const rung = useRef(readLadder());
-  const [screen, setScreen] = useState<'home' | 'play' | 'over'>('home');
+  const [screen, setScreen] = useState<'home' | 'story' | 'play' | 'over'>('home');
+  const [story, setStory] = useState<{ lines: Line[]; title: string; then: () => void }>({ lines: [], title: '', then: () => {} });
+  const [faces, setFaces] = useState<Record<string, string>>({});
+  const [boom, setBoom] = useState<{ who: string; name: string; color: string; key: number } | null>(null);
   const [board, setBoard] = useState<Board>(() => boardOf(match.current));
   const [say, setSay] = useState<{ text: string; good: boolean } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -84,15 +98,17 @@ function App() {
   const [best, setBest] = useState(readRally);
   const [signIn, setSignIn] = useState(false);
   const [muted, setMutedState] = useState(isMuted);
-  const [you, setYou] = useState(readYou);
-  const youRef = useRef(you);
-  youRef.current = you;
-  const [shot, setShot] = useState<Shot>('topspin');
-  const shotRef = useRef(shot);
-  shotRef.current = shot;
-  const [slow, setSlow] = useState(readSlow);
-  const slowRef = useRef(slow);
-  slowRef.current = slow;
+  const [heroName, setHero] = useState(readHero);
+  const cast = roster(ladder);
+  const hero: Character = cast.find((c) => c.name === heroName) ?? HEROES[0];
+  const heroRef = useRef(hero);
+  heroRef.current = hero;
+  const callUp = useCallback(() => {
+    if (playing.current && arm(match.current)) {
+      sounds.star();
+      setBoard(boardOf(match.current));
+    }
+  }, []);
 
   const finish = useCallback(() => {
     const m = match.current;
@@ -100,11 +116,15 @@ function App() {
     const won = m.mode === 'match' && m.score[0] > m.score[1];
     const record = m.mode === 'rally' && m.shots > readRally();
     if (m.mode === 'rally') saveRally(m.shots);
+    const first = won && rung.current === readLadder();
     if (won) saveLadder(rung.current + 1);
     setLadder(readLadder());
     setBest(readRally());
     setResult({ mode: m.mode, won, score: [...m.score], shots: m.shots, record, longest: m.longest, rung: rung.current });
-    setScreen('over');
+    if (first) {
+      setStory({ lines: sceneOf(rung.current, 'after'), title: '', then: () => setScreen('over') });
+      setScreen('story');
+    } else setScreen('over');
     if (m.mode === 'rally') reportPlay({ game: 'loveall', mode: 'rally', score: m.shots });
     else reportPlay({ game: 'loveall', mode: 'match', label: `vs ${m.them.name}`, score: won ? rung.current + 1 : null, result: won ? 'won' : 'lost' });
   }, []);
@@ -112,16 +132,26 @@ function App() {
   const start = (mode: 'match' | 'rally', at = readLadder()) => {
     unlock();
     rung.current = at;
-    match.current = newMatch({ mode, rung: at });
+    match.current = newMatch({ mode, rung: at, you: heroRef.current });
+    setBoom(null);
     playing.current = true;
     notePlayed();
     setSay(null);
     setBoard(boardOf(match.current));
     setScreen('play');
   };
+  /** The next rival, with what they have to say first. */
+  const meet = () => {
+    unlock();
+    const at = readLadder();
+    const lines = [...(introSeen() ? [] : INTRO), ...sceneOf(at, 'before')];
+    noteIntro();
+    setStory({ lines, title: CUPS[cupOf(at)].name, then: () => start('match', at) });
+    setScreen('story');
+  };
   const quit = () => {
     playing.current = false;
-    match.current = newMatch({ mode: 'rally' });
+    match.current = newMatch({ mode: 'rally', you: heroRef.current });
     setResult(null);
     setScreen('home');
   };
@@ -154,7 +184,7 @@ function App() {
     watch.observe(stage);
     // The 3D court loads on its own, so the menu is there at once.
     void import('./view3d.ts')
-      .then(({ makeView }) => makeView(court.current!, el, youRef.current))
+      .then(({ makeView }) => makeView(court.current!, el, heroRef.current.build))
       .then((view3d) => {
         if (gone) return view3d.dispose();
         deep = view3d;
@@ -171,21 +201,20 @@ function App() {
     let seen = match.current;
     let told = '';
     let sayUntil = 0;
+    let boomUntil = 0;
     let won: Seat | null = null;
 
     // ---- the thumb ----
     const thumbScale = () => Math.max(0.8, Math.min(1.5, Math.min(view.w, view.h) / 390));
     let finger: number | null = null;
     let last = { x: 0, y: 0 };
+    let dots: (Dot & { aim: { x: number; y: number } | null })[] = [];
+    let mine = false;
     let typing = false;
     /** how long you have been set for this ball, 0 to 1 */
     let ready = 0;
     /** the target just hit at, shown until the ball comes down */
     let sent: Extras['sent'] = null;
-    let rate = PACE;
-    /** the slowed rate for this ball, once a thumb is down */
-    let eased: number | null = null;
-    // The target on the far court: it waits deep in the middle for each new ball, and a thumb slides it.
     let aim: { x: number; y: number } | null = null;
     let aimed: unknown = null;
     let path: { key: string; at: Vec[] } = { key: '', at: [] };
@@ -208,13 +237,29 @@ function App() {
     };
     /** steps until the best moment to let go */
     const due = (m: Match) => (m.phase === 'rally' ? (m.plan ? m.plan.i - LAG - m.i : Infinity) : m.phase === 'toss' ? TOSS_TOP - LAG - m.t : Infinity);
-    const place = (m: Match): Swing => ({ aim: 0, depth: 0.7, pace: 0.4, spin: 0, bend: 0, to: { ...target(m) }, shot: shotRef.current, ready });
+    const place = (m: Match, shot: Shot = 'steady', to = target(m)): Swing => ({ aim: 0, depth: 0.7, pace: 0.4, spin: 0, bend: 0, to: { ...to }, shot, ready });
+    /** Letting go hits the target steadily. A flick on the way out picks a bolder shot, and doesn't disturb the aim. */
+    const stroke = (m: Match): Swing => {
+      const f = flickOf(dots, thumbScale());
+      if (!f) return place(m);
+      const to = { ...(dots[f.from].aim ?? target(m)) };
+      if (f.quick && Math.abs(f.aim) > 0.22) to.x += f.aim * 4;
+      // A short chop with no aiming first is a drop shot.
+      if (f.quick && f.shot === 'slice' && f.depth < 0.4) to.y = 3.2;
+      return place(m, f.shot, aimAt(m, to.x, to.y));
+    };
+    const dot = (e: { clientX: number; clientY: number; timeStamp: number }) => dots.push({ x: e.clientX, y: e.clientY, t: e.timeStamp, aim: aim && { ...aim } });
     const aiming = (m: Match) => yours(m) && m.contact === null && (m.phase !== 'rally' || !!m.plan);
     const hit = (s: Swing) => {
       const m = match.current;
       const late = m.phase === 'rally' && m.hitter === 1 && m.plan && m.contact === null && m.i > m.plan.i - LAG + windowOf(m);
       const r = circle(m, s.to!, s);
-      if (swing(m, s)) return void (sent = { to: s.to!, r });
+      if (swing(m, s)) {
+        sent = { to: s.to!, r };
+        stage.dataset.shot = s.shot;
+        stage.dataset.sent = `${s.to!.x.toFixed(1)},${s.to!.y.toFixed(1)}`;
+        return;
+      }
       if (late) pops.push({ at: { ...m.players[0], z: 2 }, text: 'Too late', age: 0, color: '#ffd9c9' });
     };
     const down = (e: PointerEvent) => {
@@ -222,6 +267,10 @@ function App() {
       finger = e.pointerId;
       last = { x: e.clientX, y: e.clientY };
       typing = false;
+      dots = [];
+      mine = yours(match.current);
+      if (mine && match.current.phase === 'rally' && match.current.plan) target(match.current);
+      dot(e);
       stage.setPointerCapture(e.pointerId);
       if (match.current.server === 0) toss(match.current);
     };
@@ -230,6 +279,8 @@ function App() {
       const m = match.current;
       if (yours(m)) {
         slide(e.clientX - last.x, last.y - e.clientY);
+        dot(e);
+        if (dots.length > 400) dots.splice(0, 200);
       } else {
         const k = 0.045 / thumbScale();
         stand(m, (e.clientX - last.x) * k, (last.y - e.clientY) * k);
@@ -243,15 +294,22 @@ function App() {
       const left = due(m);
       if (playing.current && yours(m) && e.type === 'pointerup' && m.contact === null) {
         // Letting go long before the ball arrives only sets the aim.
-        if (left < (m.phase === 'toss' ? 30 : RESUME)) hit(place(m));
+        dot(e);
+        const s = stroke(m);
+        if (left < (m.phase === 'toss' ? 30 : SOON)) hit(s);
+        else if (m.phase === 'rally' && left < 95 && s.shot !== 'steady') pops.push({ at: { ...m.players[0], z: 2 }, text: 'Too soon, try again', age: 0, color: '#ffd9c9' });
         else if (m.phase === 'toss') pops.push({ at: { ...m.players[0], z: 2 }, text: 'Hold until the ring closes', age: 0, color: '#ffd9c9' });
       }
     };
     // ---- arrows move and aim, space swings ----
     const keys = new Set<string>();
     const keydown = (e: KeyboardEvent) => {
-      const pick = playing.current && !e.metaKey && !e.ctrlKey && !e.altKey ? SHOTS[Number(e.key) - 1] : undefined;
-      if (pick) return setShot(pick.id);
+      if (playing.current && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const m = match.current;
+        const pick = ({ 1: 'topspin', 2: 'power', 3: 'slice' } as Record<string, Shot>)[e.key];
+        if (pick && yours(m) && m.contact === null && due(m) < SOON) return hit(place(m, pick));
+        if (e.key === '4') return callUp();
+      }
       if (!playing.current || (e.key !== ' ' && !e.key.startsWith('Arrow')) || (e.target as Element).closest?.('button')) return;
       e.preventDefault();
       typing = true;
@@ -259,7 +317,7 @@ function App() {
       if (e.repeat) return;
       const m = match.current;
       if (m.server === 0 && toss(m)) return;
-      if (yours(m) && m.contact === null && due(m) < RESUME) hit(place(m));
+      if (yours(m) && m.contact === null && due(m) < SOON) hit(place(m));
     };
     const keyup = (e: KeyboardEvent) => keys.delete(e.key);
     stage.addEventListener('pointerdown', down);
@@ -279,6 +337,9 @@ function App() {
         return;
       }
       const turn = yours(m);
+      // A thumb resting from a drag starts afresh when the ball turns round.
+      if (finger !== null && turn && !mine) dots = [];
+      mine = turn;
       if (finger !== null) {
         if (m.server === 0 && m.phase === 'ready') toss(m);
         // Nobody misses for holding on: the swing comes, late.
@@ -296,7 +357,13 @@ function App() {
       }
 
       for (const e of step(m)) {
-        if (e.type === 'hit') {
+        if (e.type === 'power') {
+          const p = powerOf(e.seat === 0 ? m.you.power : m.them.power);
+          sounds.power();
+          navigator.vibrate?.([20, 30, 40]);
+          setBoom({ who: e.seat === 0 ? m.you.name : m.them.name, name: p.name, color: p.color, key: now });
+          boomUntil = now + 1100;
+        } else if (e.type === 'hit') {
           const clean = e.timing === 'perfect' || e.timing === 'good';
           sounds.hit(e.kmh, e.seat === 1 || clean, e.shot === 'Slice' || e.shot === 'Drop shot', e.seat === 1);
           if (e.seat === 0) {
@@ -304,7 +371,7 @@ function App() {
             const p = m.players[0];
             const word = e.timing === 'perfect' ? 'Perfect' : e.timing === 'early' ? 'Early' : e.timing === 'late' ? 'Late' : e.stretched ? 'Stretched' : 'Good';
             pops.push({ at: { x: p.x, y: p.y, z: 2 }, text: `${word}, ${e.kmh} km/h`, age: 0, color: e.timing === 'perfect' ? '#e6f23c' : clean ? '#fff' : '#ffd9c9', big: e.timing === 'perfect' });
-            if (!e.serve && e.shot !== 'Flat') pops.push({ at: { x: p.x, y: p.y, z: 3.1 }, text: e.shot, age: 0, color: '#fff' });
+            if (!e.serve && !m.power && e.shot !== 'Flat') pops.push({ at: { x: p.x, y: p.y, z: 3.1 }, text: e.shot, age: 0, color: '#fff' });
           }
         } else if (e.type === 'bounce') {
           sounds.bounce();
@@ -327,6 +394,10 @@ function App() {
       }
       const b = boardOf(m);
       if (!same(b, shown)) setBoard((shown = b));
+      if (boomUntil && now > boomUntil) {
+        boomUntil = 0;
+        setBoom(null);
+      }
       if (sayUntil && now > sayUntil) {
         sayUntil = 0;
         setSay(null);
@@ -336,7 +407,7 @@ function App() {
         m.phase === 'pause' || played() > 4 ? ''
         : m.server === 0 && m.phase === 'ready' ? 'Hold to throw the ball up'
         : m.phase === 'toss' && m.server === 0 ? 'Slide to aim, let go as the ring closes'
-        : m.rally > 4 && m.hitter === 1 ? 'Red is out. Power widens the circle'
+        : m.rally > 4 && m.hitter === 1 ? m.star[0] >= 1 && !m.armed[0] ? 'Your star is full. Tap it!' : 'Flick up for power, down for slice'
         : m.phase === 'rally' && m.hitter === 1 ? 'Slide to aim, let go as the ring closes'
         : m.phase === 'rally' && m.rally > 1 ? 'Drag to choose where you stand'
         : '';
@@ -355,16 +426,12 @@ function App() {
         marks = [];
         finger = null;
         sent = null;
-        rate = PACE;
+        dots = [];
         owed = 0;
         shown = boardOf(seen);
         keys.clear();
       }
-      const now0 = match.current;
-      const hush = playing.current && slowRef.current && aiming(now0) && now0.phase !== 'ready' && (finger !== null || keys.size > 0) && due(now0) > RESUME;
-      eased = hush ? (eased ?? Math.max(SLOW, Math.min(PACE, (due(now0) - RESUME) / HZ / THINK))) : null;
-      rate += ((eased ?? PACE) - rate) * (1 - Math.exp(-dt * 16));
-      if (playing.current || !calm.matches) for (owed += dt * rate; owed >= 1 / HZ; owed -= 1 / HZ) tick(now);
+      if (playing.current || !calm.matches) for (owed += dt * PACE; owed >= 1 / HZ; owed -= 1 / HZ) tick(now);
       for (const p of [...pops, ...marks]) p.age += dt;
       pops = pops.filter((p) => p.age < 1.1);
       marks = marks.filter((p) => p.age < 1.6);
@@ -373,17 +440,17 @@ function App() {
       let help: Extras['aim'] = null;
       if (playing.current && aiming(m)) {
         const to = target(m);
-        const key = `${shotRef.current}${to.x.toFixed(2)},${to.y.toFixed(2)},${m.phase === 'rally' ? m.plan!.i + ':' + m.plan!.ball.x.toFixed(2) : 's' + m.players[0].x.toFixed(1)}`;
-        if (key !== path.key) path = { key, at: preview(m, to, shotRef.current) };
-        help = { to, path: path.at, held: finger !== null || keys.size > 0, r: circle(m, to, { shot: shotRef.current, ready }), left: due(m) };
+        const key = `${to.x.toFixed(2)},${to.y.toFixed(2)},${m.phase === 'rally' ? m.plan!.i + ':' + m.plan!.ball.x.toFixed(2) : 's' + m.players[0].x.toFixed(1)}`;
+        if (key !== path.key) path = { key, at: preview(m, to) };
+        help = { to, path: path.at, held: finger !== null || keys.size > 0, r: circle(m, to, { ready }), hard: circle(m, to, { shot: 'power', ready }), left: due(m) };
         sent = null;
       }
-      const extras = { aim: help, sent, pops, marks, help: playing.current, dt: playing.current || !calm.matches ? dt * rate : 0 };
+      const extras = { aim: help, sent, pops, marks, help: playing.current, dt: playing.current || !calm.matches ? dt * PACE : 0 };
       held += extras.dt;
       if (deep) {
         // Behind the menu, half the frames are plenty.
         if (playing.current || (odd = !odd)) {
-          const able = deep.draw(match.current, { ...extras, dt: held, you: youRef.current, won, real: playing.current ? dt : 0 });
+          const able = deep.draw(match.current, { ...extras, dt: held, mood: cupOf(rung.current), won, real: playing.current ? dt : 0 });
           held = 0;
           if (!able) {
             deep.dispose();
@@ -401,7 +468,7 @@ function App() {
         stage.dataset.aim = help ? `${help.to.x.toFixed(1)},${help.to.y.toFixed(1)}` : '';
         stage.dataset.circle = help ? help.r.toFixed(2) : '';
         stage.dataset.due = String(help ? help.left : -999);
-        stage.dataset.rate = rate.toFixed(2);
+        stage.dataset.star = m.star[0].toFixed(2);
         stage.dataset.phase = m.phase;
       }
       frame = requestAnimationFrame(loop);
@@ -418,7 +485,21 @@ function App() {
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
     };
-  }, [finish]);
+  }, [finish, callUp]);
+
+  // Everyone has their picture taken once, after the court is up.
+  useEffect(() => {
+    let off = false;
+    const wait = setTimeout(() => {
+      void import('./portraits.ts')
+        .then(({ takePortraits }) => takePortraits([...HEROES, ...PEOPLE], (name, url) => !off && setFaces((f) => ({ ...f, [name]: url }))))
+        .catch(() => {});
+    }, 300);
+    return () => {
+      off = true;
+      clearTimeout(wait);
+    };
+  }, []);
 
   const next = opponent(ladder);
   const them = match.current.them;
@@ -438,6 +519,7 @@ function App() {
                 <span className={board.server === 0 ? 'la-serving' : ''}>You</span>
                 <strong>{board.score[0]}–{board.score[1]}</strong>
                 <span className={board.server === 1 ? 'la-serving' : ''}>{them.name}</span>
+                <i className={`la-theirs${board.armed[1] ? ' la-armed' : ''}`} style={{ '--full': board.star[1] / 10 } as React.CSSProperties} aria-hidden="true" />
               </p>
             ) : (
               <p className="la-score" aria-live="polite">
@@ -448,23 +530,29 @@ function App() {
           </header>
           {say && <p role="status" className={`la-say${say.good ? ' la-good' : ''}`}>{say.text}</p>}
           {hint && !say && <p className="la-hint">{hint}</p>}
-          <div className="la-shots" role="group" aria-label="Shot">
-            {SHOTS.map((k) => (
-              <button
-                key={k.id}
-                aria-pressed={shot === k.id}
-                onMouseDown={(e) => e.preventDefault()}
-                onPointerDown={() => setShot(k.id)}
-                onClick={() => setShot(k.id)}
-              >
-                {k.name}
-                <small>{k.about}</small>
-              </button>
-            ))}
-          </div>
+          {boom && (
+            <p key={boom.key} className="la-boom" style={{ '--glow': boom.color } as React.CSSProperties} role="status">
+              {faces[boom.who] && <img src={faces[boom.who]} alt="" />}
+              <strong>{boom.name}</strong>
+            </p>
+          )}
+          {match.current.mode === 'match' && (
+            <button
+              className={`la-star${board.armed[0] ? ' la-armed' : ''}`}
+              disabled={board.star[0] < 10 || board.armed[0]}
+              style={{ '--full': board.star[0] / 10, '--glow': powerOf(match.current.you.power).color } as React.CSSProperties}
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerDown={callUp}
+              onClick={callUp}
+              aria-label={board.armed[0] ? 'Power shot ready' : board.star[0] >= 10 ? 'Use your power shot' : `Star ${board.star[0] * 10}% full`}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7-6.3-3.4-6.3 3.4 1.3-7L1.8 9.2l7.1-.9z" /></svg>
+            </button>
+          )}
         </>
       )}
-      {screen !== 'play' && (
+      {screen === 'story' && <Story lines={story.lines} title={story.title} you={hero} faces={faces} onDone={story.then} />}
+      {(screen === 'home' || screen === 'over') && (
         <main className="la-card">
           <div className="la-top">
             <GameHubLink />
@@ -483,64 +571,65 @@ function App() {
           {!result ? (
             <>
               <h1>Love All</h1>
-              <p className="la-lede">Tennis with one thumb. Slide to aim, let go to hit.</p>
+              <p className="la-lede">The Professor has stolen the Golden Ball. Win three cups to get it back.</p>
             </>
           ) : (
             <div role="status" className="la-result">
-              <h1>{result.mode === 'rally' ? (result.record ? 'New best!' : 'Good rally') : result.won ? 'Game, you!' : `${beat!.name} wins`}</h1>
+              <h1>{result.mode === 'rally' ? (result.record ? 'New best!' : 'Good rally') : !result.won ? `${beat!.name} wins` : result.rung % 3 === 2 ? `${CUPS[cupOf(result.rung)].name} won!` : 'Game, you!'}</h1>
               <p className="la-big">{result.mode === 'rally' ? result.shots : `${result.score[0]}–${result.score[1]}`}</p>
               <p className="la-lede">
                 {result.mode === 'rally'
                   ? `${result.shots === 1 ? 'shot' : 'shots'} landed. Your best is ${best}.`
                   : result.won
-                    ? `Longest rally: ${result.longest} shots. Next up is ${next.name}.`
+                    ? result.rung < PEOPLE.length && result.rung === ladder - 1 ? `${beat!.name} joins your side. You can play as them now.` : `Longest rally: ${result.longest} shots.`
                     : beat!.tip}
               </p>
             </div>
           )}
 
           <section className="la-next" style={{ '--shirt': next.shirt } as React.CSSProperties}>
-            <h2>{next.name}</h2>
-            <p>{next.habit}</p>
+            <p className="la-cup">{CUPS[cupOf(ladder)].name}, match {(ladder % 3) + 1} of 3</p>
+            <div className="la-rival">
+              <div>
+                <h2>{next.name}</h2>
+                <p>{next.habit}</p>
+              </div>
+              <Face c={next} src={faces[next.name]} />
+            </div>
+            <p className="la-note"><strong>{powerOf(next.power).name}.</strong> {powerOf(next.power).about}</p>
             <p className="la-note">{SURFACES[next.surface].name}. First to {TO_WIN}, by two.</p>
-            <button ref={primary} className="la-go" onClick={() => start('match')}>
+            <button ref={primary} className="la-go" onClick={() => (result?.mode === 'match' && !result.won ? start('match') : meet())}>
               {result?.mode === 'match' && !result.won && result.rung === ladder ? 'Rematch' : 'Play match'}
             </button>
           </section>
+          <fieldset className="la-cast">
+            <legend>Play as</legend>
+            <div>
+              {cast.map((c) => (
+                <label key={c.name} ref={c.name === hero.name ? show : undefined}>
+                  <input type="radio" name="hero" checked={hero.name === c.name} onChange={() => { setHero(c.name); saveHero(c.name); }} />
+                  <Face c={c} src={faces[c.name]} />
+                  <span>{c.name}</span>
+                </label>
+              ))}
+            </div>
+            <p className="la-note"><strong>{hero.kind}.</strong> {KINDS[hero.kind].about}</p>
+            <p className="la-note"><strong>{powerOf(hero.power).name}.</strong> {powerOf(hero.power).about}</p>
+          </fieldset>
           <button className="la-second" onClick={() => start('rally')}>
             <span>Long rally</span>
             <small>{best ? `Your best: ${best}` : 'How many can you land?'}</small>
           </button>
 
-          <fieldset className="la-you">
-            <legend>Your player</legend>
-            {(['man', 'woman'] as const).map((b) => (
-              <label key={b}>
-                <input type="radio" name="you" checked={you === b} onChange={() => { setYou(b); saveYou(b); }} />
-                <span>{b === 'man' ? 'Man' : 'Woman'}</span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="la-you">
-            <legend>While you aim</legend>
-            {[true, false].map((on) => (
-              <label key={String(on)}>
-                <input type="radio" name="slow" checked={slow === on} onChange={() => { setSlow(on); saveSlow(on); }} />
-                <span>{on ? 'Time slows' : 'Real speed'}</span>
-              </label>
-            ))}
-          </fieldset>
-
           <section>
             <h2>Your racket</h2>
             <dl className="la-how">
-              <div><dt>Hold and slide</dt><dd>Moves the target: sideways for direction, up for deep, down for short. The longer you are set, the smaller its circle.</dd></div>
-              <div><dt>Let go as the ring closes</dt><dd>On time lands in the middle of the circle. Early or late lands towards its edge.</dd></div>
-              <div><dt>Red part of the circle</dt><dd>That much of it is out. Aim further in, or trust your timing.</dd></div>
-              <div><dt>Topspin</dt><dd>The safe one. It dips in and kicks up.</dd></div>
-              <div><dt>Power</dt><dd>Fast, but the circle is wide and the timing is tighter. Best on a ball at waist height.</dd></div>
-              <div><dt>Slice</dt><dd>Low and slow. It buys you time to get back.</dd></div>
-              <div><dt>Aim short</dt><dd>A drop shot, with topspin or slice.</dd></div>
+              <div><dt>Hold and slide</dt><dd>Moves the target: sideways for direction, up for deep, down for short.</dd></div>
+              <div><dt>Let go as the ring closes</dt><dd>A steady shot. On time lands in the middle of the circle, early or late towards its edge. Red is out.</dd></div>
+              <div><dt>Flick up as you let go</dt><dd>Power. Faster, but it can stray as far as the dashed circle.</dd></div>
+              <div><dt>Pull back, then flick up</dt><dd>Topspin. It dips in, kicks up, and strays least.</dd></div>
+              <div><dt>Flick down</dt><dd>Slice, low and slow. A quick short one is a drop shot.</dd></div>
+              <div><dt>Tap the star when it is full</dt><dd>You dash to the next ball and hit your power shot. Good timing fills it faster.</dd></div>
               <div><dt>Aim over someone at the net</dt><dd>It goes up as a lob.</dd></div>
               <div><dt>Drag after you hit</dt><dd>Move. Go up to the net to volley.</dd></div>
             </dl>
@@ -549,14 +638,15 @@ function App() {
           </section>
 
           <section>
-            <h2>{season ? `The ladder, round ${season + 1}` : 'The ladder'}</h2>
+            <h2>{season ? `The cups, round ${season + 1}` : 'The cups'}</h2>
             <ol className="la-ladder">
               {PEOPLE.map((p, i) => {
                 const at = season * PEOPLE.length + i;
                 const state = at < ladder ? 'Beaten' : at === ladder ? 'Next' : '';
                 return (
                   <li key={p.name} className={at > ladder ? 'la-locked' : ''}>
-                    <i style={{ background: p.shirt }} aria-hidden="true" />
+                    {i % 3 === 0 && <h3>{CUPS[i / 3].name}<small>{CUPS[i / 3].about}</small></h3>}
+                    <Face c={p} src={faces[p.name]} />
                     <span>
                       <strong>{p.name}</strong>
                       <span>{p.habit}</span>

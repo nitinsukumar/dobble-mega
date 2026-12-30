@@ -18,7 +18,7 @@ export interface Extras {
   /** draw the help: timing ring, landing spot, service box */
   help: boolean;
   /** where you are aiming, and the path there */
-  aim: { to: { x: number; y: number }; path: Vec[]; held: boolean; r: number; left: number } | null;
+  aim: { to: { x: number; y: number }; path: Vec[]; held: boolean; r: number; hard: number; left: number } | null;
   /** the target of the shot now in the air */
   sent: { to: { x: number; y: number }; r: number } | null;
   /** seconds of match time since the last frame */
@@ -76,8 +76,17 @@ export function overlay(g: CanvasRenderingContext2D, width: number, m: Match, e:
   };
   if (e.help && e.sent && landing(m)) zone(e.sent.to, e.sent.r, 0.45);
   if (e.help && e.aim) {
-    const { to, path, held, r, left } = e.aim;
+    const { to, path, held, r, hard, left } = e.aim;
     zone(to, r, held ? 1 : 0.8);
+    // The faint line is how far a power flick could stray.
+    if (hard > r) {
+      spot(to.x, to.y, hard);
+      g.strokeStyle = 'rgb(255 255 255 / 0.45)';
+      g.lineWidth = 1.5;
+      g.setLineDash([5, 5]);
+      g.stroke();
+      g.setLineDash([]);
+    }
     g.globalAlpha = held ? 1 : 0.7;
     // dots along the flight, a little apart whatever the pace
     g.fillStyle = '#fff';

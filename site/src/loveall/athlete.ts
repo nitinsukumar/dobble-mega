@@ -39,7 +39,7 @@ export interface Body {
   order: { name: string; parent: string | null }[];
 }
 
-export function makeBody(model: Model, look: Look): Body {
+export function makeBody(model: Model, look: Look, painted = true): Body {
   const { header } = model;
   const g = new BufferGeometry();
   const ints = model.array('position');
@@ -59,7 +59,7 @@ export function makeBody(model: Model, look: Look): Body {
   for (let i = 0; i < part.length; i++) {
     c.copy(palette[part[i]]);
     const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    if (part[i] === 0 && y > head[1] - 0.02) {
+    if (painted && part[i] === 0 && y > head[1] - 0.02) {
       // brows, lips and a little shade under the chin, painted on
       const up = y - head[1];
       const ax = Math.abs(x);

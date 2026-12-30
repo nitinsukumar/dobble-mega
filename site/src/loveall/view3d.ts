@@ -1,17 +1,19 @@
 import {
-  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RingGeometry, SphereGeometry, Vector3, WebGLRenderer,
+  AdditiveBlending, ACESFilmicToneMapping, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RingGeometry, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { HALF_W, HZ, SERVICE, type Vec } from '../../../shared/loveall/physics.ts';
 import { TOSS_TOP, serveBox, type Match, type Seat } from '../../../shared/loveall/match.ts';
-import { makeBody, type Build, type Look } from './athlete.ts';
+import type { Character } from '../../../shared/loveall/people.ts';
+import { powerOf } from '../../../shared/loveall/powers.ts';
+import type { Build } from './athlete.ts';
 import { loadModel } from './models.ts';
 import { overlay, type Extras } from './overlay.ts';
 import { Rig, type Stroke } from './rig.ts';
 import { makeRacket, makeStage } from './stage.ts';
 import { endOf, type Kind } from './strokes.ts';
+import { makeCharacter } from './toon.ts';
 
 const at = (p: Vec) => new Vector3(p.x, p.z, -p.y);
-const KIT = { shoe: '#f1f2f0', sole: '#c9ced1', sock: '#f4f4f1', eye: '#2a1a12', lips: '#9c4a44' };
 
 interface Actor {
   key: string;
@@ -26,7 +28,7 @@ interface Actor {
 
 export interface View3D {
   /** False when this phone can't draw it fast enough to play, even at its plainest. */
-  draw(m: Match, e: Extras & { you: Build; won: Seat | null; real: number }): boolean;
+  draw(m: Match, e: Extras & { mood: number; won: Seat | null; real: number }): boolean;
   size(w: number, h: number, dpr: number): void;
   dispose(): void;
 }
@@ -126,6 +128,20 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
   box.geometry.rotateZ(Math.PI / 4);
   box.rotation.x = -Math.PI / 2;
   box.scale.set((HALF_W - 0.2) / Math.SQRT2, (SERVICE - 0.3) / Math.SQRT2, 1);
+  // ---- power: a glow under whoever has called up their star, and a flash as it is struck ----
+  const glow = (color: string) => new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false, side: DoubleSide });
+  const auras = [0, 1].map(() => {
+    const a = new Mesh(new RingGeometry(0.45, 0.85, 5, 1), glow('#fff'));
+    a.rotation.x = -Math.PI / 2;
+    scene.add(a);
+    return a;
+  });
+  const flash = new Mesh(new RingGeometry(0.55, 1, 28), glow('#fff'));
+  flash.material.depthTest = false;
+  const halo = new Mesh(new SphereGeometry(0.2, 16, 12), glow('#fff'));
+  scene.add(flash, halo);
+  let burst = 9;
+  let powered: Match['power'] = null;
   const marks = Array.from({ length: 6 }, () => {
     const k = new Mesh(new CircleGeometry(0.11, 14), new MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false }));
     k.rotation.x = -Math.PI / 2;
@@ -139,9 +155,10 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
   // ---- the players ----
   const actors: [Actor, Actor] = [0, 1].map(() => ({ key: '', group: new Group(), rig: null, posed: false, done: null, swung: 999, last: null })) as [Actor, Actor];
   for (const a of actors) scene.add(a.group);
-  const cast = (seat: Seat, build: Build, look: Look, left: boolean, tall: number, racket: string) => {
+  const cast = (seat: Seat, c: Character, racket: string) => {
+    const { build, tall } = c;
     const a = actors[seat];
-    const key = JSON.stringify([build, look, left, tall]);
+    const key = c.name + c.shirt;
     if (a.key === key) return;
     a.key = key;
     // Offline, an opponent whose model was never fetched borrows one that was.
@@ -151,11 +168,11 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
         if (o instanceof Mesh) o.geometry.dispose();
       });
       a.group.clear();
-      const body = makeBody(model, look);
+      const body = makeCharacter(model, c);
       const r = makeRacket(racket);
       a.group.scale.setScalar(tall);
       a.group.add(body.mesh, r);
-      a.rig = new Rig(body, r, left);
+      a.rig = new Rig(body, r, !!c.left);
       a.posed = false;
       a.done = null;
     });
@@ -184,16 +201,18 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
     },
     draw(m, e) {
       clock += e.dt;
-      stage.dress(m.surface);
-      const them = m.them;
-      cast(0, e.you, { ...KIT, skin: '#9d6844', shirt: '#f4f6f7', shorts: '#1d2c4a', hair: '#1b1310', trim: '#d8e63a' }, false, 1, '#d8302a');
-      cast(1, them.build, { ...KIT, skin: them.skin, shirt: them.shirt, shorts: them.shorts, hair: them.hair, trim: them.shirt }, !!them.left, them.tall, '#20262b');
+      stage.dress(m.surface, e.mood);
+      cast(0, m.you, '#d8302a');
+      cast(1, m.them, '#20262b');
 
       const b = at(m.ball);
       for (const seat of [0, 1] as const) {
         const a = actors[seat];
         const p = m.players[seat];
-        const stroke = strokeOf(m, seat, a, e.dt);
+        let stroke = strokeOf(m, seat, a, e.dt);
+        // The winner jumps about with the racket in the air.
+        const happy = m.phase === 'pause' && e.won === seat && !a.done;
+        if (happy) stroke = { kind: 'overhead', t: -0.02, ball: at({ x: p.x, y: p.y, z: 2.7 }), live: false };
         // Someone who asked for less motion still sees the players standing properly.
         if (!a.rig || (!e.dt && a.posed)) continue;
         a.posed = true;
@@ -204,34 +223,64 @@ export async function makeView(gl: HTMLCanvasElement, flat: HTMLCanvasElement, f
         a.rig.update(e.dt || 1 / 60, {
           x: p.x / k, z: -p.y / k, vx: p.vx / k, vz: -p.vy / k, yaw: seat === 0 ? Math.PI : 0,
           stroke: stroke && { ...stroke, ball: stroke.ball && stroke.ball.clone().divideScalar(k) },
-          look: b.clone().divideScalar(k), split: hop,
+          look: b.clone().divideScalar(k), split: happy ? (clock * 2.4) % 1 : hop, leap: happy ? 0.3 : 0.07,
         });
       }
 
       ball.position.copy(b);
       ball.visible = true;
+      const f0 = m.flight;
+      const p0 = m.power;
+      // Now you see it.
+      const mid = f0?.bounces[0] ? m.i / f0.bounces[0] : 0;
+      const gone = !!p0?.hide && m.phase === 'rally' && mid > 0.3 && mid < 0.92;
+      if (p0 && p0 !== powered) {
+        burst = 0;
+        flash.position.copy(b);
+        flash.material.color.set(p0.color);
+        halo.material.color.set(p0.color);
+      }
+      powered = p0;
+      burst += e.dt;
+      flash.visible = burst < 0.45;
+      flash.scale.setScalar(0.3 + burst * 7);
+      flash.material.opacity = Math.max(0, 0.9 - burst * 2);
+      flash.quaternion.copy(camera.quaternion);
+      halo.visible = !!p0 && m.phase === 'rally' && !gone;
+      halo.position.copy(b);
+      halo.material.opacity = 0.5 + Math.sin(clock * 40) * 0.15;
+      for (const seat of [0, 1] as const) {
+        const a = auras[seat];
+        a.visible = m.armed[seat];
+        if (!a.visible) continue;
+        a.position.set(m.players[seat].x, 0.02, -m.players[seat].y);
+        a.rotation.z = clock * 2.6;
+        a.material.color.set(powerOf(seat === 0 ? m.you.power : m.them.power).color);
+        a.material.opacity = 0.75 + Math.sin(clock * 9) * 0.2;
+      }
       // Before the toss, the ball is in the other hand.
-      if (m.phase === 'ready' && m.mode === 'match') ball.visible = false;
+      if ((m.phase === 'ready' && m.mode === 'match') || gone) ball.visible = false;
       spot.position.set(b.x, 0.008, b.z);
       spot.visible = ball.visible;
       spot.scale.setScalar(1 + b.y * 0.12);
       spot.material.opacity = Math.max(0.16, 0.45 - b.y * 0.05);
 
       const f = m.flight;
-      const live = !!f && (m.phase === 'rally' || m.phase === 'pause') && m.i > 2;
+      const live = !!f && (m.phase === 'rally' || m.phase === 'pause') && m.i > 2 && !gone;
       streak.visible = live;
       if (live) {
         // The colour of the tail gives the spin away: warm for topspin, pale blue for slice.
-        const [r, gg, bb] = m.top > 200 ? [1, 0.55, 0.18] : m.top < -60 ? [0.55, 0.85, 1] : [1, 1, 0.92];
+        const hot = p0 && flash.material.color;
+        const [r, gg, bb] = hot ? [hot.r, hot.g, hot.b] : m.top > 200 ? [1, 0.55, 0.18] : m.top < -60 ? [0.55, 0.85, 1] : [1, 1, 0.92];
         const side = new Vector3();
         for (let n = 0; n < TAIL; n++) {
           const i = Math.max(0, m.i - n);
           const q = at(f.at[i]);
           const next = at(f.at[Math.min(f.at.length - 1, i + 1)]);
-          side.copy(next).sub(q).cross(q.clone().sub(camera.position)).normalize().multiplyScalar(0.05 * (1 - n / TAIL));
+          side.copy(next).sub(q).cross(q.clone().sub(camera.position)).normalize().multiplyScalar((p0 ? 0.2 : 0.05) * (1 - n / TAIL));
           tailPos.setXYZ(n * 2, q.x + side.x, q.y + side.y, q.z + side.z);
           tailPos.setXYZ(n * 2 + 1, q.x - side.x, q.y - side.y, q.z - side.z);
-          const alpha = 0.5 * (1 - n / (TAIL - 1));
+          const alpha = (p0 ? 0.85 : 0.5) * (1 - n / (TAIL - 1));
           tailCol.setXYZW(n * 2, r, gg, bb, alpha);
           tailCol.setXYZW(n * 2 + 1, r, gg, bb, alpha);
         }

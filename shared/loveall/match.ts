@@ -1,5 +1,6 @@
 import { HALF_L, HALF_W, HZ, R, SERVICE, SURFACES, flight, launch, solve, type Flight, type SurfaceName, type Vec } from './physics.ts';
-import { opponent, partner, type Person } from './people.ts';
+import { HEROES, opponent, partner, type Character, type Person } from './people.ts';
+import { KINDS, powerOf, type Power, type Stats } from './powers.ts';
 
 /** First to this many, by two. Serve changes after the first point, then every two. */
 export const TO_WIN = 7;
@@ -18,7 +19,8 @@ const SOONEST = 9;
 export const windowOf = (m: Match) => (m.phase === 'toss' ? WINDOW : Math.round(WINDOW * clamp(1.25 - (m.speed - 16) * 0.032, 0.7, 1.25)));
 /** How far off balance, in metres, a player can be and still get a racket on it. */
 const STRETCH = 1.15;
-const LEGS = 4.3;
+/** With a full star called up, a player can dash to almost anything. */
+const DASH = 1.7;
 const BASE_Y = 12.5;
 const PAUSE = Math.round(HZ * 1.5);
 /** Steps from the start of the toss to its top, and where the ball is then. */
@@ -44,10 +46,11 @@ export interface Swing {
   ready?: number;
 }
 
-export type Shot = 'topspin' | 'power' | 'slice';
+export type Shot = 'steady' | 'topspin' | 'power' | 'slice';
 /** Pace in m/s, what being ready adds to it, spin in rad/s, and how wide a circle the ball may land in. */
 const SHOTS: Record<Shot, { pace: number; more: number; top: number; wide: number; serve: number; serveTop: number }> = {
-  topspin: { pace: 26, more: 3, top: 200, wide: 0.85, serve: 34, serveTop: 230 },
+  steady: { pace: 27, more: 2, top: 160, wide: 0.9, serve: 35, serveTop: 180 },
+  topspin: { pace: 29, more: 3, top: 300, wide: 0.72, serve: 33, serveTop: 300 },
   power: { pace: 33, more: 6, top: 100, wide: 1.5, serve: 46, serveTop: 70 },
   slice: { pace: 19, more: 2, top: -150, wide: 0.75, serve: 31, serveTop: -110 },
 };
@@ -78,6 +81,7 @@ export interface Plan {
 export type Why = 'out' | 'net' | 'long' | 'wide' | 'winner' | 'ace' | 'double' | 'missed';
 export type Event =
   | { type: 'hit'; seat: Seat; kmh: number; shot: string; timing: Timing; stretched: boolean; serve: boolean }
+  | { type: 'power'; seat: Seat }
   | { type: 'bounce'; at: Vec; first: boolean }
   | { type: 'net'; over: boolean }
   | { type: 'fault' }
@@ -87,6 +91,12 @@ export type Event =
 export interface Match {
   mode: 'match' | 'rally';
   them: Person;
+  you: Character;
+  /** each player's star, 0 to 1, and whether it is called up for the next shot */
+  star: [number, number];
+  armed: [boolean, boolean];
+  /** the power shot now in the air */
+  power: Power | null;
   surface: SurfaceName;
   score: [number, number];
   /** rally mode: shots landed, and misses so far */
@@ -138,11 +148,11 @@ const dirOf = (seat: Seat): 1 | -1 => (seat === 0 ? 1 : -1);
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 const player = (y: number, left = false): Player => ({ x: 0, y, vx: 0, vy: 0, homeX: 0, homeY: y, left, swung: 999, side: 1 });
 
-export function newMatch(opts: { mode?: 'match' | 'rally'; rung?: number; seed?: number; them?: Person } = {}): Match {
+export function newMatch(opts: { mode?: 'match' | 'rally'; rung?: number; seed?: number; them?: Person; you?: Character } = {}): Match {
   const mode = opts.mode ?? 'match';
   const them = opts.them ?? (mode === 'rally' ? partner(0) : opponent(opts.rung ?? 0));
   const m: Match = {
-    mode, them, surface: them.surface, score: [0, 0], shots: 0, missed: 0, server: mode === 'rally' ? 1 : 0, second: false,
+    mode, them, you: opts.you ?? HEROES[0], star: [0, 0], armed: [false, false], power: null, surface: them.surface, score: [0, 0], shots: 0, missed: 0, server: mode === 'rally' ? 1 : 0, second: false,
     phase: 'ready', t: 0, players: [player(-BASE_Y), player(BASE_Y, them.left)], ball: { x: 0, y: 0, z: 1 }, flight: null, i: 0,
     hitter: 0, serving: false, rally: 0, longest: 0, plan: null, pending: null, contact: null, off: 0, theirs: 0, speed: 0, top: 0,
     random: mulberry(opts.seed ?? Math.floor(Math.random() * 2 ** 32)), events: [],
@@ -167,6 +177,7 @@ function ready(m: Match) {
   m.plan = null;
   m.pending = null;
   m.contact = null;
+  m.power = null;
   m.rally = 0;
   if (m.mode === 'rally') m.them = partner(m.shots);
   const s = serveSide(m) * dirOf(m.server);
@@ -199,9 +210,19 @@ function named(top: number, target: { y: number }, climb: number, volley: boolea
   if (Math.abs(target.y) < 5) return 'Drop shot';
   if (volley) return 'Volley';
   if (top < -60) return 'Slice';
-  if (top > 230) return 'Heavy topspin';
-  if (top > 110) return 'Topspin';
+  if (top > 200) return 'Topspin';
   return 'Flat';
+}
+
+const statsOf = (m: Match): Stats => KINDS[m.you.kind];
+const legsOf = (m: Match, seat: Seat): number =>
+  (seat === 0 ? statsOf(m).legs : m.them.legs) * (m.armed[seat] ? DASH : 1) * (m.phase === 'rally' && m.hitter !== seat ? (m.power ? (m.power.legs ?? 0.82) : 1) : 1);
+
+/** Call up a full star: until your next shot you dash, and that shot is your power shot. */
+export function arm(m: Match): boolean {
+  if (m.mode !== 'match' || m.star[0] < 1 || m.armed[0] || m.phase === 'over') return false;
+  m.armed[0] = true;
+  return true;
 }
 
 interface Strike {
@@ -250,13 +271,49 @@ function struck(m: Match, seat: Seat, s: Strike, contact: Vec, volley: boolean, 
   return { ball: launch(from, r.speed, climb, heading, top, s.bend * 170 * d), speed: r.speed, top, shot: serve ? 'Serve' : named(top, target, climb, volley, from.z) };
 }
 
+/** A power shot always lands where it was aimed, however much it swerves on the way. */
+function unleash(m: Match, seat: Seat, s: Strike, p: Power, volley: boolean) {
+  const base = SHOTS.power.pace + SHOTS.power.more;
+  const deep = Math.abs(s.target.y) < 5 ? 7 : Math.abs(s.target.y);
+  const want = { x: clamp(s.target.x, 0.5 - HALF_W, HALF_W - 0.5), y: dirOf(seat) * clamp(deep, 5, HALF_L - 0.9) };
+  const curl = ((p.curl ?? 0) / 170) * (s.target.x < 0 ? -1 : 1);
+  const shot: Strike = { ...s, target: { ...want }, pace: base * p.pace, top: p.top, bend: curl, off: 0, reach: 0, stray: undefined, fit: true };
+  let hit = struck(m, seat, shot, m.ball, volley, false);
+  for (let n = 0; n < 6; n++) {
+    const f = flight(hit.ball, SURFACES[m.surface], 1);
+    const at = f.at[f.bounces[0] ?? f.at.length - 1];
+    if (Math.hypot(want.x - at.x, want.y - at.y) < 0.2 && !f.net) break;
+    shot.target = { x: shot.target.x + (want.x - at.x) * 0.9, y: shot.target.y + (want.y - at.y) * 0.9 };
+    if (f.net) shot.pace *= 0.9;
+    hit = struck(m, seat, shot, m.ball, volley, false);
+  }
+  return { ...hit, shot: p.name };
+}
+
 function strike(m: Match, seat: Seat, s: Strike) {
   const p = m.players[seat];
   const serve = m.phase === 'toss';
   const volley = !serve && !!m.flight && (m.flight.bounces[0] ?? Infinity) > m.i;
   const late = Math.abs(s.off);
-  const { ball, speed, top, shot } = struck(m, seat, s, m.ball, volley, serve);
-  m.flight = flight(ball, SURFACES[m.surface]);
+  const power = !serve && m.armed[seat] ? powerOf(seat === 0 ? m.you.power : m.them.power) : null;
+  const off = Math.abs(s.off) * WINDOW;
+  let hit: ReturnType<typeof struck>;
+  if (power) {
+    m.armed[seat] = false;
+    m.star[seat] = 0;
+    m.power = power;
+    hit = unleash(m, seat, s, power, volley);
+    m.events.push({ type: 'power', seat });
+  } else {
+    m.power = null;
+    hit = struck(m, seat, s, m.ball, volley, serve);
+    if (m.mode === 'match') {
+      const fill = seat === 0 ? (off <= PERFECT ? 0.24 : off <= GOOD ? 0.15 : 0.08) * statsOf(m).fill : 0.13 * KINDS[m.them.kind].fill;
+      m.star[seat] = Math.min(1, m.star[seat] + fill);
+    }
+  }
+  const { ball, speed, top, shot } = hit;
+  m.flight = flight(ball, SURFACES[m.surface], 3, undefined, power?.bounce);
   m.i = 0;
   m.hitter = seat;
   m.serving = serve;
@@ -277,6 +334,8 @@ function strike(m: Match, seat: Seat, s: Strike) {
   if (serve) p.homeY = -d * BASE_Y;
   if (Math.abs(p.homeY) > 8) p.homeY = -d * BASE_Y;
   if (seat === 1) approach(m);
+  // They call theirs up as soon as it is full.
+  else if (m.mode === 'match' && m.star[1] >= 1) m.armed[1] = true;
   m.plan = planFor(m, other(seat));
   if (m.plan && seat === 0) m.theirs = m.plan.i + Math.round((m.random() - 0.5) * 8);
 }
@@ -287,7 +346,7 @@ function planFor(m: Match, seat: Seat): Plan | null {
   const d = dirOf(seat);
   const p = m.players[seat];
   const [b1 = Infinity, b2 = f.at.length] = f.bounces;
-  const legs = seat === 0 ? LEGS : m.them.legs;
+  const legs = legsOf(m, seat);
   const react = seat === 0 ? 0.15 : m.them.react;
   let best: Plan | null = null;
   let bestCost = Infinity;
@@ -349,7 +408,7 @@ function yourServe(m: Match, s: Swing) {
 
 function serveOf(m: Match, s: Swing): Strike {
   if (s.to) {
-    const kind = SHOTS[s.shot ?? 'topspin'];
+    const kind = SHOTS[s.shot ?? 'steady'];
     return { target: s.to, pace: kind.serve, top: kind.serveTop, bend: 0, off: m.off, reach: 0, fit: true, stray: strayOf(m.off, circle(m, s.to, s), 1, s.shot) };
   }
   const box = serveBox(m);
@@ -363,13 +422,13 @@ function serveOf(m: Match, s: Swing): Strike {
 const DROP = 4.6;
 const placed = (m: Match, s: Swing & { to: { x: number; y: number } }, off: number, reach: number): Strike => {
   const { to } = s;
-  const kind = SHOTS[s.shot ?? 'topspin'];
+  const kind = SHOTS[s.shot ?? 'steady'];
   const them = m.players[1];
   const rest = { target: to, bend: 0, off, reach, fit: true, stray: strayOf(off, circle(m, to, s, reach), m.players[0].side, s.shot) };
   // Aimed over the head of someone at the net, it goes up as a lob.
   if (them.y < 6.5 && to.y > 7.5 && Math.abs(to.x - them.x) < 1.7) return { ...rest, pace: 14, top: 60 };
   if (to.y < DROP && s.shot !== 'power') return { ...rest, pace: 13, top: -130 };
-  return { ...rest, pace: kind.pace + kind.more * (s.ready ?? 1), top: kind.top };
+  return { ...rest, pace: (kind.pace + kind.more * (s.ready ?? 1)) * statsOf(m).pace, top: kind.top };
 };
 
 /** Clean timing hits the middle of the circle. Early drags the ball across you, late pushes it the other way, and both float it long. */
@@ -384,18 +443,18 @@ function strayOf(off: number, wide: number, side: 1 | -1, shot?: Shot) {
 function reachSoon(m: Match): number {
   const p = m.players[0];
   const plan = m.plan!;
-  const run = Math.max(0, (plan.i - m.i) / HZ - 0.12) * LEGS;
+  const run = Math.max(0, (plan.i - m.i) / HZ - 0.12) * legsOf(m, 0);
   return clamp((Math.hypot(plan.x - p.x, plan.y - p.y) - run - 0.25) / STRETCH, 0, 1);
 }
 
 /** Radius of the circle a shot at this target will land in, whatever your timing. Hard shots, fast or awkward balls and stretching widen it; being ready early narrows it. */
 export function circle(m: Match, to: { x: number; y: number }, s: { shot?: Shot; ready?: number }, reach?: number): number {
-  const wide = SHOTS[s.shot ?? 'topspin'].wide;
+  const wide = SHOTS[s.shot ?? 'steady'].wide * statsOf(m).wide * (m.phase === 'rally' ? (m.power?.shake ?? 1) : 1);
   if (m.phase !== 'rally') return wide * 0.85;
   const near = to.y < DROP ? 0.85 : 1;
   const z = m.plan?.ball.z ?? 1;
   const awkward = Math.max(0, Math.abs(z - 1) - 0.4) * 0.35;
-  return wide * near * (1.4 - 0.4 * (s.ready ?? 1)) * (1 + 1.1 * (reach ?? (m.plan ? reachSoon(m) : 0))) * (1 + Math.max(0, m.speed - 22) * 0.025 + awkward);
+  return wide * near * (1.2 - 0.2 * (s.ready ?? 1)) * (1 + 1.1 * (reach ?? (m.plan ? reachSoon(m) : 0))) * (1 + Math.max(0, m.speed - 22) * 0.025 + awkward);
 }
 
 /** Where you may aim: just inside the lines, or inside the box you are serving to. */
@@ -418,7 +477,7 @@ export function landing(m: Match): { at: Vec; out: boolean; left: number } | nul
 }
 
 /** The path the ball will take if you hit it cleanly at this target. */
-export function preview(m: Match, to: { x: number; y: number }, shot: Shot = 'topspin'): Vec[] {
+export function preview(m: Match, to: { x: number; y: number }, shot: Shot = 'steady'): Vec[] {
   const serve = m.server === 0 && m.phase !== 'rally';
   if (!serve && !m.plan) return [];
   const p = m.players[0];
@@ -505,7 +564,8 @@ function theirShot(m: Match) {
   }
   // Pace, spin, awkward heights and stretching make them miss, just as they do you.
   const trouble = m.mode === 'rally' ? 0 : 2.6 * reach + Math.max(0, m.speed - 25) * 0.09 + Math.abs(m.ball.z - 1) * 0.5 + clamp(m.rally - 6, 0, 40) * 0.08;
-  const stray = them.stray * (1 + trouble);
+  const stray = them.stray * (1 + trouble) * (m.power?.shake ?? 1);
+  if (m.mode === 'match' && m.star[1] >= 1) m.armed[1] = true;
   strike(m, 1, { target: { x, y: -y }, pace, top, bend: 0, off: 0, reach, stray: { x: gauss(random) * stray * 0.8, y: gauss(random) * stray } });
 }
 
@@ -531,7 +591,7 @@ function run(m: Match, seat: Seat) {
   let [tx, ty] = [p.homeX, p.homeY];
   if (chasing && m.i > (them ? m.them.react : 0.15) * HZ) [tx, ty] = [m.plan!.x, m.plan!.y];
   // Follow through before moving off.
-  const top = (them ? m.them.legs : LEGS) * (p.swung < HZ * 0.18 ? 0.25 : 1) * (chasing ? 1 : 0.85);
+  const top = legsOf(m, seat) * (p.swung < HZ * 0.18 ? 0.25 : 1) * (chasing ? 1 : 0.85);
   const dx = tx - p.x;
   const dy = ty - p.y;
   const far = Math.hypot(dx, dy);
