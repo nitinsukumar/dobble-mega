@@ -1,16 +1,20 @@
-import { meet, past, stepAt, type Contact, type Out, type Pad, type Swing } from './batting.ts';
+import { lean, meet, past, stepAt, type Contact, type Out, type Pad, type Swing } from './batting.ts';
 import { BOWLERS, OVERSTEP, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Bowler, type Delivery } from './bowling.ts';
 import { SIDES, field, illegal, menAt, planField, spotOf, type Fielder, type Play, type Side11, type Spot } from './field.ts';
 import { HZ, PITCHES, type Surface } from './flight.ts';
 import { ballsLeft, draw, limited, man, now, team, type Cricketer, type Match, type Outcome } from './match.ts';
 import { edges, rough } from './factors.ts';
 import { LEVELS, type Level, type Result } from './nets.ts';
-import { answer, readOf } from './robot.ts';
+import { confidence } from './confidence.ts';
+import { landed, trapOf, type Target } from './plans.ts';
+import { answer, fooledBy, readOf } from './robot.ts';
 import { conditions, ringLimit, urgency } from './simulate.ts';
 
 /** Where the match meets the middle: real players, real conditions, one ball played by hand. */
 export interface Played extends Result {
   extra: 'wide' | 'no-ball' | null;
+  /** how well it carried out the plan, 0 to 1 */
+  landed?: number;
   /** a ball on the pad: what the umpire said, and what the replay would show */
   pad?: Pad & { given: boolean; close: boolean };
 }
@@ -88,7 +92,10 @@ export function sendDown(m: Match, difficulty: Level): Delivery {
   const p = man(m, i.bowler)!;
   const side = man(m, i.striker)!.hand;
   const c = conditions(m);
-  const b = bowlerFor(m, p);
+  const own = bowlerFor(m, p);
+  // Everyone's a yard slower at the easier levels, so there's time to see it.
+  const slack = [0.88, 0.95, 1][difficulty]!;
+  const b = { ...own, kmh: own.kmh.map((k) => k * slack) as [number, number, number] };
   const level = p.style ? clamp(levelOf(p.bowl, difficulty) - (m.tired[p.id] ?? 0) * 0.4 - (edges(m).loose - 1) * 0.6, 0, 2) : 0;
   // With an old ball that's going the other way, quicks go full; at the end of a limited innings everyone does.
   const death = limited(m) && ballsLeft(m) < m.setup.overs * 6 * 0.2;
@@ -112,13 +119,13 @@ export function faceUp(m: Match, d: Delivery, s: Swing | null, difficulty: Level
   const good = clamp((p.bat - 20) / 75, 0, 1.05);
   const kind = d.bowler.spin ? skill(p, 'spin') : d.pitch.y > 8.2 ? skill(p, 'short') : skill(p, 'gaps');
   const settled = settledOf(m);
-  const ease = edges(m).ease * help.ease * (0.74 + 0.3 * good) * (1 + (p.form ?? 0) * 0.05 + kind * 0.12);
-  const known = s && learnt(p, s);
+  const ease = edges(m).ease * help.ease * (0.92 + 0.2 * confidence(m, p.id).bat) * (0.74 + 0.3 * good) * (1 + (p.form ?? 0) * 0.05 + kind * 0.12);
+  const known = s && learnt(p, lean(s, d, p.hand, help.lean));
   const contact = known && meet(r, d, known.loft ? { ...known, force: known.force * (1 + skill(p, 'power') * 0.12) } : known, { side: p.hand, settled, ease, read: help.read * (0.93 + 0.08 * good) + 0.04 * kind });
   return finish(m, d, contact, !!s, p, difficulty, men, false);
 }
 /** You bowl. `seen` is what this batter has faced lately. */
-export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], quiet: number, men = menFor(m)): Played {
+export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], quiet: number, men = menFor(m), plan: Target | null = null): Played {
   const i = now(m)!;
   const p = man(m, i.bowler)!;
   const bat = man(m, i.striker)!;
@@ -127,17 +134,20 @@ export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], qui
   const neat = 0.45 * clamp((p.bowl - 40) / 55, 0, 1) + 0.25 * Math.max(skill(p, craft), skill(p, 'length'));
   const who = bowlerFor(m, p);
   const e = edges(m);
+  const sure = confidence(m, p.id).bowl;
   const ground = surfaceOf(m);
   if (who.spin) ground.grip *= rough(m, conditions(m).wear, a.x);
-  const d = bowlAt(r, who, 1, ground, { ...a, fingers: beyond(gripOf(who, a.fingers), p.skills) ? null : a.fingers, error: a.error * (1 - neat * 0.35) * e.loose });
+  const d = bowlAt(r, who, 1, ground, { ...a, fingers: beyond(gripOf(who, a.fingers), p.skills) ? null : a.fingers, error: a.error * (1 - neat * 0.35) * e.loose * (1.12 - 0.3 * sure) });
   const noBall = a.error > OVERSTEP;
   const level = levelOf(bat.bat, difficulty);
+  const good = plan && !noBall && !i.free ? landed(plan, a, d, who, difficulty) : 0;
+  const trap = plan && trapOf(plan, good, bat.id, who.spin, difficulty, level, sure, m.setup.kind === 'test' ? 0.55 : 1);
   const settled = settledOf(m);
   const push = urgency(m);
   const mood = clamp({ test: 0.3, odi: 0.5, t20: 0.66 }[m.setup.kind] + push * 0.38 + (noBall || i.free ? 0.4 : 0), 0.05, 1);
-  const swing = answer(r, d, { side: bat.hand, level, mood, settled, pressure: Math.min(1, quiet / 6) * (limited(m) ? 1 : 0.4), seen });
-  const contact = swing && meet(r, d, swing, { side: bat.hand, settled, ease: between3([0.7, 0.8, 0.94], level) * e.ease, read: readOf(d, level, seen) });
-  return finish(m, d, contact, !!swing, bat, difficulty, men, noBall);
+  const swing = answer(r, d, { side: bat.hand, level, mood, settled, pressure: Math.min(1, quiet / 6) * (limited(m) ? 1 : 0.4), seen, trap });
+  const contact = swing && meet(r, d, swing, { side: bat.hand, settled, ease: between3([0.7, 0.8, 0.94], level) * e.ease, read: readOf(d, level, seen), ...fooledBy(r, trap) });
+  return { ...finish(m, d, contact, !!swing, bat, difficulty, men, noBall), landed: good };
 }
 function finish(m: Match, d: Delivery, contact: Contact | null, played: boolean, bat: Cricketer, difficulty: Level, men: Fielder[], noBall: boolean): Played {
   const r = () => draw(m);

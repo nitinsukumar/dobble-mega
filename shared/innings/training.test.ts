@@ -8,8 +8,8 @@ import { GAMES, MARKS, mark, medalFor, newBat, newBowl, newPuzzle, nextBall, pla
 const TIERS: Level[] = [0, 1, 2];
 test('medals go up in order at every standard', () => {
   for (const [skill, tiers] of Object.entries(MARKS)) for (const t of tiers) assert.ok(t[0]! < t[1]! && t[1]! < t[2]!, skill);
-  assert.equal(medalFor('gaps', 0, 13), 0);
-  assert.equal(medalFor('gaps', 0, 14), 1);
+  assert.equal(medalFor('gaps', 0, 7), 0);
+  assert.equal(medalFor('gaps', 0, 8), 1);
   assert.equal(medalFor('gaps', 0, 99), 3);
 });
 /** Plays batting sessions with a timing error, seconds. */
@@ -28,9 +28,9 @@ const bat = (skill: 'gaps' | 'spin' | 'short', tier: Level, late: number) => {
   return all / 30;
 };
 test('good timing earns gold where poor timing doesn’t', () => {
-  for (const s of ['gaps', 'spin'] as const) for (const t of TIERS) assert.ok(bat(s, t, 0.005) > bat(s, t, 0.09) + 2, `${s} ${t}`);
+  for (const s of ['gaps', 'spin'] as const) for (const t of TIERS) assert.ok(bat(s, t, 0.005) > bat(s, t, 0.12) + 1.2, `${s} ${t}`);
   assert.ok(medalFor('gaps', 1, bat('gaps', 1, 0.005)) >= 2);
-  assert.ok(medalFor('gaps', 1, bat('gaps', 1, 0.11)) <= 1);
+  assert.ok(medalFor('gaps', 1, bat('gaps', 1, 0.14)) <= 1);
 });
 test('the ring to hit it through never has a fielder in it', () => {
   let clear = 0;

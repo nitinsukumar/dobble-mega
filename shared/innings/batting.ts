@@ -66,6 +66,10 @@ export interface Batter {
   ease: number;
   /** share of a late change of line they allow for */
   read: number;
+  /** they've been set up: how far from the middle of the bat it is, metres. Above zero is the outside edge */
+  fooled?: number;
+  /** they've gone much too hard, much too soon: it's in the air */
+  skied?: boolean;
 }
 
 export type Timing = 'very early' | 'early' | 'perfect' | 'late' | 'very late';
@@ -114,6 +118,20 @@ export function bestShot(d: Delivery, side: Side): { shot: Shot; aim: number; fi
   return best;
 }
 
+/** Help with choosing: turns a flick up to `by` degrees towards a shot that suits the ball, when the one asked for doesn't. */
+export function lean(s: Swing, d: Delivery, side: Side, by: number): Swing {
+  if (s.aim === null || !by) return s;
+  const az = ((s.aim * side + 540) % 360) - 180;
+  const now = fitOf(choose(az, d), d, side);
+  if (now > 0.6) return s;
+  let [best, fit] = [az, now + 0.15];
+  for (let k = 8; k <= by; k += 8) for (const a of [az - k, az + k]) {
+    const f = Math.abs(a) < 168 ? fitOf(choose(a, d), d, side) : 0;
+    if (f > fit + 0.05) [best, fit] = [a, f];
+  }
+  return best === az ? s : { ...s, aim: best * side };
+}
+
 /** Why a shot didn't suit the ball, in a few words; null when it did. */
 export function why(shot: Shot, d: Delivery, side: Side): string | null {
   if (shot.id === 'defend' || fitOf(shot, d, side) > 0.72) return null;
@@ -152,14 +170,20 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   const against = shot.id !== 'defend' && Math.abs(turned) > 0.05 && Math.sign(turned) !== Math.sign(off || turned) && Math.abs(off) > 20;
   const read = b.read + (shot.id === 'defend' ? 0.05 : 0) + 0.05 * b.settled;
   const luck = (r() + r() + r() - 1.5) / 1.5;
-  let miss = turned * (1 - read) * (against ? 1.5 : 1) + luck * (0.012 + 0.075 * (1 - fit)) + Math.sign(e || 1) * Math.max(0, m - 0.04) * 0.9;
-  if (fit <= 0.02 && shot.id !== 'defend') miss += Math.sign(luck || 1) * 0.06;
+  let miss = b.fooled ? b.fooled : turned * (1 - read) * (against ? 1.5 : 1) + luck * (0.012 + 0.075 * (1 - fit)) + Math.sign(e || 1) * Math.max(0, m - 0.04) * 0.9;
+  if (!b.fooled && fit <= 0.02 && shot.id !== 'defend') miss += Math.sign(luck || 1) * 0.06;
   // Nobody reaches a ball two metres away.
   const reach = Math.abs(at.x) > 1.35 || at.z > 2.1;
   const gap = Math.abs(miss);
-  if (reach || m > 0.17 || gap > 0.088) return { ...base, how: 'miss', v: null };
+  if (!b.skied && (reach || m > 0.17 || gap > 0.088)) return { ...base, how: 'miss', v: null };
 
   const pace = Math.hypot(ball.x, ball.y);
+  if (b.skied) {
+    const a = (off + (r() - 0.5) * 60) * side * D;
+    const up = (50 + 14 * r()) * D;
+    const go = 18 + 7 * r();
+    return { ...base, how: 'mistimed', v: { x: Math.sin(a) * Math.cos(up) * go, y: Math.cos(a) * Math.cos(up) * go, z: Math.sin(up) * go } };
+  }
   if (gap > 0.05) {
     // An edge keeps most of the ball's pace and goes behind, or in the air off a cross bat.
     const thin = (gap - 0.05) / 0.038;
@@ -170,9 +194,11 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
       return { ...base, how: 'edge', v: { x: Math.sin(a) * Math.cos(up * D) * go, y: Math.cos(a) * Math.cos(up * D) * go, z: Math.sin(up * D) * go } };
     }
     const outer = miss > 0 ? 1 : -1;
-    const a = outer * side * (178 - (1 - thin) * 36 - r() * 6) * D;
-    const go = pace * (0.55 + 0.3 * thin) * (shot.id === 'defend' ? 0.7 : 1);
-    const up = (r() * 16 - 5 + (loft ? 6 : 0)) * D;
+    // Someone who's been set up is reaching for it, so it carries to the keeper or slip.
+    const a = outer * side * (b.fooled ? 170 + 7 * r() : 178 - (1 - thin) * 36 - r() * 6) * D;
+    const go = pace * (0.55 + 0.3 * thin) * (shot.id === 'defend' && !b.fooled ? 0.7 : 1);
+    const far = (d.bowler.spin ? 4 : 15) / go;
+    const up = b.fooled ? Math.atan((0.75 + 0.5 * r() - at.z + 5.1 * far * far) / (far * go)) : (r() * 16 - 5 + (loft ? 6 : 0)) * D;
     return { ...base, how: 'edge', v: { x: Math.sin(a) * Math.cos(up) * go, y: Math.cos(a) * Math.cos(up) * go, z: Math.sin(up) * go } };
   }
 

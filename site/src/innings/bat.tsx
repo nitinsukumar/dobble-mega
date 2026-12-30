@@ -92,8 +92,8 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
   const swing = (aim: number | null, force: number, loft: boolean, at: number) => {
     if (g.phase !== 'flight' || g.result || !g.delivery) return false;
     // The touch happened a little before this frame: count from then.
-    const t = g.t - Math.max(0, Math.min(0.05, (performance.now() - at) / 1000));
-    if (t < 0) return false;
+    if (g.t < 0) return false;
+    const t = Math.max(0, g.t - Math.max(0, Math.min(0.12, (performance.now() - at) / 1000)));
     settle(on.face(g.delivery, { step: Math.round(t * HZ), aim, force, loft }), t);
     return true;
   };
@@ -208,7 +208,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
       const left = g.best - g.t;
       const drawn: Moment = {
         phase: g.phase === 'done' ? 'done' : g.phase, t: g.phase === 'wait' ? -99 : g.t, delivery: g.phase === 'wait' ? null : d, result: g.phase === 'wait' ? null : g.result, swung: g.swung,
-        ring: ring && !g.result && left > -0.07 ? Math.min(1, Math.max(0, left / 0.42)) : null, mark: ring, dt,
+        ring: ring && !g.result && left > -0.07 ? Math.min(1, Math.max(0, left / 0.55)) : null, mark: ring, dt,
         running: g.runners && g.result && g.phase !== 'wait' ? { runs: g.runners.runs, k: along(g.runners, g.t - g.result.contact!.step / HZ) } : null,
       };
       v.draw(drawn);
@@ -288,7 +288,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
     if (!e.isPrimary || used.current || !dots.current.length) return;
     dots.current.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
     const f = flickOf(dots.current, scale());
-    if (f && swing(f.aim, f.force, f.loft, e.timeStamp)) used.current = true;
+    if (f && swing(f.aim, f.force, f.loft, f.since)) used.current = true;
   };
   const lift = (e: React.PointerEvent) => {
     if (!e.isPrimary) return;
@@ -301,7 +301,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
     if (last.y - all[0].y > 34 * scale() && Math.abs(last.x - all[0].x) < last.y - all[0].y && running(false)) return;
     if (isTap(all, scale()) && running(true)) return;
     const f = flickOf(all, scale(), true);
-    if (f) swing(f.aim, f.force, f.loft, e.timeStamp);
+    if (f) swing(f.aim, f.force, f.loft, f.since);
     else if (isTap(all, scale()) && e.timeStamp - all[0].t < HOLD) swing(null, 0, false, e.timeStamp);
   };
 

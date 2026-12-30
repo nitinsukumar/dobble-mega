@@ -224,3 +224,26 @@ body.innings { margin: 0; background: #12331f; color: #fff; font-family: 'Figtre
 }
 .in-figs tr.in-you { background: #ffffff1f; }
 .in-figs th small { display: block; font-weight: 400; opacity: 0.8; }
+
+.in-plan { display: grid; gap: 6px; }
+.in-plans { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.in-plans button { display: grid; align-content: center; gap: 1px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.16); color: #fff; font-family: inherit; font-size: 14px; font-weight: 650; line-height: 1.12; pointer-events: auto; cursor: pointer; }
+.in-plans button[aria-pressed='true'] { background: #fff; color: #17331f; }
+.in-plans small { font-size: 12px; font-weight: 700; color: #ffe14d; } .in-plans button[aria-pressed='true'] small { color: #1f6b38; }
+.in-foot .in-plan p { font-size: 17px; } .in-plan p b { margin-right: 6px; color: #ffe14d; }
+.in-foot .in-plan .in-last { justify-self: center; padding: 5px 14px; border-radius: 10px; background: #ffe14d; color: #17331f; text-shadow: none; } .in-plan .in-last b { color: inherit; }
+.in-flick { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.in-foot-plan .in-hint { font-size: 16px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .in-foot-plan { grid-template-columns: 1fr 1fr; align-items: center; gap: 4px 20px; padding-top: 12px; }
+  .in-foot-plan .in-plan { grid-column: 1 / -1; }
+  .in-foot-plan .in-hint { order: 5; } .in-foot-plan .in-hint:last-of-type { min-height: 44px; align-content: center; }
+  .in-foot-plan .in-plan { grid-template-columns: 1fr 1fr; gap: 2px 20px; } .in-foot-plan .in-plans { grid-row: 1 / span 2; }
+  .in-foot-plan .in-skip { order: 6; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .in-foot-plan { gap: 4px; padding-bottom: 6px; } .in-foot-plan .in-plan { gap: 3px; }
+}
+.in-skip { justify-self: center; min-height: 44px; padding: 0 14px; border: 0; background: none; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; text-decoration: underline; text-underline-offset: 4px; pointer-events: auto; cursor: pointer; }
+.in-sure { align-items: center; } .in-sure i { display: block; width: 74px; height: 7px; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / 0.25); } .in-sure b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 0.3s; }
+.in-high { color: #6dea8a; } .in-high b { background: #6dea8a; }

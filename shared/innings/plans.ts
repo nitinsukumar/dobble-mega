@@ -1,0 +1,110 @@
+import { stepAt, type Side } from './batting.ts';
+import { GRIPS, ballName, beyond, bowlAt, gripOf, type Aim, type Bowler, type Delivery, type Fingers } from './bowling.ts';
+import { PITCHES } from './flight.ts';
+import type { Level } from './nets.ts';
+
+/** How a batter gets out to a plan: an edge behind, past the bat onto the stumps or pads, or up in the air. */
+export type Way = 'nick' | 'gate' | 'skied';
+type Move = 'plain' | 'away' | 'in' | 'slow' | 'short' | 'stock' | 'other' | 'over';
+/** `x` is how far towards the off side it should land, `y` how far from the stumps. */
+interface Step { move: Move; x: number; y: number; say: string }
+/** Two balls to set a batter up and one to get them out. */
+export interface Plan { id: string; name: string; way: Way; steps: readonly Step[] }
+
+const PACE: readonly Plan[] = [
+  { id: 'nick', name: 'Nick them off', way: 'nick', steps: [
+    { move: 'plain', x: 0.08, y: 6.4, say: 'At the stumps, good length' }, { move: 'plain', x: 0.16, y: 6.4, say: 'Top of off stump' }, { move: 'away', x: 0.16, y: 5.6, say: 'Fuller, moving away' }] },
+  { id: 'back', name: 'Bring one back', way: 'gate', steps: [
+    { move: 'away', x: 0.24, y: 6, say: 'Outside off, moving away' }, { move: 'away', x: 0.28, y: 5.8, say: 'Again, a touch wider' }, { move: 'in', x: 0.3, y: 5.4, say: 'Now bring it back in' }] },
+  { id: 'full', name: 'Short, then full', way: 'gate', steps: [
+    { move: 'short', x: 0.05, y: 10, say: 'Bouncer: push them back' }, { move: 'plain', x: 0.1, y: 7.6, say: 'Back of a length' }, { move: 'plain', x: 0, y: 1.7, say: 'Yorker, at the stumps' }] },
+  { id: 'pace', name: 'Change of pace', way: 'skied', steps: [
+    { move: 'plain', x: 0.1, y: 6.6, say: 'Good length, full pace' }, { move: 'plain', x: 0.1, y: 6.2, say: 'Same again' }, { move: 'slow', x: 0.1, y: 5, say: 'Now the slower one' }] },
+];
+const SPIN: readonly Plan[] = [
+  { id: 'wider', name: 'Draw them wider', way: 'nick', steps: [
+    { move: 'stock', x: 0.05, y: 4.6, say: 'On the stumps' }, { move: 'stock', x: 0.15, y: 4.5, say: 'A little wider' }, { move: 'stock', x: 0.26, y: 4.2, say: 'Wider and fuller: make them reach' }] },
+  { id: 'toss', name: 'Toss it up', way: 'skied', steps: [
+    { move: 'stock', x: 0.1, y: 5, say: 'Good length' }, { move: 'stock', x: 0.1, y: 4.9, say: 'Same again' }, { move: 'slow', x: 0.12, y: 4, say: 'Slower and higher: tempt them' }] },
+  { id: 'wrong', name: 'The other way', way: 'gate', steps: [
+    { move: 'stock', x: 0.1, y: 4.7, say: 'Turn one' }, { move: 'stock', x: 0.1, y: 4.6, say: 'Turn another' }, { move: 'other', x: 0.08, y: 3.1, say: 'Now the one that doesn’t' }] },
+  { id: 'jump', name: 'Make one jump', way: 'skied', steps: [
+    { move: 'stock', x: 0.1, y: 4.7, say: 'Good length' }, { move: 'stock', x: 0.1, y: 4.5, say: 'Same again' }, { move: 'over', x: 0.04, y: 4.6, say: 'Top spin: it climbs on them' }] },
+];
+
+function fingersFor(b: Bowler, move: Move, side: Side): Fingers {
+  // A flick to the left always moves it towards a right-hander's slips.
+  const [away, inn]: Fingers[] = side === 1 ? ['left', 'right'] : ['right', 'left'];
+  const usual: Fingers = gripOf(b, 'left') === GRIPS[b.id].none ? 'left' : 'right';
+  return { plain: null, away, in: inn, slow: 'down' as const, short: 'up' as const, over: 'up' as const, stock: usual, other: usual === 'left' ? ('right' as const) : ('left' as const) }[move];
+}
+const lines = new Map<string, number>();
+/** Where to land a ball for it to go on and hit the stumps, whichever arm it comes from. */
+function atStumps(b: Bowler, fingers: Fingers, y: number): number {
+  const key = `${b.id} ${b.arm ?? 1} ${fingers} ${y}`;
+  let x = lines.get(key);
+  if (x === undefined) {
+    x = 0;
+    for (let k = 0; k < 3; k++) {
+      const d = bowlAt(() => 0.5, b, 1, PITCHES.true, { x, y, fingers, force: 0.8, error: 0 });
+      x -= d.path.at[stepAt(d, 0)]!.x;
+    }
+    lines.set(key, x);
+  }
+  return x;
+}
+/** What to bowl next, as places on the pitch and a flick. */
+export interface Target { x: number; y: number; fingers: Fingers; ball: string; say: string; last: boolean; way: Way }
+export function targetOf(p: Plan, step: number, b: Bowler, side: Side): Target {
+  const s = p.steps[step]!;
+  const fingers = fingersFor(b, s.move, side);
+  // What turns in starts wider of off stump; what goes away starts at the stumps.
+  const towards = (fingers === 'left' ? 1 : -1) * side;
+  const x = s.x + (b.spin && towards < 0 && (s.move === 'stock' || s.move === 'other') ? 0.16 : s.move === 'other' ? -0.1 : 0);
+  const last = step === p.steps.length - 1;
+  return { x: last && p.way === 'gate' ? atStumps(b, fingers, s.y) : x * side, y: s.y, fingers, ball: b.spin && fingers === 'down' ? 'Slower, higher' : ballName(gripOf(b, fingers), b, side), say: s.say, last, way: p.way };
+}
+const WAYS: readonly Way[] = ['nick', 'gate', 'skied'];
+/** Everyone has one way they tend to get out, to pace and to spin. The same every time you meet them. */
+export function weakness(id: string, spin: boolean): Way {
+  let h = spin ? 77 : 5;
+  for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+  return WAYS[((h ^ (h >>> 9)) >>> 0) % 3]!;
+}
+export const WEAK_SAYS: Record<Way, string> = { nick: 'Pokes at balls outside off', gate: 'Leaves a gap between bat and pad', skied: 'Goes hard, too early' };
+/** Up to three plans this bowler can carry out, the one that suits the batter first. */
+export function plansFor(b: Bowler, side: Side, id: string, skills?: Record<string, number>): Plan[] {
+  const weak = weakness(id, b.spin);
+  const can = (b.spin ? SPIN : PACE).filter((p) => p.steps.every((s) => !beyond(gripOf(b, fingersFor(b, s.move, side)), skills)));
+  return can.sort((x, y) => Number(y.way === weak) - Number(x.way === weak)).slice(0, 3);
+}
+
+/** How far off the spot still counts, metres, at each level. */
+export const NEAR = [1.35, 1.05, 0.8] as const;
+/** 0 if it wasn't the ball asked for, up to 1 for right on the spot. */
+export function landed(t: Target, a: Aim, d: Delivery, b: Bowler, level: Level): number {
+  if (gripOf(b, a.fingers) !== gripOf(b, t.fingers) || (b.spin && (a.fingers === 'down') !== (t.fingers === 'down'))) return 0;
+  const off = Math.hypot((d.pitch.x - t.x) * 1.8, d.pitch.y - t.y) / NEAR[level];
+  return off > 1 ? 0 : 1 - off * 0.5;
+}
+/** The last ball of a plan, landed: how strongly the batter is fooled, and how they'll get out if they are. */
+export interface Trap { way: Way; k: number }
+/** `patience` is below 1 when batters have all day and take fewer risks. */
+export function trapOf(t: Target, good: number, id: string, spin: boolean, level: Level, batter: number, sure = 0.4, patience = 1): Trap | null {
+  if (!t.last || !good) return null;
+  return { way: t.way, k: Math.min(0.9, good * [0.5, 0.42, 0.34][level]! * (weakness(id, spin) === t.way ? 1.25 : 0.75) * (1.12 - 0.14 * batter) * (0.75 + 0.65 * sure) * patience) };
+}
+
+/** Where you are with the batter in front of you. */
+export interface Work { who: string; id: string | null; step: number }
+export const newWork = (): Work => ({ who: '', id: null, step: 0 });
+/** Moves the plan along after a ball. A miss costs nothing but the ball; a trap they survive has to be set again. */
+export function moveOn(w: Work, t: Target | null, good: number) {
+  if (!t || !good) return;
+  w.step = t.last ? 1 : w.step + 1;
+}
+/** The plan being bowled: the suggested one, unless another has been chosen. A new batter starts it again. */
+export function planNow(w: Work, list: readonly Plan[], who: string): Plan | null {
+  if (w.who !== who) Object.assign(w, { who, id: null, step: 0 });
+  return list.find((p) => p.id === w.id) ?? list[0] ?? null;
+}

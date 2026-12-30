@@ -1,6 +1,7 @@
 import { bestShot, fitOf, idealStep, shotOf, stepAt, type Side, type Swing } from './batting.ts';
 import { between3, type Delivery, type Rng } from './bowling.ts';
 import { HZ } from './flight.ts';
+import type { Trap } from './plans.ts';
 
 export interface Mind {
   side: Side;
@@ -13,6 +14,8 @@ export interface Mind {
   pressure: number;
   /** what they've faced, latest last */
   seen: readonly Delivery[];
+  /** they've been set up for this one */
+  trap?: Trap | null;
 }
 /** Usual spread of a batter's timing, seconds, by level. */
 const SPREAD = [0.078, 0.064, 0.05] as const;
@@ -24,7 +27,13 @@ export function readOf(d: Delivery, level: number, seen: readonly Delivery[]): n
   const like = usual.filter((b) => Math.sign(Math.round(b.turned * 50)) === Math.sign(Math.round(d.turned * 50))).length;
   if (usual.length >= 2 && like === 0) return between3([0.42, 0.52, 0.6], level);
   // Turn back into the bat and pads is the harder one to get away from.
-  return between3([0.71, 0.74, 0.77], level) + 0.025 * like - (d.bowler.id === 'offspin' ? 0.04 : 0);
+  return between3([0.71, 0.74, 0.77], level) + 0.025 * like - (d.bowler.id === 'offspin' ? 0.04 : -0.05);
+}
+
+/** What being set up does to a batter's shot, if they fall for it. */
+export function fooledBy(r: Rng, t: Trap | null | undefined): { fooled?: number; skied?: boolean } {
+  if (!t || r() > t.k) return {};
+  return t.way === 'skied' ? { skied: true } : { fooled: t.way === 'nick' ? 0.064 + 0.02 * r() : -(0.1 + 0.05 * r()) };
 }
 
 /** How a computer batter plays a ball. What fools people fools them: changes of pace, late movement, the ball they haven't just seen. */
@@ -38,7 +47,7 @@ export function answer(r: Rng, d: Delivery, m: Mind): Swing | null {
   const known = last.filter(same).length;
   let spread = between3(SPREAD, m.level) * (1 - 0.3 * m.settled) * (1 - 0.09 * known);
   spread += 0.012 * m.pressure;
-  spread += Math.min(0.03, Math.abs(d.swung) * 0.022) + Math.min(0.03, Math.abs(d.turned) * 0.22);
+  spread += Math.min(0.03, Math.abs(d.swung) * 0.022) + Math.min(0.018, Math.abs(d.turned) * 0.13);
   if (!d.bowler.spin && d.pitch.y < 2.2) spread += 0.03;
   if (!d.bowler.spin && d.pitch.y > 9 && prev && prev.pitch.y < 7) spread += 0.022;
   // A half-volley or a long hop with nothing on it is a gift.
@@ -56,6 +65,10 @@ export function answer(r: Rng, d: Delivery, m: Mind): Swing | null {
   const wide = Math.abs(p.x) > 0.42 || p.z > 1.15;
   const best = bestShot(d, m.side);
   const block = (): Swing => ({ step: at(idealStep(d, shotOf('defend'))), aim: null, force: 0, loft: false });
+  if (m.trap) {
+    // Set up for something else, they always play at it: groping forward, or swinging far too soon.
+    return m.trap.way === 'skied' && best.shot.id !== 'defend' ? { step: at(idealStep(d, best.shot)), aim: best.aim + luck() * 9, force: 0.7, loft: true } : block();
+  }
   // A tempting ball outside off is left more often by better players.
   if (!hits && wide && best.fit < 0.6) return r() < 0.5 + 0.17 * m.level ? null : block();
   if (!hits && Math.abs(p.x) > 0.26 && r() < 0.12 + 0.1 * m.level - 0.15 * m.mood) return null;

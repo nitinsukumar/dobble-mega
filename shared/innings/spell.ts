@@ -4,14 +4,15 @@ import { BOWLERS, OVERSTEP, bowlAt, type Aim, type Delivery, type Rng, type Styl
 import { SIDES, field, setField, type Fielder, type FieldName } from './field.ts';
 import { HZ, PITCHES, type PitchName } from './flight.ts';
 import type { Level, Result } from './nets.ts';
-import { answer, readOf } from './robot.ts';
+import { landed, trapOf, type Target } from './plans.ts';
+import { answer, fooledBy, readOf } from './robot.ts';
 
 /** How forgiving timing is for the computer's batters, by level. */
 const EASE = [0.74, 0.8, 0.92] as const;
 
 export interface SpellSetup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; mood: number; seed: number }
 export type Extra = 'wide' | 'no-ball' | null;
-export interface Bowled extends Result { extra: Extra }
+export interface Bowled extends Result { extra: Extra; /** how well it carried out the plan, 0 to 1 */ landed?: number }
 export interface Spell {
   setup: SpellSetup;
   random: Rng;
@@ -32,25 +33,29 @@ export const newSpell = (setup: SpellSetup): Spell => ({
   setup, random: rng(setup.seed), men: setField(setup.field, setup.side, BOWLERS[setup.style].spin), balls: 0, runs: 0, wickets: 0, extras: 0, dots: 0, settled: 0, quiet: 0, seen: [], log: [],
 });
 
+/** Who's batting, in the nets: a new face after each wicket. */
+export const facingId = (s: Spell) => `${s.setup.seed}-${s.wickets}`;
 /** Bowls one and has the batter play it. Nothing is counted until `count`. */
-export function deliverTo(s: Spell, a: Aim): Bowled {
+export function deliverTo(s: Spell, a: Aim, plan: Target | null = null): Bowled {
   const { style, level, pitch, side, mood } = s.setup;
   const d = bowlAt(s.random, BOWLERS[style], level, PITCHES[pitch], a);
   const noBall = a.error > OVERSTEP;
-  const swing = answer(s.random, d, { side, level, mood: noBall ? 1 : mood, settled: s.settled, pressure: Math.min(1, s.quiet / 6), seen: s.seen });
-  const contact = swing && meet(s.random, d, swing, { side, settled: s.settled, ease: EASE[level], read: readOf(d, level, s.seen) });
+  const good = plan && !noBall ? landed(plan, a, d, BOWLERS[style], level) : 0;
+  const trap = plan && trapOf(plan, good, facingId(s), BOWLERS[style].spin, level, level);
+  const swing = answer(s.random, d, { side, level, mood: noBall ? 1 : mood, settled: s.settled, pressure: Math.min(1, s.quiet / 6), seen: s.seen, trap });
+  const contact = swing && meet(s.random, d, swing, { side, settled: s.settled, ease: EASE[level], read: readOf(d, level, s.seen), ...fooledBy(s.random, trap) });
   s.seen.push(d);
   if (s.seen.length > 6) s.seen.shift();
   if (contact?.v) {
     const play = field(s.random, contact.at, contact.v, s.men, SIDES[level]);
     const out: Out | null = play.caught && !noBall ? (play.by!.name === 'Keeper' ? 'caught behind' : 'caught') : null;
-    return { delivery: d, contact, play, runs: out || play.caught ? 0 : play.runs, out, step: contact.step, extra: noBall ? 'no-ball' : null };
+    return { delivery: d, contact, play, runs: out || play.caught ? 0 : play.runs, out, step: contact.step, extra: noBall ? 'no-ball' : null, landed: good };
   }
   const { out, step } = past(d, side, !!swing);
   const p = d.path.at[stepAt(d, 0.6)];
   const x = p.x * side;
   const wide = !out && !noBall && (x > 0.95 || x < -0.5 || p.z > 2.05);
-  return { delivery: d, contact, play: null, runs: 0, out: noBall ? null : out, step, extra: noBall ? 'no-ball' : wide ? 'wide' : null };
+  return { delivery: d, contact, play: null, runs: 0, out: noBall ? null : out, step, extra: noBall ? 'no-ball' : wide ? 'wide' : null, landed: good };
 }
 
 /** A skied hit that a fielder has time to get under is yours to take. */

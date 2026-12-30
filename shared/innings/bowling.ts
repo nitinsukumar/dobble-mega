@@ -140,7 +140,7 @@ export const GRIPS: Record<Style, Record<'left' | 'right' | 'up' | 'down' | 'non
 };
 /** Balls that have to be learnt, in a career: the skill, and how much of it. */
 export const LEARNT: Partial<Record<Ball, { skill: string; at: number }>> = {
-  bouncer: { skill: 'length', at: 0.1 }, topspin: { skill: 'length', at: 0.2 }, inswing: { skill: 'swing', at: 0.12 }, cutter: { skill: 'swing', at: 0.2 }, slower: { skill: 'fool', at: 0.15 }, arm: { skill: 'fool', at: 0.15 }, googly: { skill: 'fool', at: 0.25 },
+  topspin: { skill: 'length', at: 0.1 }, cutter: { skill: 'swing', at: 0.1 }, googly: { skill: 'fool', at: 0.12 },
 };
 /** Is this one still beyond someone with these skills? People outside a career can bowl everything. */
 export const beyond = (ball: Ball, skills?: Record<string, number>): boolean => { const l = LEARNT[ball]; return !!l && !!skills && skills[l.skill] !== undefined && skills[l.skill]! < l.at; };

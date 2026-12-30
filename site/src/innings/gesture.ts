@@ -5,6 +5,8 @@ export interface Flick {
   /** 0 to 1 */
   force: number;
   loft: boolean;
+  /** when the thumb set off, which is what the timing is judged on */
+  since: number;
 }
 /** Hold this long before flicking to hit it in the air, ms. */
 export const HOLD = 220;
@@ -23,7 +25,7 @@ export function flickOf(dots: readonly Dot[], scale: number, ended = false): Fli
   const long = Math.hypot(dx, dy);
   if (long < (ended ? TAP + 4 : FAR)) return null;
   const speed = long / Math.max(16, end.t - from.t);
-  return { aim: (Math.atan2(dx, -dy) * 180) / Math.PI, force: Math.max(0.35, Math.min(1, 0.45 + speed * 0.35)), loft: from.t - dots[0].t >= HOLD };
+  return { aim: (Math.atan2(dx, -dy) * 180) / Math.PI, force: Math.max(0.35, Math.min(1, 0.45 + speed * 0.35)), loft: from.t - dots[0].t >= HOLD, since: from.t };
 }
 /** A touch that went nowhere. */
 export const isTap = (dots: readonly Dot[], scale: number) => dots.length > 0 && dots.every((d) => Math.hypot(d.x - dots[0].x, d.y - dots[0].y) / scale < TAP);

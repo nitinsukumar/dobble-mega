@@ -12,19 +12,20 @@ const pack = (year: number): SeasonPack => ({
 });
 const squad = (team: string, year: number, f: Format): Candidate[] => fill(team, 'India', year, f, []);
 const ids = (t: string, y: number) => squad(t, y, 't20').map((c) => c.id).slice(0, 11);
-const famous = (): Famous => {
+/** The last over of a chase, to bat in or to bowl. */
+const famous = (bowling = false): Famous => {
   const [a, b] = [ids('Reds', 2016), ids('Blues', 2016)];
   const bat = (id: string, runs: number, out = false) => ({ id, runs, balls: 12, fours: 1, sixes: 0, out: out ? 'b Someone' : null, how: out ? ('bowled' as const) : null });
   const blank = { extras: { wide: 0, 'no-ball': 0, bye: 0, 'leg bye': 0 }, striker: null, partner: null, bowler: null, last: null, next: null, stand: { runs: 0, balls: 0 }, falls: [], overs: [], age: 0, over: [], free: false, why: null, bowl: [] };
   return {
-    id: 'one', title: 'Last over', year: 2016, day: '2016-04-03', kind: 't20', overs: 20, event: '', stage: '', ground: 'City Ground', pitch: 'true', sky: 'night', side: 0, me: a[6]!, goal: 'win', real: 'Reds won by 4 wickets', did: '34* from 10 balls', left: 6, toss: { won: 0, chose: 'bowl' },
+    id: 'one', title: 'Last over', year: 2016, day: '2016-04-03', kind: 't20', overs: 20, event: '', stage: '', ground: 'City Ground', pitch: 'true', sky: 'night', side: bowling ? 1 : 0, me: bowling ? b[10]! : a[6]!, goal: 'win', real: 'Reds won by 4 wickets', did: '34* from 10 balls', left: 6, toss: { won: 0, chose: 'bowl' },
     teams: [{ name: 'Reds', ids: a }, { name: 'Blues', ids: b }],
-    innings: [{ ...blank, side: 1, runs: 155, wickets: 0, balls: 120, target: null, why: 'overs', bat: [bat(b[0]!, 80), bat(b[1]!, 75)] }, { ...blank, side: 0, runs: 150, wickets: 6, balls: 114, target: 156, bat: [...a.slice(0, 6).map((x) => bat(x, 10, true)), bat(a[6]!, 10), bat(a[7]!, 80)], striker: a[6]!, partner: a[7]! }],
+    innings: [{ ...blank, side: 1, runs: 155, wickets: 0, balls: 120, target: null, why: 'overs', bat: [bat(b[0]!, 80), bat(b[1]!, 75)] }, { ...blank, side: 0, runs: 150, wickets: 6, balls: 114, target: 156, bat: [...a.slice(0, 6).map((x) => bat(x, 10, true)), bat(a[6]!, 10), bat(a[7]!, 80)], striker: a[6]!, partner: a[7]!, bowler: bowling ? b[10]! : null }],
   };
 };
 
 /** The game's server, with an account's saves held in memory. */
-async function serve(page: Page) {
+async function serve(page: Page, bowling = false) {
   const saves = new Map<number, { rev: number; name: string; about: string; data: unknown }>();
   const stars: Record<string, number> = {};
   await page.addInitScript(() => localStorage.setItem('glint.session', JSON.stringify({ token: 't', user: { id: 1, name: 'Host', createdAt: 0, isAdmin: true } })));
@@ -38,7 +39,7 @@ async function serve(page: Page) {
     if (what === 'season') return send(pack(Number(q('year'))));
     if (what === 'candidates') return send({ squad: squad(q('team'), Number(q('year')), q('format') as Format) });
     if (what === 'famous' && more) { stars[id!] = Math.max(stars[id!] ?? 0, (req.postDataJSON() as { stars: number }).stars); return send({ ok: true }); }
-    if (what === 'famous' && id) return send({ match: famous(), squads: [squad('Reds', 2016, 't20').slice(0, 11), squad('Blues', 2016, 't20').slice(0, 11)] });
+    if (what === 'famous' && id) return send({ match: famous(bowling), squads: [squad('Reds', 2016, 't20').slice(0, 11), squad('Blues', 2016, 't20').slice(0, 11)] });
     if (what === 'famous') return send({ rows: [{ id: 'one', title: 'Last over', year: 2016, kind: 't20', sides: ['Reds', 'Blues'], who: 'Someone', ground: 'City Ground', job: 'Make 6 from 6 balls', stars: stars.one ?? 0 }] });
     if (what === 'saves' && !id) return send({ saves: [...saves].map(([slot, s]) => ({ id: slot, slot, name: s.name, about: s.about, rev: s.rev, at: Date.now(), deleted: null })) });
     if (what === 'saves' && req.method() === 'PUT') {
@@ -96,12 +97,12 @@ test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({
   await page.getByRole('button', { name: /Captain’s puzzle/ }).click();
   await page.getByText('Club', { exact: true }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  for (let n = 1; n <= 3; n++) {
-    await expect(page.getByRole('heading', { name: `Batter ${n} of 3` })).toBeVisible();
+  for (let n = 1; n <= 2; n++) {
+    await expect(page.getByRole('heading', { name: `Batter ${n} of 2` })).toBeVisible();
     await page.locator('.in-place g').first().press('ArrowLeft');
     await page.getByRole('button', { name: 'Bowl to them' }).click();
     await expect(page.getByText(/out of 100/)).toBeVisible();
-    await page.getByRole('button', { name: n < 3 ? 'Next batter' : /./ }).last().click();
+    await page.getByRole('button', { name: n < 2 ? 'Next batter' : /./ }).last().click();
   }
   await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText(/puzzle is up \d+ to \d+/);
 });
@@ -118,6 +119,17 @@ test('takes over a famous match in the last over, and can come back to it', asyn
   await page.goto('/innings/#famous');
   await page.getByRole('button', { name: 'Carry on: Last over' }).click();
   await expect(page.locator('.in-score')).toContainText('150/6', { timeout: 40_000 });
+});
+
+test('bowls in a match with a plan and a confidence meter, and can skip the rest of the over', async ({ page }) => {
+  await serve(page, true);
+  await page.goto('/innings/#famous');
+  await page.getByRole('button', { name: /Last over/ }).click();
+  await page.getByRole('button', { name: 'Take over' }).click();
+  await expect(page.locator('.in-plan')).toContainText('Ball 1 of 3', { timeout: 40_000 });
+  await expect(page.locator('.in-sure')).toContainText('Steady');
+  await page.getByRole('button', { name: 'Skip the rest of this over' }).click();
+  await expect(page.getByRole('dialog', { name: 'Result' })).toContainText(/won|tied/i, { timeout: 15_000 });
 });
 
 test.describe('on the hub', () => {

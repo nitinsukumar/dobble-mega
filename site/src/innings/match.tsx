@@ -7,7 +7,9 @@ import { conditions, simulate, wantsToDeclare } from '../../../shared/innings/si
 import { say, state, total } from '../../../shared/innings/words.ts';
 import { declare } from '../../../shared/innings/match.ts';
 import { Bat, type Facing } from './bat.tsx';
-import { Bowl, type Attack } from './bowl.tsx';
+import { Bowl, plansOf, type Attack } from './bowl.tsx';
+import { newWork } from '../../../shared/innings/plans.ts';
+import { afterBatting, afterBowling, confidence, HIGH, inWords } from '../../../shared/innings/confidence.ts';
 import { count, Pick, Radar, Stars, type Line } from './bits.tsx';
 import { BowlerList, Captain, viceSays } from './captain.tsx';
 import { edges } from '../../../shared/innings/factors.ts';
@@ -49,11 +51,14 @@ function Strip({ m, me, tips }: { m: Match; me: string; tips?: 'bat' | 'bowl' })
     return b && <span key={id} className={id === me ? 'in-you' : ''}>{surname(man(m, id)!.name)}{on ? '*' : ''} <b>{b.runs}</b> ({b.balls})</span>;
   };
   const b = i.bowl.find((x) => x.id === (i.bowler ?? i.last));
+  const doing = tips && i.bowler ? (tips === 'bat' ? i.striker : i.bowler) : null;
+  const sure = doing ? confidence(m, doing)[tips!] : 0;
   const say = tips && !i.why && i.bowler ? edges(m)[tips].slice(0, 2) : [];
   return (
     <div className="in-strip">
       <p>{bat(i.striker, true)}{bat(i.partner, false)}</p>
       {b && <p><span className={b.id === me ? 'in-you' : ''}>{surname(man(m, b.id)!.name)} <b>{b.wickets}/{b.runs}</b> ({oversOf(b.balls)})</span></p>}
+      {doing && <p className={`in-sure ${sure >= HIGH ? 'in-high' : ''}`}>Confidence <i role="img" aria-label={inWords(sure)}><b style={{ transform: `scaleX(${sure})` }} /></i>{inWords(sure)}</p>}
       {say.length > 0 && <p className="in-tips">{say.map((x) => <span key={x}>{x}</span>)}</p>}
     </div>
   );
@@ -76,6 +81,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   // What a batter has faced lately, and dot balls in a row: it only matters over by over, so it isn't saved.
   const seen = useRef<{ who: string; balls: Delivery[]; quiet: number }>({ who: '', balls: [], quiet: 0 });
+  const work = useRef(newWork()).current;
   const colors = useMemo(() => clothes(m), [m]);
 
   /** Puts the right people on the field. */
@@ -158,6 +164,16 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     };
   };
 
+  /** The computer sees out the over for you. */
+  const skipOver = () => {
+    const i = now(m)!;
+    const [me, inns] = [i.bowler, m.innings.length];
+    while (m.innings.length === inns && !i.why && i.bowler === me) {
+      if (need(m).what === 'ball') write(simulate(m));
+      else settleFor(m, seat);
+    }
+    void onward();
+  };
   const facing = (): Facing => {
     const i = now(m)!;
     const me = i.striker!;
@@ -165,7 +181,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     return {
       level: seat.difficulty, side: man(m, me)!.hand, spin: spinner(man(m, bowler)), calls: seat.calls, men: () => menFor(m),
       next: () => sendDown(m, seat.difficulty), face: (d, s) => faceUp(m, d, s, seat.difficulty),
-      book: (r, line) => write(outcomeOf(m, r as Played), r as Played, line),
+      book: (r, line) => { afterBatting(confidence(m, me), r); write(outcomeOf(m, r as Played), r as Played, line); },
       more: () => m.innings.length === inns && turn(m, seat) === 'bat' && i.striker === me && i.bowler === bowler,
       hint: () => (i.free ? 'Free hit! You can’t be caught or bowled.' : (i.bat.find((b) => b.id === me)?.balls ?? 0) === 0 ? 'Flick where you want to hit it.' : ''),
       query: (r) => query(r as Played, false),
@@ -177,13 +193,15 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     const me = i.bowler!;
     const [bat, inns] = [i.striker, m.innings.length];
     const p = man(m, me)!;
+    const plans = plansOf(work, bowlerFor(m, p), man(m, bat)!.hand, () => bat!, p.skills);
     return {
+      plans, skip: skipOver,
       level: seat.difficulty, bowler: { ...bowlerFor(m, p), name: p.name }, side: man(m, i.striker)!.hand, men: () => menFor(m),
       beyond: (ball) => beyond(ball, man(m, i.bowler)?.skills),
-      deliver: (a) => { const b = runIn(m, a, seat.difficulty, seen.current.who === i.striker ? seen.current.balls : [], seen.current.quiet); remember(b.delivery); return b; },
-      book: (b, line) => write(outcomeOf(m, b as Played), b as Played, line),
+      deliver: (a) => { const b = runIn(m, a, seat.difficulty, seen.current.who === i.striker ? seen.current.balls : [], seen.current.quiet, undefined, plans.target()); remember(b.delivery); return b; },
+      book: (b, line) => { afterBowling(confidence(m, me), b as Played); write(outcomeOf(m, b as Played), b as Played, line); },
       more: () => m.innings.length === inns && turn(m, seat) === 'bowl' && i.striker === bat && i.bowler === me,
-      hint: () => (i.over.length === 0 && (i.bowl.find((x) => x.id === me)?.balls ?? 0) === 0 ? 'Hold, and slide the mark to where you want to bowl.' : ''),
+      hint: () => (i.over.length === 0 && (i.bowl.find((x) => x.id === me)?.balls ?? 0) === 0 ? 'Hold, then let go as the ring closes.' : seen.current.who !== bat ? plans.weak().say : ''),
       mine: () => seat.way === 'all', query: (b) => query(b as Played, true),
       score: () => ({ ...headline(m), under: <Strip m={m} me={seat.me} tips="bowl" />, about: state(m), last: i.over }),
     };

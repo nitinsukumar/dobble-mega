@@ -5,7 +5,9 @@ import { strike } from '../../../shared/innings/flight.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
 import { GAMES, MARKS, MEDAL, STANDARD, mark, medalFor, newBat, newBowl, newPuzzle, nextBall, playBall, scoreBat, scoreBowl, send, tally, type BatGame, type BowlGame, type Tally } from '../../../shared/innings/training.ts';
 import { Bat, type Facing } from './bat.tsx';
-import { Bowl, type Attack } from './bowl.tsx';
+import { newWork } from '../../../shared/innings/plans.ts';
+import { facingId } from '../../../shared/innings/spell.ts';
+import { Bowl, plansOf, type Attack } from './bowl.tsx';
 import { FieldMap } from './captain.tsx';
 import { Drill } from './drills.tsx';
 import { colorsOf, kit } from './kits.ts';
@@ -30,9 +32,10 @@ const next = (skill: Skill, tier: Level, points: number) => { const m = MARKS[sk
 function attack(g: BowlGame, view: View): Attack {
   const game = GAMES[g.skill];
   const side = () => (g.skill === 'swing' ? `Take it past the cone on the ${g.way === 1 ? 'right' : 'left'} as you look.` : '');
+  const plans = g.skill === 'fool' ? plansOf(newWork(), g.bowler, g.side, () => facingId(g.spell)) : undefined;
   return {
-    level: g.tier, bowler: g.bowler, side: g.side, men: () => g.men, deliver: (a) => send(g, a), mine: () => false,
-    book: (b) => { scoreBowl(g, b); setTimeout(() => view.marks(g.marks), 1200); }, more: () => g.go < game.goes,
+    plans, level: g.tier, bowler: g.bowler, side: g.side, men: () => g.men, deliver: (a) => send(g, a, plans?.target()), mine: () => false,
+    book: (b) => { scoreBowl(g, b); if (!plans) setTimeout(() => view.marks(g.marks), 900); }, more: () => g.go < game.goes,
     hint: () => [g.go === 0 && g.skill !== 'swing' ? 'Hold, slide the mark, and let go as the ring closes.' : g.said, side()].filter(Boolean).join(' '),
     score: () => ({ big: g.points, small: `${game.goes - g.go} to go`, about: next(g.skill, g.tier, g.points), last: g.log.slice(-6) }),
   };

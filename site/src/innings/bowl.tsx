@@ -4,6 +4,7 @@ import { BALLS, ballName, GRIPS, gripOf, OVERSTEP, REACH, type Aim, type Ball, t
 import { chanceFrom, grab, HANDS, type Chance, type Grab } from '../../../shared/innings/catching.ts';
 import { advance, along, newRunners, runFor, type Runners } from '../../../shared/innings/running.ts';
 import { takeOrDrop, yours, type Bowled } from '../../../shared/innings/spell.ts';
+import { planNow, plansFor, targetOf, weakness, WEAK_SAYS, moveOn, type Plan, type Target, type Work } from '../../../shared/innings/plans.ts';
 import type { Side } from '../../../shared/innings/batting.ts';
 import type { Fielder } from '../../../shared/innings/field.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
@@ -19,6 +20,7 @@ const RING_AT = -0.2;
 export const BOWL_HOW = [
   ['Hold and slide', 'Starts the run-up and moves the mark to where the ball will land.'],
   ['Let go', 'As the ring closes on the mark. Early goes full, late drags short.'],
+  ['Follow the plan', 'Land each ball in the yellow ring, with the flick that’s lit up. The last one is your wicket ball. Batters get out in different ways, so the plan that suits them works best. You can always bowl something else.'],
   ['Flick as you let go', 'Bowls something different: swing, turn, a bouncer or a slower ball.'],
   ['A skied hit', 'Is yours to catch. Slide your hands under it and let go as it arrives.'],
 ] as const;
@@ -38,7 +40,23 @@ export interface Attack {
   /** is this chance yours to take? Any skied hit is, unless said */
   mine?(b: Bowled): boolean;
   query?(b: Bowled): Query | null;
+  /** plans for getting this batter out, if there are any to be had */
+  plans?: Plans;
+  /** lets the rest of the over go by */
+  skip?(): void;
   score(): { big: ReactNode; small: ReactNode; about: string; last: { runs: number; out: boolean; extra?: string | null }[]; under?: ReactNode };
+}
+export interface Plans { list(): Plan[]; now(): Plan | null; target(): Target | null; work: Work; pick(id: string): void; weak(): { way: Plan['way']; say: string } }
+/** Everything the bowling screen needs to work on whoever `who` says is batting. */
+export function plansOf(work: Work, bowler: Bowler, side: Side, who: () => string, skills?: Record<string, number>): Plans {
+  const list = () => plansFor(bowler, side, who(), skills);
+  const now = () => planNow(work, list(), who());
+  return {
+    work, list, now,
+    target: () => { const p = now(); return p && targetOf(p, work.step, bowler, side); },
+    pick: (id) => { if (now()?.id !== id) Object.assign(work, { id, step: 0 }); },
+    weak: () => { const way = weakness(who(), bowler.spin); return { way, say: WEAK_SAYS[way] }; },
+  };
 }
 interface State {
   phase: 'ready' | 'run' | 'flight' | 'done';
@@ -71,6 +89,9 @@ function say(b: Bowled, how: Grab | null, side: Side): Call {
   return { big: b.runs ? count(b.runs, 'run') : 'Dot ball', tone: 'plain', small };
 }
 
+/** How that went for the plan. */
+const follow = (t: Target, good: number) => (good ? (t.last ? 'So close. Set them up once more.' : 'That’s the ball. On to the next one.') : 'Off the plan. Try that one again.');
+
 export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { view: View; on: Attack; finish: string; onDone: () => void; onFinish: () => void; extra?: ReactNode }) {
   const [board, setBoard] = useState<Board>(() => ({ call: null, error: null, about: '', line: null, hint: on.hint() }));
   const [paused, setPaused] = useState(false);
@@ -87,6 +108,14 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
   const { bowler } = on;
   const long = bowler.spin ? RUN.spin : RUN.fast;
 
+  const plans = on.plans;
+  /** Lights up where the next ball should land. At the easiest level the mark starts there too. */
+  const light = () => {
+    const t = plans?.target();
+    if (!plans) return;
+    view.marks(t ? [{ x: t.x, y: t.y, r: 0.42, kind: 'ring' }] : []);
+    if (t && on.level === 0 && s.phase === 'ready') s.aim = { x: t.x, y: t.y };
+  };
   const setOff = () => {
     if (s.phase !== 'ready' || stop.current) return;
     s.phase = 'run';
@@ -100,7 +129,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
     s.cues.clear();
     trail.current = [];
     view.newBall();
-    setBoard((b) => ({ ...b, call: null, error: null, line: null }));
+    setBoard((b) => ({ ...b, call: null, error: null, line: null, hint: '' }));
   };
   const move = (x: number, y: number) => {
     s.aim = { x: Math.max(-REACH.x, Math.min(REACH.x, x)), y: Math.max(REACH.full, Math.min(REACH.short, y)) };
@@ -117,6 +146,10 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
     s.sent = { ...s.aim, fingers, force, error };
   };
 
+  useEffect(() => {
+    light();
+    return () => { if (plans) view.marks([]); };
+  }, []);
   useEffect(() => {
     view.cut = true;
     let raf = 0;
@@ -136,11 +169,14 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       } else tell(b);
     };
     const tell = (b: Bowled) => {
-      s.end = s.t + 1.5;
+      s.end = s.t + (b.out || b.runs >= 4 ? 1.5 : 0.95);
       const line = b.play ? { x: b.play.at.x, y: b.play.at.y, runs: b.runs, out: !!b.out } : null;
+      const aimed = plans?.target() ?? null;
+      // A new batter starts a new plan, so move this one on before the ball goes in the book.
+      if (plans) moveOn(plans.work, aimed, b.landed ?? 0);
       on.book(b, line);
       if (b.out || b.runs >= 4) sounds.crowd(!!b.out);
-      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: on.hint() });
+      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: aimed && !b.out && b.runs < 4 && !b.extra ? follow(aimed, b.landed ?? 0) : on.hint() });
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -216,6 +252,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
           }
           s.phase = 'ready';
           view.newBall();
+          light();
           setBoard((x) => ({ ...x, call: null }));
         }
       }
@@ -342,6 +379,14 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
     return bowler.spin && k === 'down' ? 'Slower, higher' : ball === none ? `Big ${(bowler.arm === -1 ? called : BALLS[ball].name).toLowerCase()}` : called;
   };
   const score = on.score();
+  const plan = plans?.now() ?? null;
+  const target = plans?.target() ?? null;
+  const weak = plans?.weak().way;
+  const grips = (
+            <ul className="in-grips" aria-label="Flick as you let go">
+              {(['left', 'up', 'down', 'right'] as const).map((k) => <li key={k} className={on.beyond?.(gripOf(bowler, k)) ? 'in-unlearnt' : ''}><i className={`in-way in-way-${k}`} aria-label={`Flick ${k}`} />{name(k)}{on.beyond?.(gripOf(bowler, k)) && <svg viewBox="0 0 24 24" role="img" aria-label="not learnt yet"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" /></svg>}</li>)}
+            </ul>
+  );
   return (
     <>
       {!paused && (
@@ -357,21 +402,31 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
           </header>
           {score.under}
           <CallOut call={board.call} />
-          <footer className="in-foot">
+          <footer className={`in-foot ${plans ? 'in-foot-plan' : ''}`}>
             {board.hint && <p className="in-hint">{board.hint}</p>}
             <div className="in-line">
               <span>{board.about || score.about}</span>
               <Last balls={score.last} bowling />
             </div>
             <Timing error={board.error} wide={0.2} />
-            <ul className="in-grips" aria-label="Flick as you let go">
-              {(['left', 'up', 'down', 'right'] as const).map((k) => <li key={k} className={on.beyond?.(gripOf(bowler, k)) ? 'in-unlearnt' : ''}><i className={`in-way in-way-${k}`} aria-label={`Flick ${k}`} />{name(k)}{on.beyond?.(gripOf(bowler, k)) && <svg viewBox="0 0 24 24" role="img" aria-label="not learnt yet"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" /></svg>}</li>)}
-            </ul>
+            {plans && plan && target && (
+              <div className="in-plan">
+                <div className="in-plans" role="group" aria-label="Your plan">
+                  {plans.list().map((p) => (
+                    <button key={p.id} type="button" aria-pressed={p.id === plan.id} disabled={s.phase !== 'ready'} onClick={() => { plans.pick(p.id); light(); setBoard((b) => ({ ...b, hint: '' })); }}>{p.name}{p.way === weak && <small>Suits them</small>}</button>
+                  ))}
+                </div>
+                <p className={target.last ? 'in-last' : ''}><b>{target.last ? 'Wicket ball' : `Ball ${plans.work.step + 1} of ${plan.steps.length}`}</b> {target.say}</p>
+                <p className="in-flick">{target.fingers ? <><i className={`in-way in-way-${target.fingers}`} aria-hidden />Flick {target.fingers} as you let go: {target.ball.toLowerCase()}</> : 'Just let go, no flick'}</p>
+              </div>
+            )}
+            {!target && grips}
+            {on.skip && s.phase === 'ready' && <button type="button" className="in-skip" onClick={on.skip}>Skip the rest of this over</button>}
           </footer>
         </>
       )}
       {query && <Asking query={query} />}
-      {paused && <Paused finish={leave} onResume={() => setPaused(false)} onFinish={onFinish}>{extra}<How rows={BOWL_HOW} /></Paused>}
+      {paused && <Paused finish={leave} onResume={() => setPaused(false)} onFinish={onFinish}>{extra}{grips}<How rows={BOWL_HOW} /></Paused>}
     </>
   );
 }

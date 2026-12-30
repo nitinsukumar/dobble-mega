@@ -141,6 +141,24 @@ test('bowls a ball: hold, let go with the ring, and a flick changes it', async (
   expect(errors).toEqual([]);
 });
 
+test('a plan says what to bowl, moves on when you land it, and can be changed', async ({ page }) => {
+  await open(page, { part: 'bowl', bowls: 'fast' });
+  await page.getByRole('button', { name: 'Bowl in the nets' }).click();
+  await expect(page.locator('.in-hud')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.in-plan')).toContainText('Ball 1 of 3');
+  const plans = page.getByRole('group', { name: 'Your plan' }).getByRole('button');
+  await expect(plans.first()).toContainText('Suits them');
+  await plans.nth(2).click();
+  await expect(plans.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  // The mark starts on the spot at club level, so this only has to be let go on time.
+  await thumb(page, `
+    if (!memo.down) { memo.down = true; send('pointerdown'); return false; }
+    if (el.dataset.left && Number(el.dataset.left) < 10) { send('pointerup'); return true; }
+    return false;`);
+  await expect(page.locator('.in-plan')).toContainText(/Ball [12] of 3/, { timeout: 20_000 });
+  await expect(page.locator('.in-call')).toBeVisible({ timeout: 15_000 });
+});
+
 test('holds a slip catch, and hits the stumps for a run out', async ({ page }) => {
   for (const [task, word, k] of [['slip', 'Held!', 0.0085], ['throw', 'Run out!', 0.005]] as const) {
     await letIn(page);

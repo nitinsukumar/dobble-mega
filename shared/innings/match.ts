@@ -1,5 +1,6 @@
 import type { Side } from './batting.ts';
 import type { Style } from './bowling.ts';
+import type { Confidence } from './confidence.ts';
 import type { PitchName } from './flight.ts';
 
 /** A whole match as plain data: it can be saved after any ball and picked up on another phone. */
@@ -84,6 +85,8 @@ export interface Match {
   field: Record<0 | 1, FieldPlan>;
   /** how worn out each bowler is, 0 fresh to 1 */
   tired: Record<string, number>;
+  /** how confident the players you've played as are; matches saved before this have none */
+  sure?: Record<string, Confidence>;
   reviews: [number, number];
   news: string[];
   done: Result | null;

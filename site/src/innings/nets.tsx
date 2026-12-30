@@ -5,11 +5,12 @@ import type { Side } from '../../../shared/innings/batting.ts';
 import { FIELDS, setField, type FieldName } from '../../../shared/innings/field.ts';
 import { LEVELS, book, face, newNets, next, type Level, type Nets as Net } from '../../../shared/innings/nets.ts';
 import { TASKS, type Task } from '../../../shared/innings/catching.ts';
-import { count as record, deliverTo, newSpell, overs, type Spell, type SpellSetup } from '../../../shared/innings/spell.ts';
+import { newWork } from '../../../shared/innings/plans.ts';
+import { count as record, deliverTo, facingId, newSpell, overs, type Spell, type SpellSetup } from '../../../shared/innings/spell.ts';
 import { count, How, Pick, Radar, type Line } from './bits.tsx';
 import { CHASE, DEFEND } from '../../../shared/innings/targets.ts';
 import { Bat, BAT_HOW, type Facing } from './bat.tsx';
-import { Bowl, BOWL_HOW, type Attack } from './bowl.tsx';
+import { Bowl, BOWL_HOW, plansOf, type Attack } from './bowl.tsx';
 import { Drill, DRILL_HOW, GOES } from './drills.tsx';
 import { FACES, type FaceId, type Kit } from './people.ts';
 import { unlock } from './sound.ts';
@@ -70,11 +71,12 @@ function facing(nets: Net, mode: Mode, calls: 'me' | 'auto', lines: Line[]): Fac
 function attack(spell: Spell, defend: boolean, you: string, lines: Line[]): Attack {
   const { style, level } = spell.setup;
   const target = DEFEND.runs[style][level];
+  const plans = plansOf(newWork(), BOWLERS[style], spell.setup.side, () => facingId(spell));
   return {
-    level, bowler: BOWLERS[style], side: spell.setup.side, men: () => spell.men, deliver: (a) => deliverTo(spell, a),
+    level, bowler: BOWLERS[style], side: spell.setup.side, men: () => spell.men, plans, deliver: (a) => deliverTo(spell, a, plans.target()),
     book: (b, line) => { record(spell, b); if (line) lines.push(line); },
     more: () => !defend || !(spell.balls >= DEFEND.balls || spell.wickets >= DEFEND.wickets || spell.runs >= target),
-    hint: () => ['Hold, and slide the mark to where you want to bowl.', 'Flick as you let go to bowl something different.', 'Change your pace and line. They learn from what they’ve seen.', 'Hold to bowl the next one.', 'Hold to bowl the next one.'][spell.balls + spell.extras] ?? '',
+    hint: () => ['Hold, then let go as the ring closes.', 'Two balls to set them up, then the wicket ball.', plans.weak().say + '.', 'Hold to bowl the next one.', 'Hold to bowl the next one.'][spell.balls + spell.extras] ?? '',
     score: () => ({
       big: `${spell.runs}/${spell.wickets}`, small: defend ? `${count(Math.max(0, target - spell.runs), 'run')} to win, ${count(DEFEND.balls - spell.balls, 'ball')} left` : `${overs(spell.balls)} overs`,
       about: `${you}, ${BOWLERS[style].name.toLowerCase()}`, last: spell.log,

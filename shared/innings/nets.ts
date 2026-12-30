@@ -1,14 +1,14 @@
 import { rng } from '../rng.ts';
-import { LAG, idealStep, meet, past, stepAt, type Contact, type Out, type Side, type Swing } from './batting.ts';
+import { LAG, idealStep, lean, meet, past, stepAt, type Contact, type Out, type Side, type Swing } from './batting.ts';
 import { BOWLERS, bowl, type Ball, type Delivery, type Rng, type Style } from './bowling.ts';
 import { SIDES, field, setField, type Fielder, type FieldName, type Play } from './field.ts';
 import { PITCHES, type PitchName } from './flight.ts';
 
 export type Level = 0 | 1 | 2;
 export const LEVELS = [
-  { name: 'Club', about: 'Gentle pace, generous timing, and a ring to show when.', ease: 1.55, read: 0.88, ring: true },
-  { name: 'State', about: 'Quicker, with variations. The ring helps.', ease: 1.2, read: 0.84, ring: true },
-  { name: 'International', about: 'Full pace, every trick, and no ring.', ease: 0.95, read: 0.8, ring: false },
+  { name: 'Club', about: 'Gentle pace, generous timing, and a ring to show when.', ease: 1.95, read: 0.92, ring: true, lean: 48 },
+  { name: 'State', about: 'Quicker, with variations. The ring helps.', ease: 1.28, read: 0.845, ring: true, lean: 24 },
+  { name: 'International', about: 'Full pace, every trick, and no ring.', ease: 0.98, read: 0.8, ring: false, lean: 0 },
 ] as const;
 
 export interface Setup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; seed: number }
@@ -45,7 +45,7 @@ export const next = (n: Nets, only?: Ball): Delivery => bowl(n.random, BOWLERS[n
 /** The bat's part of a ball, before anyone runs. A null swing leaves it alone. */
 export function face(n: Nets, d: Delivery, s: Swing | null): Result {
   const { side, level } = n.setup;
-  const contact = s && meet(n.random, d, s, { side, settled: n.settled, ease: LEVELS[level].ease, read: LEVELS[level].read });
+  const contact = s && meet(n.random, d, lean(s, d, side, LEVELS[level].lean), { side, settled: n.settled, ease: LEVELS[level].ease, read: LEVELS[level].read });
   if (!contact?.v) {
     const { out, step } = past(d, side, !!s);
     return { delivery: d, contact, play: null, runs: 0, out, step };

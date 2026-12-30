@@ -75,7 +75,7 @@ export function field(r: Rng, from: V, v: V, men: Fielder[], skill: Side11 = SID
         // One chance at it: harder at full stretch and off a fast ball close in.
         const s = Math.hypot(hit.v[i].x, hit.v[i].y, hit.v[i].z);
         const stretch = Math.max(0, far - 0.4 - run * 0.85) / arm;
-        const hold = 0.97 - 0.35 * stretch - (t < 0.7 ? Math.max(0, s - 20) * 0.022 : 0);
+        const hold = 0.97 - 0.35 * stretch - (t < 0.7 ? Math.max(0, s - 20) * 0.022 : 0) - (f.name === 'Keeper' && f.y > -3 ? 0.27 : 0);
         caught = r() < hold;
         chance = true;
       } else if (Math.hypot(hit.v[i].x, hit.v[i].y) > 24 && far > 0.7) continue; // too quick to stop at a stretch
