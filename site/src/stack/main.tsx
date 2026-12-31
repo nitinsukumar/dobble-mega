@@ -39,7 +39,8 @@ function App() {
   const [code, setCode] = useState(() => invited() ?? '');
   const [problem, setProblem] = useState('');
 
-  useEffect(() => window.scrollTo(0, 0), [page.at]);
+  // In braces: since Chrome 150 scrollTo returns a promise, and React would try to call it.
+  useEffect(() => { window.scrollTo(0, 0); }, [page.at]);
 
   const setLevel = (l: Level) => {
     setLevelState(l);

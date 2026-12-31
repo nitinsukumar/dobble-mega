@@ -38,6 +38,38 @@ for (const path of PAGES) {
   });
 }
 
+test.describe('on Chrome 150 and later, where scrolling returns a promise', () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => {
+    for (const on of [window, Element.prototype] as unknown as Record<string, (...a: unknown[]) => unknown>[]) for (const n of ['scroll', 'scrollTo', 'scrollBy', 'scrollIntoView']) {
+      const real = on[n];
+      if (real) on[n] = function (this: unknown, ...a: unknown[]) { real.apply(this, a); return Promise.resolve(); };
+    }
+  }));
+  test('Color Stack opens a board, goes back, and opens another', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/stack/');
+    // Short enough that the home page has to scroll.
+    await page.setViewportSize({ width: 390, height: 420 });
+    for (const level of ['Easy', 'Medium']) {
+      await page.evaluate(() => { document.body.style.minHeight = '2000px'; window.scrollTo(0, 60); });
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(20);
+      await page.getByRole('button', { name: new RegExp(`^${level}`) }).click();
+      await expect(page.getByRole('group', { name: `${level} board 1` })).toBeVisible();
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await page.getByRole('button', { name: 'Back' }).click();
+      await expect(page.getByRole('heading', { name: 'Color Stack' })).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+  test('no screen hands React what scrolling returned', () => {
+    // React keeps whatever an effect returns and calls it when the screen closes.
+    const files = ['site/src', 'web/src'].flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f}`));
+    const bad = files.filter((f) => /Effect\(\(\) => (?!\{|void )[^\n]*?\bscroll\w*\(/.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
+  });
+});
+
 test('full-height screens fit above the address bar on browsers without dvh', async ({ page }) => {
   await page.addInitScript(() => {
     const real = CSS.supports.bind(CSS);

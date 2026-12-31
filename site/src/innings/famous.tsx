@@ -56,7 +56,7 @@ function One({ id, go, onStart }: { id: string; go: (to: string) => void; onStar
   const { data, error } = useLibrary<FamousGame>(`famous/${encodeURIComponent(id)}`);
   const [difficulty, setDifficulty] = useState<Level>(0);
   const [calls, setCalls] = useState<'me' | 'auto'>('me');
-  useEffect(() => scrollTo(0, 0), [id]);
+  useEffect(() => { scrollTo(0, 0); }, [id]);
   const f = data?.match;
   const who = f && data.squads[f.side].find((c) => c.id === f.me);
   return (
