@@ -3,6 +3,7 @@ import { newMatch, now, oversOf, surname, team, type Innings, type Kind, type Ma
 import type { PitchName } from './flight.ts';
 import type { Level } from './nets.ts';
 import { SEAT, type Seat } from './seat.ts';
+import { isNation } from './world.ts';
 
 /** A real match, stopped at the ball where you take over. */
 export interface Famous {
@@ -63,8 +64,11 @@ export function takeOver(g: FamousGame, difficulty: Level, calls: Seat['calls'],
     const keeper = g.squads[k].find((c) => c.role === 'keeper')?.id ?? t.ids[5]!;
     return { name: t.name, players, keeper, captain: k === f.side ? f.me : t.ids[0]! };
   }) as Match['setup']['teams'];
-  const m = newMatch({ kind: f.kind, overs: f.overs, days: f.kind === 'test' ? 5 : 1, year: f.year, teams, ground: f.ground, pitch: f.pitch, sky: f.sky, home: null, seed });
+  const m = newMatch({ kind: f.kind, overs: f.overs, days: f.kind === 'test' ? 5 : 1, year: f.year, teams, ground: f.ground, pitch: f.pitch, sky: f.sky, home: null, seed, day: Math.round((Number(f.day.slice(5, 7)) - 1) * 30.4 + Number(f.day.slice(8, 10))), level: isNation(teams[0].name) ? 'country' : 'league', comp: f.event, knockout: /final/i.test(f.stage), star: f.me });
+  // It's under way already: the weather was what it was, and nothing more is lost to it.
   m.setup.overs = f.overs;
+  m.rain = null;
+  delete m.weather;
   m.toss = { ...f.toss };
   m.innings = structuredClone(f.innings);
   m.news = [];

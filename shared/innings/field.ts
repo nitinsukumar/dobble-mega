@@ -44,7 +44,7 @@ export interface Play {
 }
 
 /** How good a fielding side is: running speed, how far they reach, how long they take to react, and the time a quick single needs. */
-export interface Side11 { legs: number; arm: number; react: number; single: number }
+export interface Side11 { legs: number; arm: number; react: number; single: number; /** how much harder a catch is for a keeper standing up to the stumps */ up?: number }
 export const SIDES: readonly [Side11, Side11, Side11] = [
   { legs: 5, arm: 0.68, react: 0.58, single: 3.05 },
   { legs: 5.8, arm: 0.84, react: 0.5, single: 3.2 },
@@ -75,7 +75,7 @@ export function field(r: Rng, from: V, v: V, men: Fielder[], skill: Side11 = SID
         // One chance at it: harder at full stretch and off a fast ball close in.
         const s = Math.hypot(hit.v[i].x, hit.v[i].y, hit.v[i].z);
         const stretch = Math.max(0, far - 0.4 - run * 0.85) / arm;
-        const hold = 0.97 - 0.35 * stretch - (t < 0.7 ? Math.max(0, s - 20) * 0.022 : 0) - (f.name === 'Keeper' && f.y > -3 ? 0.27 : 0);
+        const hold = 0.97 - 0.35 * stretch - (t < 0.7 ? Math.max(0, s - 20) * 0.022 : 0) - (f.name === 'Keeper' && f.y > -3 ? skill.up ?? 0.27 : 0);
         caught = r() < hold;
         chance = true;
       } else if (Math.hypot(hit.v[i].x, hit.v[i].y) > 24 && far > 0.7) continue; // too quick to stop at a stretch

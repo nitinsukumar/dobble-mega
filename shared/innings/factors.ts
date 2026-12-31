@@ -1,4 +1,4 @@
-import { limited, man, now, type Cricketer, type Match } from './match.ts';
+import { limited, man, now, skyNow, type Cricketer, type Match } from './match.ts';
 
 /** Everything else that tips a ball one way or the other, on top of the pitch, the ball and how good they are. */
 export interface Edges {
@@ -25,7 +25,8 @@ export function edges(m: Match): Edges {
   const p = man(m, i.striker);
   const w = man(m, i.bowler);
   if (!p || !w) return e;
-  const { kind, sky } = m.setup;
+  const { kind } = m.setup;
+  const sky = skyNow(m);
   const b = i.bat.find((x) => x.id === p.id)!;
   const last = i.over;
   const say = (bat: string, bowl = bat) => { e.bat.push(bat); e.bowl.push(bowl); };

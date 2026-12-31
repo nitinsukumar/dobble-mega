@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bestShot, idealStep } from './batting.ts';
 import { menAt } from './field.ts';
+import { tagOf } from './notebook.ts';
 import type { Level } from './nets.ts';
 import { GAMES, MARKS, mark, medalFor, newBat, newBowl, newPuzzle, nextBall, playBall, scoreBat, scoreBowl, send, tally } from './training.ts';
 
@@ -42,9 +43,33 @@ test('the cone can be passed on both sides, by either arm, with every kind of bo
     let [n, all] = [0, 0];
     for (let seed = 1; seed <= 12; seed++) {
       const g = newBowl('swing', 0, style, arm, 1, seed);
-      while (g.go < GAMES.swing.goes) { scoreBowl(g, send(g, { ...g.target, fingers: g.way === 1 ? 'left' : 'right', force: 1, error: 0 })); all++; if (g.log.at(-1)!.runs) n++; }
+      while (g.go < GAMES.swing.goes) { scoreBowl(g, send(g, { ...g.target, fingers: g.way === 1 ? 'left' : 'right', force: 1, error: 0, steady: 0 })); all++; if (g.log.at(-1)!.runs) n++; }
     }
     assert.ok(n / all > 0.75, `${style} ${arm}: ${n} of ${all}`);
+  }
+});
+test('at club level half a second is enough in every bowling drill, and it lands inside the ring that’s drawn', () => {
+  for (const skill of ['length', 'swing', 'yorker'] as const) for (const style of ['fast', 'swing', 'offspin', 'legspin'] as const) for (const error of [-0.24, 0.24]) {
+    let [n, all] = [0, 0];
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = newBowl(skill, 0, style, 1, 1, seed);
+      while (g.go < 6) {
+        const ring = g.marks[0]!;
+        const b = send(g, { ...g.target, fingers: skill === 'swing' ? (g.way === 1 ? 'left' : 'right') : null, force: 1, error, steady: 0 });
+        assert.equal(b.extra, null, `${skill} no-ball`);
+        if (Math.hypot((b.delivery.pitch.x - ring.x) / ring.r, (b.delivery.pitch.y - ring.y) / ring.long!) <= 1) n++;
+        all++;
+        scoreBowl(g, b);
+      }
+    }
+    assert.ok(n / all > 0.95, `${skill} ${style} ${error}: ${n} of ${all}`);
+  }
+});
+test('practising against what gets you out brings plenty of it', () => {
+  for (const [skill, tag] of [['gaps', 'away'], ['gaps', 'in'], ['spin', 'googly'], ['finish', 'yorker'], ['finish', 'slower']] as const) for (const side of [1, -1] as const) {
+    let n = 0;
+    for (let seed = 1; seed <= 15; seed++) { const g = newBat(skill, 1, side, seed, tag); for (let k = 0; k < 6; k++) { if (tagOf(nextBall(g), side) === tag) n++; g.go++; } }
+    assert.ok(n > 40, `${skill} ${tag} ${side}: ${n} of 90`);
   }
 });
 test('a puzzle can be solved, and the usual field scores nothing', () => {

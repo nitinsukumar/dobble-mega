@@ -7,17 +7,19 @@ import { isMuted, setMuted } from './sound.ts';
 
 export interface Line { x: number; y: number; runs: number; out: boolean }
 export interface Call { big: string; tone: 'good' | 'bad' | 'plain'; small: string }
-export const OUT = { bowled: 'Bowled!', lbw: 'LBW!', caught: 'Caught!', 'caught behind': 'Caught behind!', 'run out': 'Run out!' } as const;
+export const OUT = { bowled: 'Bowled!', lbw: 'LBW!', caught: 'Caught!', 'caught behind': 'Caught behind!', 'run out': 'Run out!', stumped: 'Stumped!' } as const;
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const post = (name: string) => (name === 'Bowler' ? 'the bowler' : name === 'Keeper' ? 'the keeper' : name.toLowerCase());
-export function callFor(r: Result, side: Side): Call {
+export function callFor(r: Result & { bye?: 'bye' | 'leg bye'; more?: number; extra?: string | null }, side: Side): Call {
   const c = r.contact;
   const reason = c && c.how !== 'middle' ? why(c.shot, r.delivery, side) : null;
   const when = !c ? '' : c.timing === 'perfect' ? '' : c.timing[0].toUpperCase() + c.timing.slice(1);
   const small = c ? [c.how === 'edge' ? 'Edged' : c.how === 'miss' ? 'Missed' : c.how === 'middle' ? 'Middled it' : '', when, reason ?? ''].filter(Boolean).join('. ') : r.out ? 'You left it alone' : 'Left alone';
   if (r.out === 'run out') return { big: OUT['run out'], tone: 'bad', small: `Short of the crease at the ${r.play!.end ? 'bowler’s' : 'keeper’s'} end${r.runs ? `. ${count(r.runs, 'run')} counted` : ''}` };
   if (r.out) return { big: OUT[r.out], tone: 'bad', small: r.play?.by && r.out === 'caught' ? `${r.play.by.name === 'Bowler' ? 'By the bowler' : `At ${r.play.by.name.toLowerCase()}`}. ${small}` : small };
+  if (r.bye) return { big: r.more === 4 ? `Four ${r.bye}s` : r.bye === 'bye' ? 'A bye' : 'A leg bye', tone: 'plain', small: r.bye === 'bye' ? 'Past everyone' : 'Off the pad' };
+  if (r.extra === 'wide') return { big: r.more === 4 ? 'Wide, and four more' : 'Wide', tone: 'good', small: '' };
   const name = c && c.how !== 'miss' && c.how !== 'edge' ? c.shot.name : '';
   const to = r.runs === 0 && r.play?.by && c?.how !== 'edge' && c?.shot.id !== 'defend' ? `To ${post(r.play.by.name)}` : '';
   const say = [name, small, to].filter(Boolean).join('. ');

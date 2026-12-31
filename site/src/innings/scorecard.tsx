@@ -9,7 +9,7 @@ function Worm({ m }: { m: Match }) {
   const all = m.innings.filter((i) => i.overs.length > 1);
   if (!all.length) return null;
   const most = Math.max(...all.map((i) => i.runs), 1);
-  const long = m.setup.kind === 'test' ? Math.max(...all.map((i) => i.overs.length)) : m.setup.overs;
+  const long = m.setup.kind === 'test' ? Math.max(...all.map((i) => i.overs.length)) : Math.max(...all.map((i) => i.cap ?? m.setup.overs));
   const at = (o: number, r: number) => `${(o / long) * 300 + 30},${120 - (r / most) * 105}`;
   return (
     <figure className="in-worm">
@@ -60,15 +60,16 @@ function Card({ m, i, me }: { m: Match; i: Innings; me: string | null }) {
   );
 }
 export function Scorecard({ m, me }: { m: Match; me: string | null }) {
-  const [at, setAt] = useState(Math.max(0, m.innings.length - 1));
-  const i = m.innings[Math.min(at, m.innings.length - 1)];
-  if (!i) return null;
+  const all = [m, ...(m.extra ?? [])].flatMap((g) => g.innings.map((i) => ({ g, i })));
+  const [at, setAt] = useState(Math.max(0, all.length - 1));
+  const on = all[Math.min(at, all.length - 1)];
+  if (!on) return null;
   return (
     <section className="in-score-sheet" aria-label="Scorecard">
       <div className="in-tabs in-tabs-n" role="tablist">
-        {m.innings.map((x, k) => <button key={k} type="button" role="tab" aria-selected={k === at} onClick={() => setAt(k)}>{team(m, x.side).name}<small>{total(x)}</small></button>)}
+        {all.map(({ g, i: x }, k) => <button key={k} type="button" role="tab" aria-selected={k === at} onClick={() => setAt(k)}>{team(m, x.side).name}<small>{g === m ? '' : 'Super over, '}{total(x)}</small></button>)}
       </div>
-      <Card m={m} i={i} me={me} />
+      <Card m={on.g} i={on.i} me={me} />
       <Worm m={m} />
     </section>
   );

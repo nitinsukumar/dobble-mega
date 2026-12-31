@@ -78,7 +78,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
   const settle = (r: Result, swung: number | null) => {
     g.result = r;
     g.swung = swung;
-    g.runners = r.play?.by && !r.out ? newRunners() : null;
+    g.runners = r.play?.by && !r.out && !r.play.caught ? newRunners() : null;
   };
   /** After the hit: true sends them, false sends them back. */
   const running = (go: boolean) => {
@@ -153,7 +153,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
           const met = r.contact?.v ? r.contact.step : r.step;
           if (step >= met) {
             if (r.contact?.v) cue('bat', () => sounds.bat(r.contact!.how, r.contact!.shot.id === 'defend'));
-            else if (r.out === 'bowled') cue('bat', sounds.wicket);
+            else if (r.out === 'bowled' || r.out === 'stumped') cue('bat', sounds.wicket);
             else if (r.out === 'lbw') cue('bat', sounds.pad);
             if (r.contact) cue('error', () => setBoard((b) => ({ ...b, error: r.contact!.error })));
           }
@@ -190,7 +190,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
             const q = on.query?.(r) ?? null;
             if (q) {
               g.asking = true;
-              setQuery({ ...q, then: () => { q.then(); g.asking = false; setQuery(null); tell(r, line); } });
+              setQuery({ ...q, then: () => { q.then(); g.asking = false; setQuery(null); tell(r, line && { ...line, out: !!r.out }); } });
             } else tell(r, line);
           }
           if (g.told && !g.asking && g.t > g.end) {

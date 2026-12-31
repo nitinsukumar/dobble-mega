@@ -1,6 +1,6 @@
 import type { Style } from './bowling.ts';
 import type { Bowls, Role } from './library.ts';
-import type { Cricketer, Eleven, Kind } from './match.ts';
+import type { Cricketer, Eleven, Kind, Outs } from './match.ts';
 
 /** What the server sends for each player who could be picked. */
 export interface Candidate {
@@ -9,6 +9,8 @@ export interface Candidate {
   /** balls bowled a match, matches that year, usual place in the order */
   load: number; matches: number; place: number | null;
   spin?: number | null; lefts?: number | null;
+  /** how often they've really been bowled, leg before, caught and stumped */
+  outs?: Outs;
 }
 const STYLE: Record<Bowls, Style> = { fast: 'fast', medium: 'swing', offspin: 'offspin', legspin: 'legspin', orthodox: 'offspin', wrist: 'legspin' };
 /** km/h for a quick, or a spinner, of that rating. */
@@ -16,7 +18,7 @@ const PACE: Record<Bowls, (r: number) => number> = { fast: (r) => 128 + r * 0.16
 export function cricketer(c: Candidate): Cricketer {
   const arm = c.arm === 'L' ? -1 : 1;
   const style = c.bowls && (c.load >= 3 || c.bowl >= 40) ? STYLE[c.bowls] : null;
-  return { id: c.id, name: c.name, bat: c.bat, bowl: c.bowl, avg: c.avg, sr: c.sr, bavg: c.bavg, econ: c.econ, hand: c.hand === 'L' ? -1 : 1, arm, style, pace: Math.round(PACE[c.bowls ?? 'medium'](c.bowl)), role: c.role, ...(c.spin ? { spin: c.spin } : {}), ...(c.lefts ? { lefts: c.lefts } : {}) };
+  return { id: c.id, name: c.name, bat: c.bat, bowl: c.bowl, avg: c.avg, sr: c.sr, bavg: c.bavg, econ: c.econ, hand: c.hand === 'L' ? -1 : 1, arm, style, pace: Math.round(PACE[c.bowls ?? 'medium'](c.bowl)), role: c.role, ...(c.spin ? { spin: c.spin } : {}), ...(c.lefts ? { lefts: c.lefts } : {}), ...(c.outs ? { outs: c.outs } : {}) };
 }
 /** How much a captain wants them, for the job: their skill, and whether they were a regular. */
 const regular = (c: Candidate, most: number) => (Math.min(1, c.matches / Math.max(1, most * 0.6)) - 1) * 14;
@@ -54,6 +56,13 @@ export function pickEleven(name: string, squad: Candidate[], kind: Kind, turning
   const players = eleven.map(cricketer);
   const captain = [...eleven].sort((a, b) => b.matches + b.bat * 0.1 - a.matches - a.bat * 0.1)[0]?.id ?? '';
   return { name, players, captain, keeper: gloves?.id ?? players[0]?.id ?? '' };
+}
+
+/** Five named substitutes, home players only: two or three who bowl and the best of the rest with the bat. */
+export function benchOf(e: Eleven, squad: Candidate[], land: string): Cricketer[] {
+  const left = squad.filter((c) => c.country === land && !e.players.some((p) => p.id === c.id));
+  const bowls = left.filter((c) => c.bowls && c.role !== 'keeper').sort((a, b) => b.bowl - a.bowl).slice(0, 3);
+  return [...bowls, ...left.filter((c) => !bowls.includes(c)).sort((a, b) => b.bat - a.bat)].slice(0, 5).map(cricketer);
 }
 
 const FIRST: Record<string, string[]> = {

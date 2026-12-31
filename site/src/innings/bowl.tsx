@@ -4,7 +4,7 @@ import { BALLS, ballName, GRIPS, gripOf, overstep, REACH, type Aim, type Ball, t
 import { chanceFrom, grab, HANDS, type Chance, type Grab } from '../../../shared/innings/catching.ts';
 import { advance, along, newRunners, runFor, type Runners } from '../../../shared/innings/running.ts';
 import { takeOrDrop, yours, type Bowled } from '../../../shared/innings/spell.ts';
-import { amiss, patch, settle, planNow, plansFor, targetOf, weakness, WEAK_SAYS, moveOn, type Plan, type Target, type Work } from '../../../shared/innings/plans.ts';
+import { amiss, patch, settle, planNow, plansFor, targetOf, FIELD_SAYS, WEAK_SAYS, moveOn, type Plan, type Target, type Way, type Work } from '../../../shared/innings/plans.ts';
 import type { Side } from '../../../shared/innings/batting.ts';
 import type { Fielder } from '../../../shared/innings/field.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
@@ -20,7 +20,8 @@ const RING_AT = -0.2;
 export const BOWL_HOW = [
   ['Hold and slide', 'Starts the run-up and moves the mark to where the ball will land.'],
   ['Let go', 'As the ring closes on the mark. Early goes full, late drags short.'],
-  ['Follow the plan', 'Land each ball in the yellow ring, with the flick that’s lit up. The last one is your wicket ball. Batters get out in different ways, so the plan that suits them works best. You can always bowl something else.'],
+  ['Follow the plan', 'Land each ball in the yellow ring, with the flick that’s lit up. The last one is your wicket ball. You can always bowl something else.'],
+  ['Work them out', 'Every batter has one way they tend to get out. Try different plans until you find it. A plan they’ve already seen works less well.'],
   ['Flick as you let go', 'Bowls something different: swing, turn, a bouncer or a slower ball.'],
   ['A skied hit', 'Is yours to catch. Slide your hands under it and let go as it arrives.'],
 ] as const;
@@ -40,22 +41,33 @@ export interface Attack {
   /** is this chance yours to take? Any skied hit is, unless said */
   mine?(b: Bowled): boolean;
   query?(b: Bowled): Query | null;
+  /** how much more forgiving your hands are, once you've trained them */
+  soft?: number;
+  /** something worth saying before anything else, once */
+  news?(): string;
+  /** puts the field where a plan wants it; `on` when it's there already */
+  field?: { on(p: Plan): boolean; set(p: Plan): void };
   /** plans for getting this batter out, if there are any to be had */
   plans?: Plans;
   /** lets the rest of the over go by */
   skip?(): void;
   score(): { big: ReactNode; small: ReactNode; about: string; last: { runs: number; out: boolean; extra?: string | null }[]; under?: ReactNode };
 }
-export interface Plans { list(): Plan[]; now(): Plan | null; target(): Target | null; work: Work; pick(id: string): void; weak(): { way: Plan['way']; say: string } }
+export interface Plans { list(): Plan[]; now(): Plan | null; target(): Target | null; work: Work; pick(id: string): void; /** how they get out, once you know */ weak(): { way: Way; say: string } | null; /** have they seen this one today? */ stale(p: Plan): boolean }
+/** Whoever's batting, and what you know about them. */
+export interface Reading { who(): string; weak(): Way; known?(): boolean; used?(plan: string): number; /** no bouncers left this over */ spent?(): boolean; skills?: Record<string, number> }
 /** Everything the bowling screen needs to work on whoever `who` says is batting. */
-export function plansOf(work: Work, bowler: Bowler, side: Side, who: () => string, skills?: Record<string, number>): Plans {
-  const list = () => plansFor(bowler, side, who(), skills);
+export function plansOf(work: Work, bowler: Bowler, side: Side, on: Reading): Plans {
+  const known = () => on.known?.() ?? true;
+  const { who } = on;
+  const list = () => plansFor(bowler, side, known() ? on.weak() : null, on.skills);
   const now = () => planNow(work, list(), who());
   return {
     work, list, now,
-    target: () => { const p = now(); return p && targetOf(p, work.step, bowler, side); },
+    target: () => { const p = now(); return p && targetOf(p, work.step, bowler, side, on.spent?.()); },
     pick: (id) => { if (now()?.id !== id) Object.assign(work, { id, step: 0 }); },
-    weak: () => { const way = weakness(who(), bowler.spin); return { way, say: WEAK_SAYS[way] }; },
+    weak: () => (known() ? { way: on.weak(), say: WEAK_SAYS[on.weak()] } : null),
+    stale: (p) => (on.used?.(p.id) ?? 0) > 0,
   };
 }
 interface State {
@@ -80,10 +92,12 @@ function say(b: Bowled, how: Grab | null, side: Side): Call {
   const c = b.contact;
   const ball = ballName(b.delivery.ball, b.delivery.bowler, side);
   if (b.out) return { big: OUT[b.out], tone: 'good', small: how === 'held' ? 'You held it' : b.out === 'caught' ? `At ${b.play!.by!.name.toLowerCase()}` : b.out === 'bowled' && c ? 'Through the gate' : ball };
-  if (b.extra === 'no-ball') return { big: 'No-ball', tone: 'bad', small: `You overstepped${b.runs ? `, and they took ${b.runs}` : ''}` };
-  if (b.extra === 'wide') return { big: 'Wide', tone: 'bad', small: 'Too far from the bat' };
+  if (b.extra === 'no-ball') return { big: 'No-ball', tone: 'bad', small: `${(b as { high?: boolean }).high ? 'One bouncer too many this over' : 'You overstepped'}${b.runs ? `, and they took ${b.runs}` : ''}` };
+  const { bye, more } = b as { bye?: 'bye' | 'leg bye'; more?: number };
+  if (b.extra === 'wide') return { big: 'Wide', tone: 'bad', small: more ? 'And it ran away for four' : 'Too far from the bat' };
+  if (bye) return { big: more === 4 ? `Four ${bye}s` : bye === 'bye' ? 'A bye' : 'A leg bye', tone: 'plain', small: 'Not against your name' };
   if (how) return { big: 'Dropped', tone: 'bad', small: how === 'missed' ? 'You weren’t under it' : 'You let go at the wrong moment' };
-  const small = !c ? 'Left alone' : c.how === 'miss' ? 'Beat the bat' : c.how === 'edge' ? 'Found the edge' : c.shot.id === 'defend' ? 'Blocked' : c.shot.name;
+  const small = b.play?.chance && b.play.by?.name === 'Keeper' ? 'Edged, and the keeper put it down' : !c ? 'Left alone' : c.how === 'miss' ? 'Beat the bat' : c.how === 'edge' ? 'Found the edge' : c.shot.id === 'defend' ? 'Blocked' : c.shot.name;
   if (b.runs === 6) return { big: 'Six', tone: 'bad', small };
   if (b.play?.hit.rope != null && !b.play.by) return { big: 'Four', tone: 'bad', small };
   return { big: b.runs ? count(b.runs, 'run') : 'Dot ball', tone: 'plain', small };
@@ -109,8 +123,8 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
   const long = bowler.spin ? RUN.spin : RUN.fast;
 
   const plans = on.plans;
-  /** Bowling to a plan at club level gives half a second to let go in, so the ring closes a little sooner to fit it. */
-  const easy = !!plans && on.level === 0;
+  /** Club level gives half a second to let go in, so the ring closes a little sooner to fit it. */
+  const easy = on.level === 0;
   const ringAt = easy ? -0.3 : RING_AT;
   /** Lights up where the next ball should land. At the easiest level the mark starts there too. */
   const light = (spot?: { x: number; y: number }) => {
@@ -147,7 +161,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       setBoard((b) => ({ ...b, hint: 'Keep holding until the ring closes on the mark.' }));
       return;
     }
-    s.sent = { ...s.aim, fingers, force, error, ...(plans && { steady: on.level }) };
+    s.sent = { ...s.aim, fingers, force, error, steady: on.level };
   };
 
   useEffect(() => {
@@ -180,7 +194,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       if (plans) moveOn(plans.work, aimed, b.landed ?? 0);
       on.book(b, line);
       if (b.out || b.runs >= 4) sounds.crowd(!!b.out);
-      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: aimed && !b.out && b.extra !== 'no-ball' && (b.runs < 4 || !b.landed) ? follow(aimed, b.landed ?? 0, () => amiss(aimed, s.sent!, b.delivery, bowler, on.level)) : on.hint() });
+      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: on.news?.() || (aimed && !b.out && b.extra !== 'no-ball' && (b.runs < 4 || !b.landed) ? follow(aimed, b.landed ?? 0, () => amiss(aimed, s.sent!, b.delivery, bowler, on.level)) : on.hint()) });
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -193,7 +207,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
         if (!bowler.spin && n > s.steps) sounds.step();
         s.steps = n;
         if (s.t >= 0) {
-          s.sent ??= { ...s.aim, fingers: null, force: 0, error: overstep(plans ? on.level : undefined) + 0.03, ...(plans && { steady: on.level }) };
+          s.sent ??= { ...s.aim, fingers: null, force: 0, error: overstep(on.level) + 0.03, steady: on.level };
           s.ball = on.deliver(s.sent);
           if (yours(s.ball) && (on.mine?.(s.ball) ?? true)) {
             const p = s.ball.play!;
@@ -219,7 +233,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
         if (step >= b.step - (b.contact ? 44 : 60)) shown = b;
         if (step >= b.step) {
           if (b.contact?.v) cue('bat', () => sounds.bat(b.contact!.how, b.contact!.shot.id === 'defend'));
-          else if (b.out === 'bowled') cue('bat', sounds.wicket);
+          else if (b.out === 'bowled' || b.out === 'stumped') cue('bat', sounds.wicket);
           else if (b.out === 'lbw') cue('bat', sounds.pad);
         }
         const p = b.play;
@@ -234,7 +248,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
               cue('hands', () => { view.cut = true; setBoard((x) => ({ ...x, hint: 'Yours! Get your hands under it. Let go as it arrives.' })); });
               if (since < p.step / HZ + 1) grabbing = { c: s.chance, hands: s.hands, t: since, how: s.how, who: p.by!.name };
             }
-            if (!s.how && since > p.step / HZ + HANDS[on.level].late) decide(null);
+            if (!s.how && since > p.step / HZ + HANDS[on.level].late * (on.soft ?? 1)) decide(null);
           }
           if (p.by && !(s.chance && !s.how)) {
             if (since * HZ >= p.step) cue('take', () => (p.caught ? sounds.gloves() : undefined));
@@ -285,7 +299,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
 
   const decide = (error: number | null) => {
     if (!s.chance || s.how || !s.ball) return;
-    s.how = grab(s.chance, s.hands, error, on.level);
+    s.how = grab(s.chance, s.hands, error, on.level, on.soft);
     takeOrDrop(s.ball, s.how === 'held');
     if (s.how !== 'missed') sounds.gloves();
   };
@@ -385,7 +399,9 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
   const score = on.score();
   const plan = plans?.now() ?? null;
   const target = plans?.target() ?? null;
-  const weak = plans?.weak().way;
+  const weak = plans?.weak()?.way;
+  const fits = plan && on.field?.on(plan);
+  const [, again] = useState(0);
   const grips = (
             <ul className="in-grips" aria-label="Flick as you let go">
               {(['left', 'up', 'down', 'right'] as const).map((k) => <li key={k} className={on.beyond?.(gripOf(bowler, k)) ? 'in-unlearnt' : ''}><i className={`in-way in-way-${k}`} aria-label={`Flick ${k}`} />{name(k)}{on.beyond?.(gripOf(bowler, k)) && <svg viewBox="0 0 24 24" role="img" aria-label="not learnt yet"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" /></svg>}</li>)}
@@ -417,9 +433,10 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
               <div className="in-plan">
                 <div className="in-plans" role="group" aria-label="Your plan">
                   {plans.list().map((p) => (
-                    <button key={p.id} type="button" aria-pressed={p.id === plan.id} disabled={s.phase !== 'ready'} onClick={() => { plans.pick(p.id); light(); setBoard((b) => ({ ...b, hint: '' })); }}>{p.name}{p.way === weak && <small>Suits them</small>}</button>
+                    <button key={p.id} type="button" aria-pressed={p.id === plan.id} disabled={s.phase !== 'ready'} onClick={() => { plans.pick(p.id); light(); setBoard((b) => ({ ...b, hint: '' })); }}>{p.name}{plans.stale(p) ? <small>Seen it</small> : p.way === weak && <small>Suits them</small>}</button>
                   ))}
                 </div>
+                {on.field && s.phase === 'ready' && <button type="button" className="in-skip" disabled={!!fits} onClick={() => { on.field!.set(plan); again((n) => n + 1); }}>{fits ? `Field set: ${FIELD_SAYS[plan.way]}` : `Set the field: ${FIELD_SAYS[plan.way]}`}</button>}
                 <p className={target.last ? 'in-last' : ''}><b>{target.last ? 'Wicket ball' : `Ball ${plans.work.step + 1} of ${plan.steps.length}`}</b> {target.say}</p>
                 <p className="in-flick">{target.fingers ? <><i className={`in-way in-way-${target.fingers}`} aria-hidden />Flick {target.fingers} as you let go: {target.ball.toLowerCase()}</> : 'Just let go, no flick'}</p>
               </div>

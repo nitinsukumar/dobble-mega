@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FIRST_YEAR, FORMAT_NAME, FORMATS, LAST_YEAR, type Format, type GroundRow, type TeamRow } from '../../../shared/innings/library.ts';
 import { cricketer, pickEleven, powerOf, type Candidate } from '../../../shared/innings/eleven.ts';
-import { KIND, newMatch, type Eleven, type Sky } from '../../../shared/innings/match.ts';
+import { lawsFor, type Laws } from '../../../shared/innings/laws.ts';
+import { newMatch, type Eleven, type Sky } from '../../../shared/innings/match.ts';
 import type { PitchName } from '../../../shared/innings/flight.ts';
 import { LEVELS, type Level } from '../../../shared/innings/nets.ts';
 import { SEAT, WAYS, type Way } from '../../../shared/innings/seat.ts';
-import { Pick } from './bits.tsx';
+import { count, Pick } from './bits.tsx';
 import { ask, useLibrary } from './load.ts';
 import { newKeep, type Keep } from './match.tsx';
 
@@ -73,6 +74,8 @@ const saved = (): Want => {
   }
 };
 /** One match: any two sides, from any two years, anywhere. */
+/** The rules of that year, in a line. */
+const rulesOf = (l: Laws, kind: Format, year: number) => `${[`${year} rules: ${l.reviews ? `${count(l.reviews, 'review')} an innings` : 'no reviews'}`, ...(kind === 'test' ? [] : [l.free === 'none' ? 'no free hits' : 'free hits', l.tie === 'tie' ? 'a tie stays a tie' : l.tie === 'bowl-out' ? 'a tie goes to a bowl-out' : 'a tie goes to a super over'])].join(', ')}.`;
 export function MatchSetup({ onStart, onLeave }: { onStart: (k: Keep, name: string) => void; onLeave: () => void }) {
   const [w, setW] = useState(saved);
   const set = (p: Partial<Want>) => setW((x) => ({ ...x, ...p }));
@@ -119,7 +122,7 @@ export function MatchSetup({ onStart, onLeave }: { onStart: (k: Keep, name: stri
     const g = grounds.find((x) => x.name === w.ground);
     const home = g?.home === w.teams[0] ? 0 : g?.home === w.teams[1] ? 1 : null;
     const test = w.format === 'test';
-    const m = newMatch({ kind: w.format, overs: test ? 90 : w.length, days: test ? w.length : 1, year: Math.max(...w.years), teams: [ours, theirs], ground: w.ground, pitch: w.pitch, sky: w.sky, home, seed: Math.floor(Math.random() * 2 ** 31) });
+    const m = newMatch({ kind: w.format, overs: test ? 90 : w.length, days: test ? w.length : 1, year: Math.max(...w.years), teams: [ours, theirs], ground: w.ground, pitch: w.pitch, sky: w.sky, home, star: me, seed: Math.floor(Math.random() * 2 ** 31) });
     onStart(newKeep(m, { ...SEAT, side: 0, me, way: w.way, difficulty: w.level, calls: w.calls, captain: true, ask: w.way === 'all' }), `${names[0]} v ${names[1]}`.slice(0, 40));
   };
   if (squads) {
@@ -162,7 +165,7 @@ export function MatchSetup({ onStart, onLeave }: { onStart: (k: Keep, name: stri
       </div>
       <Pick label="Pitch" value={w.pitch} onPick={(pitch) => set({ pitch })} options={[{ id: 'true', name: 'Flat', about: 'Good for batting.' }, { id: 'lively', name: 'Green', about: 'Bounce and movement for the quicks.' }, { id: 'turning', name: 'Dusty', about: 'Turns, and more as it wears.' }]} />
       <Pick label="Weather" value={w.sky} onPick={(sky) => set({ sky })} options={[{ id: 'sun', name: 'Sunny' }, { id: 'cloud', name: 'Cloudy', about: 'The ball swings, and it might rain.' }, { id: 'night', name: 'Under lights', about: 'Dew makes the second innings easier to bat in.' }]} />
-      <p className="in-note">{KIND[w.format].reviews} reviews a side from 2009 on. Before that, the umpire’s word is final.</p>
+      <p className="in-note">{rulesOf(lawsFor({ kind: w.format, year: Math.max(...w.years) }), w.format, Math.max(...w.years))}</p>
     </div>
   );
 }

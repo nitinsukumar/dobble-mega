@@ -247,3 +247,7 @@ body.innings { margin: 0; background: #12331f; color: #fff; font-family: 'Figtre
 .in-skip { justify-self: center; min-height: 44px; padding: 0 14px; border: 0; background: none; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; text-decoration: underline; text-underline-offset: 4px; pointer-events: auto; cursor: pointer; }
 .in-sure { align-items: center; } .in-sure i { display: block; width: 74px; height: 7px; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / 0.25); } .in-sure b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 0.3s; }
 .in-high { color: #6dea8a; } .in-high b { background: #6dea8a; }
+
+.in-does { display: grid; gap: 8px; } .in-does h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+.in-does dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; } .in-does dt { font-size: 15px; color: #cfe3d4; } .in-does dd { margin: 0; font-size: 26px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.in-book { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.4; } .in-book li { display: grid; padding: 9px 0; border-top: 1px solid rgb(255 255 255 / 0.12); } .in-book span { color: #cfe3d4; }

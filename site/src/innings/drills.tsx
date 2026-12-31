@@ -40,7 +40,7 @@ function stroke(c: Chance): Result {
   return { delivery: null as never, play: null, runs: 0, out: null, step: 0, contact: { shot, step: 0, at: c.hit.at[0], timing: 'late', error: 0, fit: 0.5, how: 'edge', v: c.task === 'slip' ? { x: 14, y: 14, z: 0 } : v, loft: c.task === 'high' } };
 }
 
-export function Drill({ view, task, level, seed, goes = GOES, onDone }: { view: View; task: Task; level: Level; seed: number; goes?: number; onDone: (good: number, goes: number) => void }) {
+export function Drill({ view, task, level, seed, goes = GOES, soft = 1, onDone }: { view: View; task: Task; level: Level; seed: number; goes?: number; /** how much more forgiving your hands are, once you've trained them */ soft?: number; onDone: (good: number, goes: number) => void }) {
   const make = (s: State) => {
     s.t = -READY;
     s.how = s.thrown = s.shied = null;
@@ -86,8 +86,8 @@ export function Drill({ view, task, level, seed, goes = GOES, onDone }: { view: 
       const error = s.t - late - s.c.step / HZ;
       // A thumb lifted long before the ball comes is just settling.
       if (s.how || error < -0.4) return;
-      s.how = grab(s.c, s.hands, error, level);
-      const when = Math.abs(error) <= HANDS[level].late ? '' : error < 0 ? 'Closed too soon' : 'Closed too late';
+      s.how = grab(s.c, s.hands, error, level, soft);
+      const when = Math.abs(error) <= HANDS[level].late * soft ? '' : error < 0 ? 'Closed too soon' : 'Closed too late';
       s.cues.add('decided');
       pending.current = { good: s.how === 'held', error, call: s.how === 'held' ? { big: 'Held!', tone: 'good', small: task === 'slip' ? 'Clean take' : 'Safe as houses' } : { big: s.how === 'dropped' ? 'Dropped' : 'Missed', tone: 'bad', small: when || 'Hands in the wrong place' } };
     } else if (s.y && s.thrown === null && s.t > 0) {
@@ -115,8 +115,8 @@ export function Drill({ view, task, level, seed, goes = GOES, onDone }: { view: 
       if (s.c) {
         const at = s.c.step / HZ;
         if (s.t >= 0) cue('bat', () => sounds.bat(task === 'slip' ? 'edge' : 'middle', false));
-        if (!s.how && s.t > at + HANDS[level].late) {
-          s.how = grab(s.c, s.hands, null, level);
+        if (!s.how && s.t > at + HANDS[level].late * soft) {
+          s.how = grab(s.c, s.hands, null, level, soft);
           pending.current = { good: false, error: null, call: { big: s.how === 'missed' ? 'Missed' : 'Dropped', tone: 'bad', small: s.how === 'missed' ? 'Hands in the wrong place' : 'Let go as it arrives' } };
         }
         if (s.how && s.t >= at && !s.end && pending.current) {

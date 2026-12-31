@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Candidate } from './eleven.ts';
 import type { Format, Role } from './library.ts';
-import { answer, auction, buildMatch, candidate, finish, freeDays, hire, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
+import { answer, auction, buildMatch, candidate, finish, freeDays, hire, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, netRate, settle, standings, suggest, trouble, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
 import { playOut } from './simulate.ts';
 import type { SeasonPack, Side } from './world.ts';
 
@@ -185,4 +185,95 @@ test('world rankings: nobody until capped, then placed among the real best, and 
   assert.deepEqual(r.table.map((x) => x.at), [90, 70, mine, 10]);
   c.best.odi.bat = [top(90), top(80)];
   assert.equal(ranking(c, 'odi', 'bat')!.at, null, 'outside the list');
+});
+
+/** A competition of your state's, played down to the last group game. */
+const upTo = (format: Format, stage: 'semi' | 'final') => {
+  const c = make();
+  openYear(c, pack(2012));
+  c.year = 2012;
+  const comp = c.comps.find((x) => x.level === 'club' && x.format === format)!;
+  comp.picked = true;
+  let f;
+  while ((f = c.diary.find((x) => x.comp === comp.id && x.state === 'open')) && f.stage !== stage) { f.state = 'played'; settle(c, f, 'won', { lead: 'us' }); }
+  return { c, comp, f: f! };
+};
+test('a drawn knock-out goes to whoever led on first innings, or else to whoever finished higher', () => {
+  for (const [lead, wins] of [['us', true], ['them', false], [null, true]] as const) {
+    const { c, comp, f } = upTo('test', 'semi');
+    f.state = 'played';
+    const told = settle(c, f, 'drawn', { lead });
+    const on = c.diary.some((x) => x.comp === comp.id && x.stage === 'final');
+    assert.equal(on, wins, `${lead}`);
+    assert.match(told!, lead ? /first-innings lead/ : /finished higher/);
+  }
+  const { c, comp, f } = upTo('test', 'final');
+  f.state = 'played';
+  settle(c, f, 'drawn', { lead: 'us' });
+  assert.equal(comp.over, 'Mumbai');
+});
+test('first-class points: six to win, one more for a thrashing, three for a lead, one for trailing', () => {
+  const c = make();
+  openYear(c, pack(2012));
+  const comp = c.comps.find((x) => x.level === 'club' && x.format === 'test')!;
+  const f = c.diary.find((x) => x.comp === comp.id)!;
+  const pts = (res: 'won' | 'lost' | 'drawn', how: object) => { comp.pts[f.us] = comp.pts[f.them] = 0; f.state = 'open'; settle(c, f, res, how); return [comp.pts[f.us], comp.pts[f.them]]; };
+  assert.deepEqual(pts('won', { big: true }), [7, 0]);
+  assert.deepEqual(pts('lost', {}), [0, 6]);
+  assert.deepEqual(pts('drawn', { lead: 'us' }), [3, 1]);
+  assert.deepEqual(pts('drawn', { lead: 'them' }), [1, 3]);
+  assert.deepEqual(pts('drawn', { lead: null }), [1, 1]);
+});
+test('level on points, the better net run rate goes above', () => {
+  const c = make();
+  openYear(c, pack(2012));
+  const comp = c.comps.find((x) => x.level === 'club' && x.format === 't20')!;
+  const [a, b] = comp.sides as [string, string];
+  comp.pts[a] = comp.pts[b] = 50;
+  comp.power[a] = 90;
+  comp.rate![a] = [150, 120, 160, 120];
+  comp.rate![b] = [160, 120, 150, 120];
+  assert.deepEqual(standings(comp).slice(0, 2), [b, a]);
+  assert.equal(netRate(comp, b), 0.5);
+  for (const g of c.diary.filter((x) => x.comp === comp.id)) skip(c, g, 'rested');
+  for (const s of comp.sides) assert.ok(comp.rate![s]![1] > 0, 'every side has a run rate');
+});
+test('a career from before all this opens, finishes its competitions and starts new ones', () => {
+  const c = make();
+  openYear(c, pack(2008));
+  for (const x of c.comps) delete x.rate;
+  delete c.book; delete c.eye;
+  const d = JSON.parse(JSON.stringify(c)) as Career;
+  for (let i = 0; i < 8; i++) play(d);
+  while (nextFixture(d)) skip(d, nextFixture(d)!, 'rested');
+  turnYear(d);
+  assert.ok(d.comps.filter((x) => x.level === 'club').every((x) => x.over));
+  openYear(d, pack(2009));
+  assert.ok(d.comps.every((x) => x.rate));
+});
+test('your country’s matches come with a scouting report, and your notes come back next time', () => {
+  const c = make({ start: 'tour', leads: { country: true } });
+  openYear(c, pack(2008));
+  const f = c.diary.find((x) => x.level === 'country')!;
+  const go = () => buildMatch(c, f, [candidate(c, f.format), ...squad('India', 60)], squad(f.them, 60)).match;
+  const m = go();
+  assert.ok(Object.values(m.book!).filter((p) => p.pace!.length === 3).length === 5);
+  c.book = { [`${f.them}2`]: { pace: ['nick'] } };
+  c.eye = { outs: ['short', 'short', 'in'] };
+  const n = go();
+  assert.ok(n.eyes!.me);
+  assert.equal(f.stage !== 'group' || f.level === 'country', true);
+  assert.deepEqual(trouble(c)[0], { tag: 'short', times: 2, skill: 'short' });
+});
+test('the drill suggested is the one for what’s getting you out, and otherwise one that does some good', () => {
+  const c = make();
+  openYear(c, pack(2008));
+  assert.ok(suggest(c)!.why);
+  assert.ok(['gaps', 'short', 'spin', 'power', 'finish'].includes(suggest(c)!.skill), 'a batter is sent to bat');
+  c.eye = { outs: ['googly', 'in', 'googly'] };
+  assert.equal(suggest(c)!.skill, 'spin');
+  assert.equal(suggest(c)!.against, 'googly');
+  const b = make({ me: me({ role: 'bowler', bowls: 'fast', nat: { bat: 12, bowl: 46 } }) });
+  openYear(b, pack(2008));
+  assert.equal(suggest(b)!.skill, 'yorker');
 });

@@ -65,9 +65,9 @@ export function chanceFrom(hit: Hit, step: number, from: V): Chance {
 
 export type Grab = 'held' | 'dropped' | 'missed';
 /** `error` is seconds from the ball arriving to the hands closing: early is negative, null if they never closed. */
-export function grab(c: Pick<Chance, 'u' | 'z'>, hands: { u: number; z: number }, error: number | null, level: 0 | 1 | 2): Grab {
+export function grab(c: Pick<Chance, 'u' | 'z'>, hands: { u: number; z: number }, error: number | null, level: 0 | 1 | 2, soft = 1): Grab {
   const off = Math.hypot(hands.u - c.u, hands.z - c.z);
-  const h = HANDS[level];
+  const h = { reach: HANDS[level].reach * soft, late: HANDS[level].late * soft };
   if (off > h.reach * 1.7) return 'missed';
   if (error === null || Math.abs(error) > h.late || off > h.reach) return 'dropped';
   return 'held';

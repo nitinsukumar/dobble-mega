@@ -1,6 +1,6 @@
 import { bestBowler, computerField, decide } from './simulate.ts';
 import { matters } from './middle.ts';
-import { giveBall, need, now, team, type Match, type Need } from './match.ts';
+import { giveBall, live, need, now, team, type Match, type Need } from './match.ts';
 import type { Level } from './nets.ts';
 
 export type Way = 'all' | 'part' | 'key';
@@ -26,7 +26,8 @@ export const SEAT: Seat = { side: 0, me: '', way: 'part', difficulty: 0, calls: 
 
 export type Turn = 'bat' | 'bowl' | 'watch' | 'toss' | 'bowler' | 'follow-on' | 'break' | 'end';
 /** What happens next, and whether it's up to you. */
-export function turn(m: Match, s: Seat): Turn {
+export function turn(whole: Match, s: Seat): Turn {
+  const m = live(whole);
   const n: Need = need(m);
   const i = now(m);
   if (n.what === 'done') return 'end';
@@ -43,7 +44,8 @@ export function turn(m: Match, s: Seat): Turn {
   return batting ? 'bat' : 'bowl';
 }
 /** Settles whatever isn't yours to settle. Your own field stays as you set it. */
-export function settleFor(m: Match, s: Seat) {
+export function settleFor(whole: Match, s: Seat) {
+  const m = live(whole);
   const n = need(m);
   if (n.what === 'bowler' && s.captain && n.side === s.side) {
     if (!s.ownField) computerField(m);
@@ -57,5 +59,5 @@ export function lineOf(m: Match, id: string) {
   const bowl = m.innings.flatMap((i) => i.bowl.filter((b) => b.id === id));
   return { bat, bowl };
 }
-export const isIn = (m: Match, id: string) => { const i = now(m); return !!i && !i.why && (i.striker === id || i.partner === id); };
+export const isIn = (m: Match, id: string) => { const i = now(live(m)); return !!i && !i.why && (i.striker === id || i.partner === id); };
 export const sideOf = (m: Match, id: string): 0 | 1 => (team(m, 0).players.some((p) => p.id === id) ? 0 : 1);

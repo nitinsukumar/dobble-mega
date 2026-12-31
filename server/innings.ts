@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Db } from './db.ts';
+import type { Outs } from '../shared/innings/match.ts';
 import { fill, hash, pickEleven, powerOf, type Candidate } from '../shared/innings/eleven.ts';
 import { BUILT, LANDS, NATIONS, isNation, secondString, type Best, type League, type Nation, type Power, type Top, type SeasonPack, type Side, type Tour } from '../shared/innings/world.ts';
 import { complete, job, type Famous, type FamousGame, type FamousRow } from '../shared/innings/famous.ts';
@@ -137,8 +138,17 @@ export function registerInnings(app: FastifyInstance, db: Db, opts: InningsOptio
       const COLUMNS = 'p.id, p.name, p.country, p.role, p.hand, p.arm, p.bowls, r.bat, r.bowl, r.avg, r.sr, r.bavg, r.econ, r.load';
       const most = { test: 260, odi: 60, t20: 24 };
       /** Who's better against what, for the few it's worth knowing about. */
-      const better = new Map<string, { spin: number; lefts: number }>();
+      const better = new Map<string, { spin?: number; lefts?: number; outs?: Outs }>();
       if (lib && all('SELECT 1 FROM sqlite_master WHERE name = ?', 'edge').length) for (const r of all<{ player: string; spin: number; lefts: number }>('SELECT player, spin, lefts FROM edge')) better.set(r.player, { spin: r.spin, lefts: r.lefts });
+      /** And how they've really been getting out, in every format together: bowled, leg before, caught, stumped. */
+      const HOW: Record<string, number> = { bowled: 0, lbw: 1, caught: 2, 'caught and bowled': 2, stumped: 3 };
+      if (lib) for (const r of all<{ player: string; what: string; n: number }>("SELECT player, what, SUM(outs) AS n FROM split WHERE side = 'out' GROUP BY player, what")) {
+        const k = HOW[r.what];
+        if (k === undefined || !r.n) continue;
+        const b = better.get(r.player) ?? {};
+        (b.outs ??= [0, 0, 0, 0])[k]! += r.n;
+        better.set(r.player, b);
+      }
       const sides = new Map<string, Candidate[]>();
       /** The same squads are asked for again and again, so the last few hundred are kept. */
       const candidates = (team: string, y: number, f: Format): Candidate[] => {

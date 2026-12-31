@@ -16,12 +16,14 @@ function library(): string {
     create table season(player text, year int, format text, level text, matches int, innings int, outs int, runs int, balls int, fours int, sixes int, bowled int, cost int, wickets int, fives int, caught int, stumped int);
     create table split(player text, format text, side text, what text, balls int, runs int, outs int, dots int);
     create table squad(team text, level text, year int, format text, player text, matches int, sure int);
+    create table place(player text, format text, place real);
     create table about(key text, value text);
     insert into about values ('matches', '2'), ('upto', '2026-12-21');
     insert into player values ('a', 'Ada Opener', 'ada opener', null, '1990-01-01', 'Northland', null, 'L', null, null, 'batter', 180, 2010, 2020, 2010, 90, 'both', '{}', '[]');
     insert into player values ('b', 'Bo Quick', 'bo quick', null, '1991-01-01', 'Southland', null, 'R', 'R', 'fast', 'bowler', null, 2011, 2020, 2011, 80, 'both', '{}', '[]');
     insert into rating values ('a', 2015, 'odi', 90, 5, 50, 95, 40, 6, 0, 0), ('b', 2015, 'odi', 12, 80, 9, 70, 24, 4.5, 0, 55);
     insert into season values ('a', 2015, 'odi', 'international', 2, 2, 1, 120, 110, 9, 2, 0, 0, 0, 0, 1, 0);
+    insert into split values ('a', 'odi', 'out', 'bowled', 0, 0, 6, 0), ('a', 'test', 'out', 'bowled', 0, 0, 3, 0), ('a', 'odi', 'out', 'caught and bowled', 0, 0, 1, 0), ('a', 'odi', 'out', 'caught', 0, 0, 4, 0), ('a', 'odi', 'out', 'run out', 0, 0, 2, 0);
     insert into squad values ('Northland', 'international', 2015, 'odi', 'a', 2, 1);`);
   d.close();
   return file;
@@ -120,7 +122,7 @@ test('famous matches: listed with your best stars, sent with everyone who played
   const d = new DatabaseSync(file);
   const ids = (k: string) => Array.from({ length: 11 }, (_, n) => (k === 'a' && !n ? 'a' : `${k}${n}`));
   const f = { id: 'one', title: 'A close one', year: 2015, day: '2015-01-01', kind: 'odi', overs: 50, event: '', stage: '', ground: 'Here', pitch: 'true', sky: 'sun', side: 0, me: 'a', goal: 'win', real: '', did: '', left: 0, toss: { won: 0, chose: 'bat' }, teams: [{ name: 'Northland', ids: ids('a') }, { name: 'Southland', ids: ids('b') }], innings: [] };
-  d.exec('create table place(player text, format text, place real); create table famous(id text primary key, place int, data text); create table edge(player text primary key, spin real, lefts real); insert into edge values (\'a\', 0.5, 0);');
+  d.exec('create table famous(id text primary key, place int, data text); create table edge(player text primary key, spin real, lefts real); insert into edge values (\'a\', 0.5, 0);');
   d.prepare('insert into famous values (?, 0, ?)').run('one', JSON.stringify(f));
   d.close();
   const { app, host, guest, get, post } = setup(file);
@@ -138,4 +140,11 @@ test('famous matches: listed with your best stars, sent with everyone who played
   assert.equal(one.body.squads[0][0].spin, 0.5);
   assert.equal((await get('/innings/api/famous/none', host.token)).code, 404);
   await app.close();
+});
+
+test('a squad comes with how each of them really gets out', async () => {
+  const { get, host } = setup();
+  const { squad } = (await get('/innings/api/candidates?team=Northland&year=2015&format=odi', host.token)).body as unknown as { squad: { id: string; outs?: number[] }[] };
+  assert.deepEqual(squad.find((p) => p.id === 'a')!.outs, [9, 0, 5, 0], 'every format together, and run-outs left out');
+  assert.ok(squad.filter((p) => p.id !== 'a').every((p) => !p.outs), 'nobody else has a record');
 });

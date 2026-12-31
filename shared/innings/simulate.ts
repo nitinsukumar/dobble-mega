@@ -1,6 +1,8 @@
 import { edges } from './factors.ts';
 import type { PitchName } from './flight.ts';
-import { bowlLine, draw, followOn, giveBall, limited, man, need, now, openInnings, quota, record, sendIn, takeToss, team, totals, waiting, ballsLeft, canBowl, declare, type Cricketer, type Kind, type Match, type Outcome } from './match.ts';
+import { outside } from './laws.ts';
+import { outsOf, USUAL_OUTS } from './notebook.ts';
+import { bowlLine, capOf, draw, followOn, giveBall, limited, live, man, need, now, openInnings, quota, record, sendIn, settleExtra, skyNow, takeToss, team, totals, waiting, ballsLeft, canBowl, declare, wicketsIn, type Cricketer, type Kind, type Match, type Outcome } from './match.ts';
 
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const spins = (p: Cricketer) => p.style === 'offspin' || p.style === 'legspin';
@@ -17,8 +19,11 @@ const era = (k: Kind, year: number) => 1 + (year - 2012) * (k === 't20' ? -0.004
 /** The state of the ball, the pitch and the air: what a good captain is thinking about. All 0 to 1. */
 export function conditions(m: Match): { swing: number; reverse: number; turn: number; bounce: number; wear: number; dew: number } {
   const i = now(m);
-  const age = i?.age ?? 0;
-  const { kind, sky, pitch } = m.setup;
+  const { kind, pitch } = m.setup;
+  const sky = skyNow(m);
+  // With a ball at each end, each is only half as old; since 2025 one of them does the last sixteen overs.
+  const sent = i?.age ?? 0;
+  const age = !m.laws || m.laws.balls === 'one' ? sent : m.laws.balls === 'two' || sent <= 204 ? sent / 2 : sent - 102;
   const played = m.innings.reduce((s, x) => s + x.balls, 0);
   const wear = kind === 'test' ? clamp(played / 2400, 0, 1) : clamp(played / 1500, 0, 0.4);
   const fresh = Math.exp(-age / (kind === 'test' ? 110 : 45));
@@ -34,7 +39,9 @@ export function conditions(m: Match): { swing: number; reverse: number; turn: nu
 /** Fielding limits: how many may stand outside the ring just now. */
 export function ringLimit(m: Match): number {
   if (!limited(m)) return 9;
+  if (m.setup.super) return 5;
   const over = Math.floor((now(m)?.balls ?? 0) / 6);
+  if (m.laws) return outside(m.laws, over, capOf(m));
   const share = over / m.setup.overs;
   if (m.setup.kind === 't20') return share < 0.3 ? 2 : 5;
   return share < 0.2 ? 2 : share < 0.8 ? 4 : 5;
@@ -45,7 +52,8 @@ export const isPowerplay = (m: Match) => limited(m) && ringLimit(m) === 2;
 export function urgency(m: Match): number {
   const i = now(m)!;
   const left = ballsLeft(m);
-  const hands = 10 - i.wickets;
+  const hands = wicketsIn(m) - i.wickets;
+  if (m.setup.super) return i.target !== null && i.target - i.runs <= left * 0.8 ? 0.2 : 0.95;
   if (!limited(m)) {
     if (i.target !== null) {
       const want = i.target - i.runs;
@@ -59,7 +67,7 @@ export function urgency(m: Match): number {
     }
     return hands < 4 ? 0 : -0.1;
   }
-  const all = m.setup.overs * 6;
+  const all = capOf(m) * 6;
   const gone = i.balls / all;
   const free = clamp((hands - 10 * (1 - gone) * 0.85) / 5, -0.6, 0.5);
   let a = (m.setup.kind === 't20' ? 0.02 : -0.1) + free + (gone > 0.8 ? (gone - 0.8) * 3 : 0) + (isPowerplay(m) ? 0.1 : 0);
@@ -113,7 +121,7 @@ export function odds(m: Match, push = urgency(m)): Odds {
   runs *= 1 + 0.09 * attack;
   if (limited(m)) {
     if (isPowerplay(m)) runs *= 1.04;
-    if (i.balls > m.setup.overs * 6 * 0.8) { runs *= 1.06; wicket *= 1.2; }
+    if (i.balls > capOf(m) * 6 * 0.8) { runs *= 1.06; wicket *= 1.2; }
   }
   wicket *= 1 - (year - 2012) * (kind === 't20' ? 0.009 : kind === 'odi' ? 0.006 : -0.008);
   if (i.free) wicket = 0.004;
@@ -142,6 +150,20 @@ function score(roll: number, mean: number, kind: Kind): number {
   return 0;
 }
 
+/** Bowled, leg before, stumped and run out, as shares, off a quick and off a spinner. What's left is caught. */
+const WAYS: Record<Kind, readonly [readonly number[], readonly number[]]> = {
+  test: [[0.192, 0.165, 0.0005, 0.019], [0.165, 0.225, 0.045, 0.019]], odi: [[0.21, 0.097, 0.002, 0.066], [0.15, 0.135, 0.068, 0.066]], t20: [[0.215, 0.062, 0.002, 0.074], [0.15, 0.085, 0.072, 0.074]],
+};
+/** The same, tipped towards the ways this batter really gets out. */
+function shares(m: Match, spin: boolean): number[] {
+  const { kind } = m.setup;
+  const usual = WAYS[kind][spin ? 1 : 0];
+  const theirs = outsOf(man(m, now(m)!.striker)!, kind);
+  const lean = (k: number) => theirs[k]! / USUAL_OUTS[kind][k]!;
+  const w = [usual[0]! * lean(0), usual[1]! * lean(1), usual[2]! * lean(3), usual[3]!, (1 - usual.reduce((s, x) => s + x, 0)) * lean(2)];
+  const all = w.reduce((s, x) => s + x, 0);
+  return w.map((x) => x / all);
+}
 /** One ball without anyone watching. */
 export function simulate(m: Match, push?: number): Outcome {
   const i = now(m)!;
@@ -158,7 +180,7 @@ export function simulate(m: Match, push?: number): Outcome {
   if (!noBall && r() < o.wicket) {
     const spin = spins(w);
     const x = r();
-    const [b, l, s, ro] = spin ? [0.17, 0.17, 0.07, 0.04] : [0.2, 0.15, 0.002, 0.045];
+    const [b, l, s, ro] = m.laws ? shares(m, spin) : spin ? [0.17, 0.17, 0.07, 0.04] : [0.2, 0.15, 0.002, 0.045];
     const anyone = () => field.players[Math.floor(r() * field.players.length)].id;
     if (x < b) return { runs: 0, out: 'bowled' };
     if (x < b + l) return { runs: 0, out: 'lbw' };
@@ -178,7 +200,8 @@ export function bestBowler(m: Match): string {
   const side = team(m, i.side ? 0 : 1);
   const c = conditions(m);
   const over = Math.floor(i.balls / 6);
-  const left = m.setup.overs - over;
+  const all = capOf(m);
+  const left = all - over;
   const u = USUAL[m.setup.kind];
   const can = side.players.filter((p) => canBowl(m, p.id));
   const front = [...side.players].filter((p) => p.style && p.id !== side.keeper).sort((a, b) => b.bowl - a.bowl).slice(0, limited(m) ? 6 : 5);
@@ -195,12 +218,14 @@ export function bestBowler(m: Match): string {
     if (limited(m)) {
       // Keep the best quick back for the end, and don't run out of bowlers.
       const spare = quota(m) - done;
-      if (!spin && left > m.setup.overs * 0.2 && spare <= Math.ceil(m.setup.overs * 0.08) && p.bowl > 70) s -= 30;
-      if (!spin && left <= m.setup.overs * 0.2) s += 10;
+      if (!spin && left > all * 0.2 && spare <= Math.ceil(all * 0.08) && p.bowl > 70) s -= 30;
+      if (!spin && left <= all * 0.2) s += 10;
       s -= done * (m.setup.kind === 't20' ? 5 : 2.2);
     }
     if (!front.includes(p)) s -= 45;
     if (line && done >= 2) s += clamp((u.econ - (line.runs * 6) / line.balls) * 1.5, -9, 9) + line.wickets * 1.5;
+    // In a super over it's whoever is best at the end, and you if that could be you.
+    if (m.setup.super && p.id === m.setup.star && p.bowl >= 45) s += 200;
     s += draw(m) * 9;
     if (s > top) { top = s; best = p; }
   }
@@ -212,7 +237,7 @@ export function computerField(m: Match) {
   const c = conditions(m);
   const f = m.field[i.side ? 0 : 1];
   let a = 0;
-  if (limited(m)) a = isPowerplay(m) ? 0.6 : i.balls > m.setup.overs * 6 * 0.8 ? -0.9 : i.wickets >= 7 ? 0.4 : -0.3;
+  if (limited(m)) a = isPowerplay(m) ? 0.6 : i.balls > capOf(m) * 6 * 0.8 ? -0.9 : i.wickets >= 7 ? 0.4 : -0.3;
   else {
     a = 0.1 + (c.swing - 0.2) * 0.9 + (i.wickets >= 7 ? 0.4 : 0);
     const set = [i.striker, i.partner].some((id) => (i.bat.find((b) => b.id === id)?.runs ?? 0) > 60);
@@ -251,7 +276,7 @@ export function decide(m: Match) {
       const w = waiting(m);
       let who = w[0];
       if (i.next && w.some((p) => p.id === i.next)) who = w.find((p) => p.id === i.next)!;
-      else if (limited(m) && ballsLeft(m) < m.setup.overs * 6 * 0.25 && i.wickets < 6) who = w.slice(0, 3).reduce((a, b) => (b.sr > a.sr + 12 ? b : a));
+      else if (limited(m) && ballsLeft(m) < capOf(m) * 6 * 0.25 && i.wickets < 6) who = w.slice(0, 3).reduce((a, b) => (b.sr > a.sr + 12 ? b : a));
       i.next = null;
       return sendIn(m, who.id);
     }
@@ -259,7 +284,9 @@ export function decide(m: Match) {
   }
 }
 /** One step on: a decision, or a ball. */
-export function step(m: Match) {
+export function step(whole: Match) {
+  const m = live(whole);
+  if (m !== whole) { step(m); return settleExtra(whole); }
   const n = need(m);
   if (n.what === 'done') return;
   if (n.what !== 'ball') return decide(m);

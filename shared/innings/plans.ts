@@ -1,6 +1,7 @@
 import { stepAt, type Side } from './batting.ts';
 import { GRIPS, ballName, beyond, bowlAt, gripOf, type Aim, type Bowler, type Delivery, type Fingers } from './bowling.ts';
 import { PITCHES } from './flight.ts';
+import { beyondRing, spotOf, type Spot } from './field.ts';
 import type { Level } from './nets.ts';
 
 /** How a batter gets out to a plan: an edge behind, past the bat onto the stumps or pads, or up in the air. */
@@ -40,7 +41,7 @@ function fingersFor(b: Bowler, move: Move, side: Side): Fingers {
 }
 const lines = new Map<string, number>();
 /** Where to land a ball for it to go on and hit the stumps, whichever arm it comes from. */
-function atStumps(b: Bowler, fingers: Fingers, y: number): number {
+export function atStumps(b: Bowler, fingers: Fingers, y: number): number {
   const key = `${b.id} ${b.arm ?? 1} ${fingers} ${y}`;
   let x = lines.get(key);
   if (x === undefined) {
@@ -54,29 +55,48 @@ function atStumps(b: Bowler, fingers: Fingers, y: number): number {
   return x;
 }
 /** What to bowl next, as places on the pitch and a flick. */
-export interface Target { x: number; y: number; fingers: Fingers; ball: string; say: string; last: boolean; way: Way }
-export function targetOf(p: Plan, step: number, b: Bowler, side: Side): Target {
-  const s = p.steps[step]!;
+export interface Target { plan: string; x: number; y: number; fingers: Fingers; ball: string; say: string; last: boolean; way: Way }
+/** `spent` when there are no more bouncers to be had this over: something short of a length does the job instead. */
+export function targetOf(p: Plan, step: number, b: Bowler, side: Side, spent = false): Target {
+  const s: Step = spent && p.steps[step]!.move === 'short' ? { move: 'plain', x: 0.05, y: 8.3, say: 'No bouncers left: into the ribs' } : p.steps[step]!;
   const fingers = fingersFor(b, s.move, side);
   // What turns in starts wider of off stump; what goes away starts at the stumps.
   const towards = (fingers === 'left' ? 1 : -1) * side;
   const x = s.x + (b.spin && towards < 0 && (s.move === 'stock' || s.move === 'other') ? 0.16 : s.move === 'other' ? -0.1 : 0);
   const last = step === p.steps.length - 1;
-  return { x: last && p.way === 'gate' ? atStumps(b, fingers, s.y) : x * side, y: s.y, fingers, ball: b.spin && fingers === 'down' ? 'Slower, higher' : ballName(gripOf(b, fingers), b, side), say: s.say, last, way: p.way };
+  return { plan: p.id, x: last && p.way === 'gate' ? atStumps(b, fingers, s.y) : x * side, y: s.y, fingers, ball: b.spin && fingers === 'down' ? 'Slower, higher' : ballName(gripOf(b, fingers), b, side), say: s.say, last, way: p.way };
 }
 const WAYS: readonly Way[] = ['nick', 'gate', 'skied'];
-/** Everyone has one way they tend to get out, to pace and to spin. The same every time you meet them. */
+/** Someone made up, in the nets, has one way they tend to get out. Real batters' come from their records: see weakOf. */
 export function weakness(id: string, spin: boolean): Way {
   let h = spin ? 77 : 5;
   for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
   return WAYS[((h ^ (h >>> 9)) >>> 0) % 3]!;
 }
 export const WEAK_SAYS: Record<Way, string> = { nick: 'Pokes at balls outside off', gate: 'Leaves a gap between bat and pad', skied: 'Goes hard, too early' };
-/** Up to three plans this bowler can carry out, the one that suits the batter first. */
-export function plansFor(b: Bowler, side: Side, id: string, skills?: Record<string, number>): Plan[] {
-  const weak = weakness(id, b.spin);
+/** The plans this bowler can carry out. The one that suits the batter comes first, once you know which that is. */
+export function plansFor(b: Bowler, side: Side, weak: Way | null = null, skills?: Record<string, number>): Plan[] {
   const can = (b.spin ? SPIN : PACE).filter((p) => p.steps.every((s) => !beyond(gripOf(b, fingersFor(b, s.move, side)), skills)));
-  return can.sort((x, y) => Number(y.way === weak) - Number(x.way === weak)).slice(0, 3);
+  return can.sort((x, y) => Number(y.way === weak) - Number(x.way === weak));
+}
+
+/** Who each way of getting out needs, most important first. Places are for a right-hander. */
+const MEN: Record<Way, { pace: readonly string[]; spin: readonly string[] }> = {
+  nick: { pace: ['Slip', 'Second slip', 'Gully', 'Point', 'Cover', 'Mid-off', 'Mid-on', 'Midwicket', 'Fine leg'], spin: ['Slip', 'Silly point', 'Point', 'Cover', 'Mid-off', 'Mid-on', 'Midwicket', 'Square leg', 'Deep midwicket', 'Extra cover'] },
+  gate: { pace: ['Slip', 'Short midwicket', 'Mid-on', 'Mid-off', 'Midwicket', 'Cover', 'Point', 'Square leg', 'Fine leg', 'Extra cover'], spin: ['Slip', 'Short leg', 'Mid-on', 'Midwicket', 'Mid-off', 'Cover', 'Point', 'Square leg', 'Deep midwicket', 'Extra cover'] },
+  skied: { pace: ['Deep midwicket', 'Long-off', 'Long-on', 'Deep cover', 'Deep square', 'Mid-on', 'Mid-off', 'Cover', 'Midwicket', 'Point', 'Square leg', 'Extra cover', 'Slip'], spin: ['Long-on', 'Deep midwicket', 'Long-off', 'Slip', 'Mid-on', 'Mid-off', 'Cover', 'Midwicket', 'Point', 'Square leg', 'Extra cover', 'Short leg'] },
+};
+export const FIELD_SAYS: Record<Way, string> = { nick: 'slips in for the edge', gate: 'straight, for a mistake', skied: 'deep, for the catch' };
+/** The nine places a plan wants, with no more than `limit` outside the circle. */
+export function fieldFor(way: Way, limit: number, spin: boolean): Spot[] {
+  const out: Spot[] = [];
+  let deep = 0;
+  for (const name of MEN[way][spin ? 'spin' : 'pace']) {
+    const at = spin && name === 'Slip' ? { x: 2.1, y: -4.2 } : spotOf(name);
+    if (beyondRing(at) > 0.5 && ++deep > limit) continue;
+    if (out.length < 9) out.push(at);
+  }
+  return out;
 }
 
 /** How far off the spot still counts, metres, at each level. */
@@ -108,10 +128,10 @@ export function landed(t: Target, a: Aim, d: Delivery, b: Bowler, level: Level):
 }
 /** The last ball of a plan, landed: how strongly the batter is fooled, and how they'll get out if they are. */
 export interface Trap { way: Way; k: number }
-/** `patience` is below 1 when batters have all day and take fewer risks. */
-export function trapOf(t: Target, good: number, id: string, spin: boolean, level: Level, batter: number, sure = 0.4, patience = 1): Trap | null {
+/** `weak` is how this batter tends to go. `patience` is below 1 when batters have all day and take fewer risks, and `fresh` when they've seen this plan before. */
+export function trapOf(t: Target, good: number, weak: Way, spin: boolean, level: Level, batter: number, sure = 0.4, patience = 1, fresh = 1): Trap | null {
   if (!t.last || !good) return null;
-  return { way: t.way, k: Math.min(0.9, good * (spin ? [0.24, 0.26, 0.26] : [0.17, 0.2, 0.22])[level]! * (weakness(id, spin) === t.way ? 1.25 : 0.75) * (1.12 - 0.14 * batter) * (0.75 + 0.65 * sure) * patience) };
+  return { way: t.way, k: Math.min(0.9, good * (spin ? [0.24, 0.26, 0.26] : [0.17, 0.2, 0.22])[level]! * (weak === t.way ? 1.25 : 0.75) * (1.12 - 0.14 * batter) * (0.75 + 0.65 * sure) * patience * fresh) };
 }
 
 /** Where you are with the batter in front of you. */

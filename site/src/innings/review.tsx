@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 export interface Query {
   title: string;
   left: number;
+  /** the other side is asking, so there's nothing to decide */
+  theirs?: boolean;
   /** looks at the replay, changes the ball if it has to, and says what it showed */
   ask(): { lines: string[]; verdict: string };
   /** carry on */
@@ -11,7 +13,7 @@ export interface Query {
 }
 /** Ten seconds to decide, then the replay comes up a line at a time. */
 export function Asking({ query }: { query: Query }) {
-  const [shown, setShown] = useState<{ lines: string[]; verdict: string } | null>(null);
+  const [shown, setShown] = useState<{ lines: string[]; verdict: string } | null>(() => (query.theirs ? query.ask() : null));
   const [n, setN] = useState(0);
   const [left, setLeft] = useState(10);
   useEffect(() => {

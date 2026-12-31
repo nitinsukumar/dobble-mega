@@ -1,4 +1,4 @@
-import { hash, numbers, pickEleven, powerOf, type Candidate } from './eleven.ts';
+import { benchOf, hash, numbers, pickEleven, powerOf, type Candidate } from './eleven.ts';
 import type { Bowls, Format, Role } from './library.ts';
 import { draw, limited, man, newMatch, team, type Cricketer, type Eleven, type Match, type Sky } from './match.ts';
 import type { PitchName } from './flight.ts';
@@ -6,6 +6,8 @@ import { BALLS, GRIPS, LEARNT } from './bowling.ts';
 import { SCOOP } from './middle.ts';
 import type { Level } from './nets.ts';
 import { SEAT, type Seat, type Way } from './seat.ts';
+import { lawsFor } from './laws.ts';
+import { keepBook, noticed, scout, TAG_SAYS, type Book, type Eye, type Tag } from './notebook.ts';
 import { cricketer } from './eleven.ts';
 import { CUPS, LANDS, isNation, playsTests, prizeOf, type Best, type Nation, type Power, type SeasonPack, type Top, type Side } from './world.ts';
 
@@ -29,7 +31,11 @@ export interface Comp {
   id: number; name: string; level: Where; format: Format; us: string; sides: string[]; pts: Record<string, number>; games: Record<string, number>; power: Record<string, number>;
   /** a series between two sides, or a table with knock-outs; a world title is worth more than the rest */
   kind: 'series' | 'table'; world: boolean; over: string | null; picked?: boolean;
+  /** scored the way it really is: first-innings points, and run rate to split level sides. Competitions already under way carry on as they were */
+  rate?: Record<string, Rate>;
 }
+/** Runs and balls, for and against. A side bowled out is charged for its full overs. */
+export type Rate = [number, number, number, number];
 export interface Totals { m: number; inns: number; no: number; runs: number; balls: number; top: number; topOut: boolean; fifties: number; hundreds: number; fours: number; sixes: number; bowled: number; cost: number; wkts: number; fives: number; best: [number, number] | null; caught: number }
 /** One innings, or one spell, as the selectors remember it. */
 interface Note { v: number; out: number; lift: number }
@@ -82,6 +88,8 @@ export interface Career {
   /** how the last one went, until it's been read */
   report: (Report & { title: string; text: string }) | null;
   over: null | string;
+  /** your notebook on batters you've bowled to, and what bowlers have noticed about you */
+  book?: Book; eye?: Eye;
 }
 export const STAGES = [
   { name: 'Domestic cricket', about: 'Win your place, then win something.' }, { name: 'Knocking on the door', about: 'Make the selectors pick you.' }, { name: 'International regular', about: 'Keep your place, home and away.' },
@@ -228,8 +236,8 @@ function add(c: Career, comp: Comp, s: Slot): Fixture {
   return f;
 }
 function table(c: Career, p: { name: string; level: Where; format: Format; us: string; sides: { name: string; power: Power }[]; kind?: Comp['kind']; world?: boolean }): Comp {
-  const comp: Comp = { id: c.nextId++, name: p.name, level: p.level, format: p.format, us: p.us, sides: p.sides.map((s) => s.name), pts: {}, games: {}, power: {}, kind: p.kind ?? 'table', world: !!p.world, over: null };
-  for (const s of p.sides) { comp.pts[s.name] = 0; comp.games[s.name] = 0; comp.power[s.name] = s.power[p.format]; }
+  const comp: Comp = { id: c.nextId++, name: p.name, level: p.level, format: p.format, us: p.us, sides: p.sides.map((s) => s.name), pts: {}, games: {}, power: {}, kind: p.kind ?? 'table', world: !!p.world, over: null, rate: {} };
+  for (const s of p.sides) { comp.rate![s.name] = [0, 0, 0, 0]; comp.pts[s.name] = 0; comp.games[s.name] = 0; comp.power[s.name] = s.power[p.format]; }
   c.comps.push(comp);
   return comp;
 }
@@ -463,7 +471,8 @@ export function skip(c: Career, f: Fixture, why: string) {
   const comp = compOf(c, f);
   const r = chanceOf(comp, f.us, f.them, f.format, f.home);
   const x = draw(c);
-  const res = f.format === 'test' && f.stage === 'group' && x > 0.78 ? 'drawn' : draw(c) < r ? 'won' : 'lost';
+  // Four-day games are drawn more often than Tests. A drawn knock-out still has a winner, so it's only called one here.
+  const res = f.format === 'test' && f.stage === 'group' && x > (comp.rate && f.days < 5 ? 0.72 : 0.78) ? 'drawn' : draw(c) < r ? 'won' : 'lost';
   f.result = res;
   f.said = why;
   // Runs and wickets in the second eleven: old failures are forgotten, and there's a way back.
@@ -475,22 +484,77 @@ export function skip(c: Career, f: Fixture, why: string) {
       if (k === 'bat' ? bats(c) : bowls(c)) n.push({ v: 2 ** ((r[k] - LIFT.club) / 27) * (0.55 + draw(c) * 0.9), out: 1, lift: LIFT.club });
     }
   }
-  settle(c, f, res);
+  settle(c, f, res, comp.rate ? madeUp(c, comp, res, r) : undefined);
 }
 const chanceOf = (comp: Comp, a: string, b: string, f: Format, home: boolean | null) => 1 / (1 + 10 ** (((comp.power[b] ?? 60) - (comp.power[a] ?? 60) - (home === true ? 3 : home === false ? -3 : 0)) / { test: 14, odi: 18, t20: 24 }[f]));
 
 // ---------- results ----------
 
 const point = (comp: Comp, name: string, n: number) => { comp.pts[name] = (comp.pts[name] ?? 0) + n; comp.games[name] = (comp.games[name] ?? 0) + 1; };
-export const standings = (comp: Comp) => [...comp.sides].sort((a, b) => comp.pts[b]! - comp.pts[a]! || comp.power[b]! - comp.power[a]!);
+/** Runs an over scored, less runs an over given away. */
+export const netRate = (comp: Comp, name: string): number => { const [r, b, x, y] = comp.rate?.[name] ?? [0, 0, 0, 0]; return b && y ? (r * 6) / b - (x * 6) / y : 0; };
+export const standings = (comp: Comp) => [...comp.sides].sort((a, b) => comp.pts[b]! - comp.pts[a]! || netRate(comp, b) - netRate(comp, a) || comp.power[b]! - comp.power[a]!);
+/** What a result was worth knowing about: who led on first innings, whether it was a thrashing, and the runs and balls. All from your side of it. */
+export interface How { lead?: 'us' | 'them' | null; big?: boolean; tied?: boolean; rate?: Rate }
+/** The details of a match nobody watched. */
+function madeUp(c: Career, comp: Comp, res: 'won' | 'lost' | 'drawn', chance: number): How {
+  if (comp.format === 'test') return { lead: res === 'drawn' ? (draw(c) < 0.12 ? null : draw(c) < chance ? 'us' : 'them') : null, big: draw(c) < 0.2 };
+  const balls = comp.format === 'odi' ? 300 : 120;
+  const runs = Math.round((comp.format === 'odi' ? 205 : 130) + draw(c) * (comp.format === 'odi' ? 90 : 50));
+  const by = Math.round((comp.format === 'odi' ? 70 : 32) * draw(c)) + 1;
+  return { rate: res === 'won' ? [runs, balls, runs - by, balls] : [runs - by, balls, runs, balls] };
+}
+/** The details of one that was. You're always side 0. */
+function howOf(m: Match): How {
+  if (!limited(m)) {
+    const lead = m.done?.lead;
+    const w = m.done?.winner ?? null;
+    const last = m.innings.at(-1)!;
+    // Won by an innings, or without losing a wicket.
+    const big = w !== null && (m.innings.filter((i) => i.side === w).length === 1 || (last.side === w && last.why === 'won' && last.wickets === 0));
+    return { lead: lead === 0 ? 'us' : lead === 1 ? 'them' : null, big, tied: !!m.done?.tie };
+  }
+  const line = (side: 0 | 1): [number, number] => {
+    const i = m.innings.find((x) => x.side === side);
+    if (!i) return [0, 0];
+    const full = (i.cap ?? m.setup.overs) * 6;
+    // After rain, the first side counts as having made one short of the target, in the overs the second side had.
+    const next = m.innings[1];
+    if (i === m.innings[0] && next?.target && next.target !== i.runs + 1) return [next.target - 1, (next.cap ?? m.setup.overs) * 6];
+    return [i.runs, i.why === 'all out' ? full : i.balls];
+  };
+  return { rate: [...line(0), ...line(1)], tied: !!m.done?.tie };
+}
+/** Points from a first-class game: six for a win, one more for a thrashing, three for a first-innings lead in a draw. */
+const FIRST = { win: 6, big: 1, lead: 3, behind: 1, level: 1 };
+/** Puts one game in the table for both sides. */
+function table2(comp: Comp, a: string, b: string, res: 'won' | 'lost' | 'drawn', how: How) {
+  if (comp.format === 'test') {
+    const win = FIRST.win + (how.big ? FIRST.big : 0);
+    const half = how.tied ? [FIRST.lead, FIRST.lead] : how.lead === 'us' ? [FIRST.lead, FIRST.behind] : how.lead === 'them' ? [FIRST.behind, FIRST.lead] : [FIRST.level, FIRST.level];
+    point(comp, a, res === 'won' ? win : res === 'drawn' ? half[0]! : 0);
+    point(comp, b, res === 'lost' ? win : res === 'drawn' ? half[1]! : 0);
+    return;
+  }
+  point(comp, a, res === 'won' ? 2 : res === 'drawn' ? 1 : 0);
+  point(comp, b, res === 'lost' ? 2 : res === 'drawn' ? 1 : 0);
+  if (!how.rate) return;
+  const [r, s, x, y] = how.rate;
+  for (const [name, add] of [[a, [r, s, x, y]], [b, [x, y, r, s]]] as const) comp.rate![name] = (comp.rate![name] ?? [0, 0, 0, 0]).map((n, k) => n + add[k]!) as Rate;
+}
 /** Puts a result in the table, plays the other games, and sets up whatever it leads to. */
-export function settle(c: Career, f: Fixture, res: 'won' | 'lost' | 'drawn') {
+export function settle(c: Career, f: Fixture, res: 'won' | 'lost' | 'drawn', how: How = {}): string | null {
   const comp = compOf(c, f);
+  const told = place(c, comp, f, res, how);
+  c.diary.sort((a, b) => a.day - b.day);
+  return told;
+}
+function place(c: Career, comp: Comp, f: Fixture, res: 'won' | 'lost' | 'drawn', how: How): string | null {
   if (f.level === 'country' && f.format === 'test') c.test[res]++;
   const left = () => c.diary.some((g) => g.comp === comp.id && g.state === 'open');
   if (comp.kind === 'series') {
     point(comp, res === 'won' ? f.us : f.them, res === 'drawn' ? 0 : 1);
-    if (left()) return;
+    if (left()) return null;
     const [a, b] = [comp.pts[f.us] ?? 0, comp.pts[f.them] ?? 0];
     comp.over = a > b ? f.us : a < b ? f.them : 'shared';
     if (comp.picked) {
@@ -501,21 +565,46 @@ export function settle(c: Career, f: Fixture, res: 'won' | 'lost' | 'drawn') {
         if (f.home === false) reach(c, 'away');
       }
     }
-    return;
+    return null;
   }
   if (f.stage === 'group') {
-    if (res === 'drawn') { point(comp, f.us, 1); point(comp, f.them, 1); } else { point(comp, f.us, res === 'won' ? 2 : 0); point(comp, f.them, res === 'won' ? 0 : 2); }
+    if (comp.rate) table2(comp, f.us, f.them, res, how);
+    else if (res === 'drawn') { point(comp, f.us, 1); point(comp, f.them, 1); } else { point(comp, f.us, res === 'won' ? 2 : 0); point(comp, f.them, res === 'won' ? 0 : 2); }
     // The rest of the round.
     const rest = shuffle(c, comp.sides.filter((s) => s !== f.us && s !== f.them));
-    for (let i = 0; i + 1 < rest.length; i += 2) { const w = draw(c) < chanceOf(comp, rest[i]!, rest[i + 1]!, comp.format, null); point(comp, rest[i]!, w ? 2 : 0); point(comp, rest[i + 1]!, w ? 0 : 2); }
-    if (left()) return;
+    for (let i = 0; i + 1 < rest.length; i += 2) {
+      const p = chanceOf(comp, rest[i]!, rest[i + 1]!, comp.format, null);
+      if (comp.rate) { const r = comp.format === 'test' && draw(c) < 0.28 ? 'drawn' : draw(c) < p ? 'won' : 'lost'; table2(comp, rest[i]!, rest[i + 1]!, r, madeUp(c, comp, r, p)); continue; }
+      const w = draw(c) < p;
+      point(comp, rest[i]!, w ? 2 : 0);
+      point(comp, rest[i + 1]!, w ? 0 : 2);
+    }
+    if (left()) return null;
     const top = standings(comp).slice(0, 4);
-    if (!top.includes(f.us)) { comp.over = knock(c, comp, top); if (comp.picked !== false) say(c, `${f.us} finish outside the top four of the ${comp.name}. ${comp.over} go on to win it.`); return; }
+    if (!top.includes(f.us)) { comp.over = knock(c, comp, top); if (comp.picked !== false) say(c, `${f.us} finish outside the top four of the ${comp.name}. ${comp.over} go on to win it.`); return null; }
     const i = top.indexOf(f.us);
     const them = top[3 - i] ?? top.find((t) => t !== f.us)!;
     add(c, comp, { day: f.day + (comp.format === 'test' ? 8 : 4), them, home: i < 2 ? true : false, ground: f.ground, pitch: f.pitch, stage: 'semi', land: c.me.country });
-  } else if (f.stage === 'semi') {
-    if (res !== 'won') { comp.over = f.them; if (comp.picked !== false) say(c, `Out in the semi-final of the ${comp.name}.`); return; }
+    return null;
+  }
+  // Somebody has to go through. A draw goes to whoever led on first innings, and failing that to whoever finished higher.
+  let told: string | null = null;
+  if (res === 'drawn') {
+    if (comp.world && comp.format === 'test') {
+      comp.over = 'shared';
+      const mine = f.state === 'played' || c.diary.some((g) => g.comp === comp.id && g.state === 'played');
+      if (mine) { c.honours.push({ year: c.year, what: `${comp.name}, shared`, world: true }); say(c, `The ${comp.name} is drawn, and shared.`, true); reach(c, 'title'); reach(c, 'world'); if (c.leads.country) reach(c, 'world-captain'); }
+      return 'A drawn final is shared.';
+    }
+    const lead = how.lead ?? null;
+    const through = lead ?? (standings(comp).indexOf(f.us) < standings(comp).indexOf(f.them) ? 'us' : 'them');
+    const who = through === 'us' ? f.us : f.them;
+    told = `${who} ${f.stage === 'final' ? 'win the title' : 'go through'} ${lead ? 'on first-innings lead' : 'because they finished higher in the table'}.`;
+    say(c, told, true);
+    res = through === 'us' ? 'won' : 'lost';
+  }
+  if (f.stage === 'semi') {
+    if (res !== 'won') { comp.over = f.them; if (comp.picked !== false) say(c, `Out in the semi-final of the ${comp.name}.`); return told; }
     const them = knock(c, comp, standings(comp).slice(0, 4).filter((t) => t !== f.us && t !== f.them));
     add(c, comp, { day: f.day + (comp.format === 'test' ? 8 : 4), them, home: null, ground: f.ground, pitch: f.pitch, stage: 'final', land: c.me.country });
   } else {
@@ -529,7 +618,7 @@ export function settle(c: Career, f: Fixture, res: 'won' | 'lost' | 'drawn') {
       if (comp.world) { reach(c, 'world'); if (c.leads.country) reach(c, 'world-captain'); }
     } else if (mine) say(c, `Beaten in the final of the ${comp.name}.`, true);
   }
-  c.diary.sort((a, b) => a.day - b.day);
+  return told;
 }
 const knock = (c: Career, comp: Comp, from: string[]) => from.reduce((a, b) => (draw(c) < chanceOf(comp, a, b, comp.format, null) ? a : b), from[0] ?? comp.sides[0]!);
 
@@ -562,12 +651,20 @@ export function buildMatch(c: Career, f: Fixture, ours: Candidate[], theirs: Can
   const more = spirit(c, f, powerOf(us));
   if (more) us.players = us.players.map((p) => (p.id === me.id ? p : { ...p, bat: Math.min(97, p.bat + more * (p.bat > 35 ? 1 : 0.4)), avg: p.avg * (1 + more * 0.012), bowl: p.style ? Math.min(97, p.bowl + more) : p.bowl, bavg: p.bavg * (1 - more * 0.01), econ: p.econ * (1 - more * 0.004) }));
   const them = pickEleven(f.them, theirs.filter((p) => p.id !== c.me.id), f.format, turning);
-  const match = newMatch({ kind: f.format, overs: { test: 90, odi: 50, t20: 20 }[f.format], days: f.days, year: c.year, teams: [us, them], ground: f.ground, pitch: f.pitch, sky: f.sky, home: f.home === null ? null : f.home ? 0 : 1, seed: Math.floor(draw(c) * 2 ** 31) });
+  const rules = { day: f.day, level: f.level, comp: f.name, knockout: f.stage !== 'group', star: me.id };
+  if (lawsFor({ kind: f.format, year: c.year, ...rules }).impact) { us.bench = benchOf(us, ours, 'India'); them.bench = benchOf(them, theirs, 'India'); }
+  const match = newMatch({ kind: f.format, overs: { test: 90, odi: 50, t20: 20 }[f.format], days: f.days, year: c.year, teams: [us, them], ground: f.ground, pitch: f.pitch, sky: f.sky, home: f.home === null ? null : f.home ? 0 : 1, seed: Math.floor(draw(c) * 2 ** 31), ...rules });
+  // Your notes on these batters come with you, and so does what their bowlers know about you.
+  match.book = Object.fromEntries(them.players.flatMap((p) => (c.book?.[p.id] ? [[p.id, structuredClone(c.book[p.id]!)]] : [])));
+  if (c.eye) match.eyes = { [me.id]: structuredClone(c.eye) };
+  if (scouted(f)) scout(match, [...them.players].sort((a, b) => b.bat - a.bat).slice(0, 5).map((p) => p.id));
   const list = TARGETS[bowls(c) && (!bats(c) || draw(c) < 0.5) ? 'bowl' : 'bat'][f.format];
   const [kind, n, text] = list[Math.floor(draw(c) * list.length)]!;
   c.goal = { kind, n, text };
   return { match, seat: { ...SEAT, side: 0, me: me.id, way: c.way, difficulty: c.difficulty, calls: c.calls, captain: captain === me.id, ask: captain === me.id && c.way === 'all' } };
 }
+/** Your side has someone watch the other lot before the matches that matter. */
+export const scouted = (f: Fixture) => f.level === 'country' || f.stage !== 'group';
 export interface Report { won: boolean | null; goal: boolean | null; trust: number; fee: number; hurt: string | null; best: boolean; lines: string[] }
 /** The match is over: what it did for you. */
 export function finish(c: Career, f: Fixture, m: Match): Report {
@@ -647,7 +744,10 @@ export function finish(c: Career, f: Fixture, m: Match): Report {
   c.body.tired = clamp(c.body.tired + load * (1 - c.base.gym * 0.1), 0, 1);
   const hurt = injure(c, sent);
   if (hurt) lines.push(hurt);
-  settle(c, f, res);
+  c.book = keepBook(c.book, m.book);
+  if (m.eyes?.[me]) c.eye = m.eyes[me];
+  const told = settle(c, f, res, howOf(m));
+  if (told) lines.unshift(told);
   if (c.start === 'tour') { if (!nextFixture(c)) c.over = 'tour'; } else { stageUp(c); offers(c, f); }
   c.playing = null;
   c.report = { won: res === 'drawn' ? null : res === 'won', goal, trust, fee, hurt, best, lines, title: `${f.us} v ${f.them}`, text: m.done!.text };
@@ -720,6 +820,32 @@ export function train(c: Career, skill: Skill, tier: number, medal: number): num
   pass(c, 1, 0);
   c.body.tired = clamp(c.body.tired + TIRING, 0, 1);
   return grow;
+}
+/** What a session could do for a skill: at best, with a gold. */
+export const couldGrow = (c: Career, skill: Skill, tier: number): number => { const x = c.skills[skill]; const room = Math.max(0, LIMITS[tier]! - x.at); return Math.min(room, room * 0.27 * (1 + c.staff.coach * 0.12) + (x.medals[tier]! < 3 ? 0.036 : 0)); };
+/** The drill for each way of getting out. */
+export const CURE: Record<Tag, Skill> = { short: 'short', yorker: 'finish', slower: 'finish', away: 'gaps', in: 'gaps', googly: 'spin', turn: 'spin' };
+/** How you've been getting out lately, most often first. */
+export function trouble(c: Career): { tag: Tag; times: number; skill: Skill }[] {
+  const n = new Map<Tag, number>();
+  for (const t of c.eye?.outs ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+  return [...n].map(([tag, times]) => ({ tag, times, skill: CURE[tag] })).sort((a, b) => b.times - a.times);
+}
+const CRAFT: Record<Bowls, Skill> = { fast: 'yorker', medium: 'swing', offspin: 'length', orthodox: 'length', legspin: 'fool', wrist: 'fool' };
+/** The one drill that would do most for you now, and why. */
+export function suggest(c: Career): { skill: Skill; tier: Level; why: string; against?: Tag } | null {
+  const top = (s: Skill): Level => (standardOpen(c, s, 2) ? 2 : standardOpen(c, s, 1) ? 1 : 0);
+  const seen = noticed(c.eye);
+  if (seen && bats(c)) { const s = CURE[seen.tag]; if (couldGrow(c, s, top(s)) > 0.004) return { skill: s, tier: top(s), against: seen.tag, why: `You’ve been out to ${TAG_SAYS[seen.tag]} ${seen.times} times lately, and bowlers have noticed.` }; }
+  const next = nextFixture(c);
+  const worth = (s: Skill): number => (BATTING.includes(s) ? (bats(c) ? 1 : 0.35) * (s === 'power' && next?.format === 'test' ? 0.4 : 1) * (s === 'spin' && next?.pitch === 'turning' ? 1.5 : 1) * (s === 'short' && next?.pitch === 'lively' ? 1.5 : 1)
+    : BOWLING.includes(s) ? (bowls(c) ? 1.1 : 0) * (c.me.bowls && CRAFT[c.me.bowls] === s ? 1.25 : 1) : s === 'captain' ? (c.leads.club || c.leads.country || c.leads.league ? 0.7 : 0) : 0.3);
+  const list = [...BATTING, ...BOWLING, ...FIELDING].map((s) => ({ s, tier: top(s), n: worth(s) * couldGrow(c, s, top(s)) })).sort((a, b) => b.n - a.n);
+  const best = list[0]!;
+  if (best.n <= 0.002) return null;
+  const why = next && best.s === 'spin' && next.pitch === 'turning' ? 'Your next match is on a dusty pitch, so expect spin.' : next && best.s === 'short' && next.pitch === 'lively' ? 'Your next match is on a green pitch, so expect it short.'
+    : unlocks(c).some((u) => !u.got && u.skill === best.s) ? `It gets you nearer to a new ${BATTING.includes(best.s) ? 'shot' : 'ball'}, and there’s plenty to gain.` : 'It’s where a session gains you most.';
+  return { skill: best.s, tier: best.tier, why };
 }
 /** The shots and deliveries that have to be earned, for you. */
 export function unlocks(c: Career): { skill: Skill; at: number; what: string; got: boolean }[] {

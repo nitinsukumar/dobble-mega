@@ -4,13 +4,13 @@ import { BOWLERS, overstep, bowlAt, type Aim, type Delivery, type Rng, type Styl
 import { SIDES, field, setField, type Fielder, type FieldName } from './field.ts';
 import { HZ, PITCHES, type PitchName } from './flight.ts';
 import type { Level, Result } from './nets.ts';
-import { landed, trapOf, type Target } from './plans.ts';
+import { landed, trapOf, weakness, type Target, type Way } from './plans.ts';
 import { answer, fooledBy, readOf } from './robot.ts';
 
 /** How forgiving timing is for the computer's batters, by level. */
 const EASE = [0.74, 0.8, 0.92] as const;
 
-export interface SpellSetup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; mood: number; seed: number }
+export interface SpellSetup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; mood: number; seed: number; /** how they all tend to get out, when that's what you've come to practise */ weak?: Way }
 export type Extra = 'wide' | 'no-ball' | null;
 export interface Bowled extends Result { extra: Extra; /** how well it carried out the plan, 0 to 1 */ landed?: number }
 export interface Spell {
@@ -35,13 +35,14 @@ export const newSpell = (setup: SpellSetup): Spell => ({
 
 /** Who's batting, in the nets: a new face after each wicket. */
 export const facingId = (s: Spell) => `${s.setup.seed}-${s.wickets}`;
+export const weakIn = (s: Spell): Way => s.setup.weak ?? weakness(facingId(s), BOWLERS[s.setup.style].spin);
 /** Bowls one and has the batter play it. Nothing is counted until `count`. */
 export function deliverTo(s: Spell, a: Aim, plan: Target | null = null): Bowled {
   const { style, level, pitch, side, mood } = s.setup;
   const d = bowlAt(s.random, BOWLERS[style], level, PITCHES[pitch], a);
   const noBall = a.error > overstep(a.steady);
   const good = plan && !noBall ? landed(plan, a, d, BOWLERS[style], level) : 0;
-  const trap = plan && trapOf(plan, good, facingId(s), BOWLERS[style].spin, level, level);
+  const trap = plan && trapOf(plan, good, weakIn(s), BOWLERS[style].spin, level, level);
   const swing = answer(s.random, d, { side, level, mood: noBall ? 1 : mood, settled: s.settled, pressure: Math.min(1, s.quiet / 6), seen: s.seen, trap });
   const contact = swing && meet(s.random, d, swing, { side, settled: s.settled, ease: EASE[level], read: readOf(d, level, s.seen), ...fooledBy(s.random, trap) });
   s.seen.push(d);

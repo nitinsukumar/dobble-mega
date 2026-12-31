@@ -4,8 +4,9 @@ import { fill, pickEleven, type Candidate } from './eleven.ts';
 import { ballName, BOWLERS, bowl, bowlAt } from './bowling.ts';
 import { illegal, menAt, planField, beyondRing } from './field.ts';
 import { PITCHES } from './flight.ts';
-import { ballsLeft, canBowl, declare, draw, followOn, giveBall, man, need, newMatch, now, openInnings, oversOf, record, sendIn, takeToss, team, waiting, type Kind, type Match, type Outcome, type Setup } from './match.ts';
+import { ballsLeft, canBowl, capOf, live, settleExtra, skyNow, declare, draw, followOn, giveBall, man, need, newMatch, now, openInnings, oversOf, record, sendIn, takeToss, team, waiting, type Kind, type Match, type Outcome, type Setup } from './match.ts';
 import { faceUp, menFor, outcomeOf, review, runIn, sendDown } from './middle.ts';
+import { lawsFor } from './laws.ts';
 import { conditions, decide, playOut, ringLimit, simulate, step } from './simulate.ts';
 import { rng } from '../rng.ts';
 
@@ -143,9 +144,12 @@ test('a match can be put away after any ball and carried on just the same', () =
 test('fielding limits hold, and every standard field is legal', () => {
   const m = ready('odi');
   assert.equal(ringLimit(m), 2);
+  now(m)!.balls = 180;
+  assert.equal(ringLimit(m), 5, 'five may go out in 2012');
+  delete m.laws;
   now(m)!.balls = 120;
-  assert.equal(ringLimit(m), 4);
-  for (const spin of [true, false]) for (let a = -1; a <= 1; a += 0.25) for (const limit of [2, 4, 5, 9]) {
+  assert.equal(ringLimit(m), 4, 'a match from before the rules went by year carries on as it was');
+  for (const spin of [true, false]) for (let a = -1; a <= 1; a += 0.25) for (const limit of [2, 3, 4, 5, 9]) {
     const names = planField(a, limit, spin);
     assert.equal(new Set(names).size, 9, names.join());
     const men = menAt(names, 1, spin).filter((f) => f.name !== 'Keeper' && f.name !== 'Bowler');
@@ -203,4 +207,173 @@ test('the new ball swings, an old pitch turns, and dew helps the side batting se
   while (night.innings.length < 2 || now(night)!.balls < 100) { step(night); if (night.done) break; }
   assert.ok(night.done || conditions(night).dew > 0.5);
   assert.ok(man(night, night.setup.teams[0].captain));
+});
+
+/** Bats and bowls until something happens. */
+const until = (m: Match, stop: () => boolean, o: Outcome = hit(0)) => { for (let n = 0; n < 6000 && !stop(); n++) { while (!stop() && need(m).what !== 'ball') decide(m); if (!stop()) record(m, o); } };
+
+test('reviews come back every innings', () => {
+  const m = ready('test', { year: 2021 });
+  assert.deepEqual(m.reviews, [3, 3]);
+  m.reviews = [0, 1];
+  declare(m);
+  openInnings(m);
+  assert.deepEqual(m.reviews, [3, 3]);
+  const old = ready('test', { year: 2021 });
+  delete old.laws;
+  old.reviews = [0, 1];
+  declare(old);
+  openInnings(old);
+  assert.deepEqual(old.reviews, [0, 1], 'not in a match that began under the old rules');
+});
+test('a no-ball brings a free hit only when that year’s rules said so', () => {
+  const free = (year: number, more: Partial<Outcome> = {}) => { const m = ready('odi', { year }); record(m, hit(0, { extra: 'no-ball', ...more })); return now(m)!.free; };
+  assert.deepEqual([free(2005), free(2010), free(2010, { high: true }), free(2018, { high: true })], [false, true, false, true]);
+});
+test('a drawn match says who led on first innings', () => {
+  const m = ready('test');
+  now(m)!.runs = 300;
+  now(m)!.why = 'all out';
+  openInnings(m);
+  now(m)!.runs = 250;
+  until(m, () => !!m.done);
+  assert.equal(m.done!.text, 'Match drawn');
+  assert.equal(m.done!.lead, null, 'the second side never finished');
+  const n = ready('test');
+  now(n)!.runs = 300;
+  now(n)!.why = 'all out';
+  openInnings(n);
+  now(n)!.runs = 301;
+  until(n, () => !!n.done);
+  assert.equal(n.done!.lead, n.innings[1]!.side);
+});
+test('rain in the second innings shortens it and moves the target', () => {
+  const m = ready('odi', { sky: 'cloud', seed: 9 });
+  m.rain = null;
+  now(m)!.runs = 250;
+  now(m)!.balls = 299;
+  record(m, hit(0));
+  m.rain = { innings: 1, over: 20, lost: 10 };
+  decide(m);
+  assert.equal(now(m)!.target, 251);
+  until(m, () => now(m)!.balls === 120);
+  assert.equal(capOf(m), 40);
+  assert.ok(now(m)!.target! < 251 && now(m)!.target! > 180, `${now(m)!.target}`);
+  assert.match(m.news.at(-1)!, /now need \d+ in 40 overs/);
+  const t = now(m)!.target!;
+  until(m, () => !!m.done);
+  assert.ok(m.done!.text.endsWith(`won by ${t - 1} runs, by the rain rule`), m.done!.text);
+  assert.equal(now(m)!.balls, 240);
+});
+test('rain in the first innings shortens both, and the side cut short is owed runs', () => {
+  const m = ready('odi', { sky: 'cloud', seed: 9 });
+  m.rain = { innings: 0, over: 30, lost: 10 };
+  until(m, () => now(m)!.balls === 180);
+  assert.equal(capOf(m), 45);
+  now(m)!.runs = 200;
+  until(m, () => !!now(m)!.why);
+  decide(m);
+  assert.equal(capOf(m), 45);
+  assert.ok(now(m)!.target! > 201, `${now(m)!.target}`);
+});
+test('a Test has sessions of its own weather, and the clouds bring rain', () => {
+  let [lost, all, cloudy] = [0, 0, 0];
+  for (let seed = 1; seed < 120; seed++) {
+    const m = newMatch(setup('test', { sky: 'cloud', seed }));
+    assert.equal(m.weather!.length, 5);
+    m.weather!.forEach((d, k) => { assert.equal(d.length, 3); assert.equal(m.allowed[k], d.reduce((n, s) => n + s.balls, 0)); for (const s of d) { lost += s.lost; all += 30; if (s.sky === 'cloud') cloudy++; else assert.equal(s.lost, 0); } });
+  }
+  assert.ok(lost / all > 0.07 && lost / all < 0.17, `${lost / all}`);
+  assert.ok(cloudy > 119 * 15 * 0.5);
+  const m = ready('test', { sky: 'cloud', seed: 3 });
+  m.weather![0] = [{ sky: 'sun', balls: 60, lost: 0 }, { sky: 'cloud', balls: 60, lost: 20 }, { sky: 'sun', balls: 180, lost: 0 }];
+  assert.equal(skyNow(m), 'sun');
+  const dry = conditions(m).swing;
+  until(m, () => m.today === 60);
+  assert.equal(skyNow(m), 'cloud');
+  assert.match(m.news.at(-1)!, /Rain after lunch: 20 overs lost/);
+  now(m)!.age = 0;
+  assert.ok(conditions(m).swing > dry);
+});
+/** A T20 with the scores level. */
+const levels = (year = 2015, more: Partial<Setup> = {}) => {
+  const m = ready('t20', { year, seed: 21, ...more });
+  m.rain = null;
+  until(m, () => !!m.innings[0]!.why);
+  decide(m);
+  until(m, () => !!now(m)!.why || !!m.extra || !!m.done);
+  return m;
+};
+test('level scores go to a super over: six balls and two wickets each', () => {
+  const m = levels();
+  assert.equal(m.done, null);
+  const x = live(m);
+  assert.notEqual(x, m);
+  while (need(x).what !== 'ball') decide(x);
+  assert.equal(now(x)!.side, m.innings[1]!.side, 'whoever batted second goes first');
+  record(x, hit(4, { boundary: true }));
+  record(x, hit(0, { out: 'bowled' }));
+  while (need(x).what !== 'ball') decide(x);
+  record(x, hit(0, { out: 'bowled' }));
+  assert.equal(now(x)!.why, 'all out');
+  while (need(x).what !== 'ball') decide(x);
+  assert.equal(now(x)!.target, 5);
+  for (let n = 0; n < 6; n++) record(x, hit(0));
+  settleExtra(m);
+  assert.match(m.done!.text, /Match tied. .* won the super over/);
+  assert.equal(m.done!.winner, m.innings[1]!.side);
+  assert.equal(live(m), m);
+  assert.equal(m.innings.length, 2, 'nothing in it counts for the averages');
+});
+test('a tied super over goes to boundaries, or to another one from late 2019', () => {
+  const play = (m: Match) => { const x = live(m); until(x, () => !!x.done, hit(0)); settleExtra(m); };
+  const old = levels(2015);
+  now(old)!.bat[0]!.fours = 3;
+  play(old);
+  assert.match(old.done!.text, /more boundaries/);
+  const late = levels(2021);
+  play(late);
+  assert.equal(late.done, null);
+  assert.equal(late.extra!.length, 2);
+  assert.match(levels(2007).done!.text, /bowl-out/);
+  const m = levels(2021);
+  playOut(m);
+  assert.ok(m.done, 'the computer can see one out');
+});
+test('a tied one-dayer stays tied, unless someone has to go through', () => {
+  for (const [knockout, extra] of [[false, false], [true, true]] as const) {
+    const m = ready('odi', { year: 2019, knockout });
+    m.rain = null;
+    until(m, () => !!m.done || !!m.extra);
+    assert.equal(!!m.extra, extra);
+    if (!extra) assert.equal(m.done!.text, 'Match tied');
+  }
+});
+test('you’re the one who bats in a super over if you can', () => {
+  const s = setup('t20', { year: 2015 });
+  const me = s.teams[0].players[6]!;
+  me.bat = 60;
+  const m = levels(2015, { teams: s.teams, star: me.id });
+  const x = live(m);
+  assert.equal(x.setup.teams[0].players[0]!.id, me.id);
+});
+test('an impact player comes on at the break, never for you, and stays in the book', () => {
+  const s = setup('t20', { year: 2024, level: 'league', comp: 'Indian Premier League' });
+  s.teams = s.teams.map((t, k) => ({ ...t, bench: [{ ...t.players[0]!, id: `bat${k}`, name: 'Sub Bat', bat: 80, bowl: 5, style: null }, { ...t.players[0]!, id: `bowl${k}`, name: 'Sub Bowl', bat: 5, bowl: 85, style: 'fast' as const }] })) as unknown as Setup['teams'];
+  s.star = s.teams[0].players[10]!.id;
+  const m = playOut(newMatch(s));
+  const on = m.setup.teams.map((t) => t.players.filter((p) => /^(bat|bowl)\d/.test(p.id)).length);
+  assert.deepEqual(on, [1, 1]);
+  assert.ok(m.setup.teams[0].players.some((p) => p.id === s.star));
+  for (const t of m.setup.teams) assert.equal(t.players.length, 11);
+  for (const i of m.innings) for (const b of [...i.bat, ...i.bowl]) assert.ok(man(m, b.id));
+});
+test('a match saved before the rules changed plays out to the same end', () => {
+  const m = newMatch(setup('odi', { seed: 31 }));
+  delete m.laws; delete m.weather; delete m.rain;
+  const copy = JSON.parse(JSON.stringify(m)) as Match;
+  playOut(m);
+  assert.ok(m.done && !m.extra && m.innings.every((i) => i.cap === undefined && i.short === undefined));
+  assert.deepEqual(playOut(copy), m);
+  assert.ok(lawsFor({ kind: 'odi', year: 2012 }).v);
 });

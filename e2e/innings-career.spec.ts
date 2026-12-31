@@ -96,6 +96,7 @@ test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({
   await page.getByRole('tab', { name: 'Train' }).click();
   await page.getByRole('button', { name: /Captain’s puzzle/ }).click();
   await page.getByText('Club', { exact: true }).click();
+  await expect(page.getByText('After a gold')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (let n = 1; n <= 2; n++) {
     await expect(page.getByRole('heading', { name: `Batter ${n} of 2` })).toBeVisible();
@@ -105,6 +106,14 @@ test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({
     await page.getByRole('button', { name: n < 2 ? 'Next batter' : /./ }).last().click();
   }
   await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText(/puzzle is up \d+ to \d+/);
+  // Again, for nothing: no day goes by, and nothing is earned.
+  await page.getByRole('button', { name: 'Again, as free practice' }).click();
+  await expect(page.getByRole('heading', { name: 'Batter 1 of 2' })).toBeVisible();
+  for (let n = 1; n <= 2; n++) {
+    await page.getByRole('button', { name: 'Bowl to them' }).click();
+    await page.getByRole('button', { name: n < 2 ? 'Next batter' : /./ }).last().click();
+  }
+  await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText('earned nothing');
 });
 
 test('takes over a famous match in the last over, and can come back to it', async ({ page }) => {

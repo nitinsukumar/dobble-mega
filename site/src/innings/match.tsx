@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Delivery } from '../../../shared/innings/bowling.ts';
-import { giveBall, followOn, limited, man, need, now, openInnings, oversOf, record, sendIn, surname, takeToss, team, waiting, type Match, type Outcome } from '../../../shared/innings/match.ts';
-import { bowlerFor, faceUp, menFor, outcomeOf, review, runIn, sendDown, spinner, type Played } from '../../../shared/innings/middle.ts';
+import { chase, giveBall, followOn, limited, live, man, need, now, openInnings, oversOf, record, sendIn, settleExtra, skyNow, surname, takeToss, team, waiting, type Match, type Outcome } from '../../../shared/innings/match.ts';
+import { bowlerFor, faceUp, menFor, outcomeOf, overturn, runIn, sendDown, shortsGone, spinner, theyReview, weakIn, type Played } from '../../../shared/innings/middle.ts';
 import { isIn, settleFor, turn, WAYS, type Seat, type Turn, type Way } from '../../../shared/innings/seat.ts';
-import { conditions, simulate, wantsToDeclare } from '../../../shared/innings/simulate.ts';
+import { conditions, ringLimit, simulate, wantsToDeclare } from '../../../shared/innings/simulate.ts';
 import { say, state, total } from '../../../shared/innings/words.ts';
 import { declare } from '../../../shared/innings/match.ts';
 import { Bat, type Facing } from './bat.tsx';
 import { Bowl, plansOf, type Attack } from './bowl.tsx';
-import { newWork } from '../../../shared/innings/plans.ts';
+import { fieldFor, newWork, WEAK_SAYS, type Way as Out } from '../../../shared/innings/plans.ts';
+import { knows, noticed, TAG_SAYS, timesUsed, watchYou } from '../../../shared/innings/notebook.ts';
+import { boost } from '../../../shared/innings/skills.ts';
 import { afterBatting, afterBowling, confidence, HIGH, inWords } from '../../../shared/innings/confidence.ts';
 import { count, Pick, Radar, Stars, type Line } from './bits.tsx';
 import { BowlerList, Captain, viceSays } from './captain.tsx';
@@ -53,7 +55,9 @@ function Strip({ m, me, tips }: { m: Match; me: string; tips?: 'bat' | 'bowl' })
   const b = i.bowl.find((x) => x.id === (i.bowler ?? i.last));
   const doing = tips && i.bowler ? (tips === 'bat' ? i.striker : i.bowler) : null;
   const sure = doing ? confidence(m, doing)[tips!] : 0;
-  const say = tips && !i.why && i.bowler ? edges(m)[tips].slice(0, 2) : [];
+  const known = tips === 'bat' && m.laws && noticed(m.eyes?.[i.striker!]);
+  const first = known ? [`They know about you and ${TAG_SAYS[known.tag]}`] : tips === 'bowl' && i.short && shortsGone(m) ? ['No more bouncers this over'] : [];
+  const say = tips && !i.why && i.bowler ? [...first, ...edges(m)[tips]].slice(0, 2) : [];
   return (
     <div className="in-strip">
       <p>{bat(i.striker, true)}{bat(i.partner, false)}</p>
@@ -69,7 +73,9 @@ const headline = (m: Match) => {
 };
 
 export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () => Promise<View>; keep: Keep; onSave: (k: Keep) => void; onEnd: (k: Keep) => void; onLeave: () => void }) {
-  const { match: m, seat } = keep;
+  const { match: whole, seat } = keep;
+  // The super over, while there's one on.
+  const m = live(whole);
   const [, draw] = useState(0);
   const redraw = () => draw((n) => n + 1);
   const [at, setAt] = useState<Turn | 'loading' | 'catch' | 'captain' | 'broken'>('loading');
@@ -80,12 +86,17 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   // What a batter has faced lately, and dot balls in a row: it only matters over by over, so it isn't saved.
+  const soft = m.laws ? 1 + boost(man(m, seat.me), 'slip') : 1;
   const seen = useRef<{ who: string; balls: Delivery[]; quiet: number }>({ who: '', balls: [], quiet: 0 });
   const work = useRef(newWork()).current;
+  /** something to tell you after this ball */
+  const news = useRef('');
+  const tell = () => { const t = news.current; news.current = ''; return t; };
   const colors = useMemo(() => clothes(m), [m]);
 
   /** Puts the right people on the field. */
   const cast = useCallback(async () => {
+    const m = live(whole);
     const i = now(m)!;
     const field = i.side ? 0 : 1;
     const v = (view.current ??= await stage());
@@ -100,14 +111,14 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
       partner: { face: face(two, names[0]!), kit: kit(ours, two, { ...worn(two), mirror: two.hand === -1 }), side: two.hand },
       bowler: { face: face(bowl, names[1]!), kit: kit(theirs, bowl, { ...worn(bowl), mirror: bowl.arm === -1 }), arm: bowl.arm },
       faces: [...new Set(others.map((p) => faceOf(p, names[1]!)))].slice(0, 4).sort(),
-      side: bat.hand, spin: spinner(bowl), pitch: m.setup.pitch, sky: m.setup.sky, ball: m.setup.kind === 'test' ? (m.setup.sky === 'night' ? 'pink' : 'red') : 'white',
+      side: bat.hand, spin: spinner(bowl), pitch: m.setup.pitch, sky: skyNow(m), ball: m.setup.kind === 'test' ? (m.setup.sky === 'night' ? 'pink' : 'red') : 'white',
     };
     await v.cast(look, menFor(m));
-  }, [m]);
+  }, [whole]);
 
   /** Looks at the match and goes to whatever comes next. */
   const onward = useCallback(async () => {
-    const t = keep.famous && verdict(m, seat, keep.famous.goal) !== null ? 'end' : turn(m, seat);
+    const t = keep.famous && verdict(whole, seat, keep.famous.goal) !== null ? 'end' : turn(whole, seat);
     onSave(keep);
     if (t === 'end') return setAt('end');
     if (t === 'bat' || t === 'bowl') {
@@ -124,18 +135,22 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
       setRound((n) => n + 1);
     }
     setAt(t);
-  }, [m, cast]);
+  }, [whole, cast]);
   useEffect(() => { void onward(); }, [onward]);
 
   /** Writes a ball down. */
   const write = (o: Outcome, played?: Played, line?: Line | null) => {
     const i = now(m)!;
-    const k = m.innings.length - 1;
+    // Super overs keep their own drawings.
+    const k = m.innings.length - 1 + (m === whole ? 0 : whole.extra!.length * 10);
+    const heard = m.news.length;
     keep.feed.push(say(m, o, played?.contact?.v && played.contact.how !== 'edge' ? played.contact.shot.name.toLowerCase() : undefined));
     if (keep.feed.length > 60) keep.feed.splice(0, keep.feed.length - 60);
     if (line && i.striker === seat.me) (keep.shots[k] ??= []).push(line);
     seen.current.quiet = o.runs || o.out ? 0 : seen.current.quiet + 1;
     record(m, o);
+    if (!i.why && !m.done) for (const text of m.news.slice(heard)) { keep.feed.push({ over: '', text, big: true }); news.current = text; }
+    if (m !== whole) settleExtra(whole);
     onSave(keep);
   };
   const remember = (d: Delivery) => {
@@ -145,23 +160,19 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     s.balls.push(d);
     if (s.balls.length > 6) s.balls.shift();
   };
-  /** A leg-before decision, with a replay if there's one left. `mine` is true when the wicket would be yours. */
+  /** A decision for leg before or a catch behind, with a replay if there's one left. `mine` is true when the wicket would be yours. */
   const query = (b: Played, mine: boolean): Query | null => {
-    if (!b.pad || b.extra === 'no-ball' || now(m)!.free) return null;
+    if ((!b.pad && !b.edge) || b.extra === 'no-ball' || now(m)!.free) return null;
+    const given = (b.edge ?? b.pad)!.given;
+    const title = given ? `Given out, ${b.edge ? 'caught behind' : 'LBW'}` : 'Not out, says the umpire';
+    const ask = (side: 0 | 1) => () => { const r = overturn(m, b, side); return { lines: r.lines, verdict: r.out ? 'Out!' : 'Not out' }; };
+    const them = seat.side ? 0 : 1;
+    if (theyReview(m, b, them)) return { title: `${title}. They’re reviewing it`, left: m.reviews[them], theirs: true, ask: ask(them), then: () => undefined };
     const left = m.reviews[seat.side];
     // Nobody appeals for one that was never close.
-    const interest = mine ? !b.pad.given && (b.pad.hits > -0.12 && b.pad.high > -0.12 && b.pad.pitched !== 'leg') : b.pad.given;
+    const interest = mine ? !given && (!b.pad || (b.pad.hits > -0.12 && b.pad.high > -0.12 && b.pad.pitched !== 'leg')) : given;
     if (!left || !interest || !(seat.captain || seat.me)) return null;
-    return {
-      title: b.pad.given ? 'Given out, LBW' : 'Not out, says the umpire', left,
-      ask: () => {
-        const r = review(b);
-        b.out = r.out ? 'lbw' : null;
-        if (!r.kept) m.reviews[seat.side]--;
-        return { lines: r.lines, verdict: r.out ? 'Out!' : 'Not out' };
-      },
-      then: () => undefined,
-    };
+    return { title, left, ask: ask(seat.side), then: () => undefined };
   };
 
   /** The computer sees out the over for you. */
@@ -181,9 +192,14 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     return {
       level: seat.difficulty, side: man(m, me)!.hand, spin: spinner(man(m, bowler)), calls: seat.calls, men: () => menFor(m),
       next: () => sendDown(m, seat.difficulty), face: (d, s) => faceUp(m, d, s, seat.difficulty),
-      book: (r, line) => { afterBatting(confidence(m, me), r); write(outcomeOf(m, r as Played), r as Played, line); },
+      book: (r, line) => {
+        afterBatting(confidence(m, me), r);
+        const said = m.laws && me === seat.me ? watchYou(m, me, r.delivery, man(m, me)!.hand, r.runs, !!r.out && r.out !== 'run out') : null;
+        write(outcomeOf(m, r as Played), r as Played, line);
+        if (said) news.current = said;
+      },
       more: () => m.innings.length === inns && turn(m, seat) === 'bat' && i.striker === me && i.bowler === bowler,
-      hint: () => (i.free ? 'Free hit! You can’t be caught or bowled.' : (i.bat.find((b) => b.id === me)?.balls ?? 0) === 0 ? 'Flick where you want to hit it.' : ''),
+      hint: () => tell() || (i.free ? 'Free hit! You can’t be caught or bowled.' : (i.bat.find((b) => b.id === me)?.balls ?? 0) === 0 ? 'Flick where you want to hit it.' : ''),
       query: (r) => query(r as Played, false),
       score: () => ({ ...headline(m), under: <Strip m={m} me={seat.me} tips="bat" />, about: state(m), last: i.over }),
     };
@@ -193,15 +209,28 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     const me = i.bowler!;
     const [bat, inns] = [i.striker, m.innings.length];
     const p = man(m, me)!;
-    const plans = plansOf(work, bowlerFor(m, p), man(m, bat)!.hand, () => bat!, p.skills);
+    const spin = spinner(p);
+    const weak = () => weakIn(m, man(m, bat)!, spin);
+    const plans = plansOf(work, bowlerFor(m, p), man(m, bat)!.hand, {
+      who: () => bat!, weak, known: () => !m.laws || knows(m.book, bat!, spin, weak()),
+      used: (id) => (m.laws ? timesUsed(m.book, bat!, id) : 0), spent: () => shortsGone(m), skills: p.skills,
+    });
+    const own = m.field[seat.side].own;
+    const want = (way: Out) => fieldFor(way, ringLimit(m), spin);
     return {
-      plans, skip: skipOver,
+      plans, skip: skipOver, news: tell, soft,
+      field: { on: (x) => JSON.stringify(own[me]) === JSON.stringify(want(x.way)), set: (x) => { own[me] = want(x.way); view.current?.place(menFor(m)); onSave(keep); } },
       level: seat.difficulty, bowler: { ...bowlerFor(m, p), name: p.name }, side: man(m, i.striker)!.hand, men: () => menFor(m),
       beyond: (ball) => beyond(ball, man(m, i.bowler)?.skills),
       deliver: (a) => { const b = runIn(m, a, seat.difficulty, seen.current.who === i.striker ? seen.current.balls : [], seen.current.quiet, undefined, plans.target()); remember(b.delivery); return b; },
-      book: (b, line) => { afterBowling(confidence(m, me), b as Played); write(outcomeOf(m, b as Played), b as Played, line); },
+      book: (b, line) => {
+        const got = (b as Played).learnt;
+        afterBowling(confidence(m, me), b as Played);
+        write(outcomeOf(m, b as Played), b as Played, line);
+        if (got) news.current = `You’ve worked out ${surname(man(m, bat)!.name)}: ${WEAK_SAYS[got].toLowerCase()}.`;
+      },
       more: () => m.innings.length === inns && turn(m, seat) === 'bowl' && i.striker === bat && i.bowler === me,
-      hint: () => (i.over.length === 0 && (i.bowl.find((x) => x.id === me)?.balls ?? 0) === 0 ? 'Hold, then let go as the ring closes.' : seen.current.who !== bat ? plans.weak().say : ''),
+      hint: () => (i.over.length === 0 && (i.bowl.find((x) => x.id === me)?.balls ?? 0) === 0 ? 'Hold, then let go as the ring closes.' : seen.current.who !== bat ? plans.weak()?.say ?? 'Try a plan, and see how they get out.' : ''),
       mine: () => seat.way === 'all', query: (b) => query(b as Played, true),
       score: () => ({ ...headline(m), under: <Strip m={m} me={seat.me} tips="bowl" />, about: state(m), last: i.over }),
     };
@@ -212,7 +241,8 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     <>
       <Pick label="How you play" value={seat.way} onPick={(way) => { seat.way = way; redraw(); }} options={(Object.keys(WAYS) as Way[]).map((id) => ({ id, name: WAYS[id].name, about: WAYS[id].about }))} />
       {seat.captain && now(m) && !now(m)!.why && <button type="button" className="in-second" onClick={() => setAt('captain')}>Captain’s choices</button>}
-      <Scorecard m={m} me={seat.me} />
+      {m.laws && m.reviews.some(Boolean) && <p className="in-note">Reviews left this innings: {m.reviews[seat.side]}.</p>}
+      <Scorecard m={whole} me={seat.me} />
     </>
   );
   const toss = (chose: 'bat' | 'bowl') => { takeToss(m, chose); void onward(); };
@@ -230,7 +260,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
       {at === 'bat' && on && view.current && <Bat key={round} view={view.current} on={on as Facing} finish="Save and leave" extra={settings} onDone={() => void onward()} onFinish={onLeave} />}
       {at === 'bowl' && on && view.current && <Bowl key={round} view={view.current} on={on as Attack} finish="Save and leave" extra={settings} onDone={() => void onward()} onFinish={onLeave} />}
       {at === 'catch' && view.current && (
-        <Drill key={pending.current!.seed} view={view.current} task="high" level={seat.difficulty} seed={pending.current!.seed} goes={1} onDone={(good) => {
+        <Drill key={pending.current!.seed} view={view.current} task="high" level={seat.difficulty} seed={pending.current!.seed} goes={1} soft={soft} onDone={(good) => {
           const { o } = pending.current!;
           write(good ? o : { runs: 1 });
           void onward();
@@ -246,7 +276,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
       {at === 'toss' && (
         <div className="in-card in-menu" role="dialog" aria-label="The toss">
           <h1 className="in-h">You won the toss</h1>
-          <p className="in-lede">{m.setup.ground}. {PITCH_SAYS[m.setup.pitch]} {SKY_SAYS[m.setup.sky]}</p>
+          <p className="in-lede">{m.setup.ground}. {PITCH_SAYS[m.setup.pitch]} {SKY_SAYS[skyNow(m)]}</p>
           <button type="button" className="in-go" onClick={() => toss('bat')}>Bat first</button>
           <button type="button" className="in-second" onClick={() => toss('bowl')}>Bowl first</button>
         </div>
@@ -257,7 +287,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
           <p className="in-lede">They’re {m.innings[0]!.runs - m.innings[1]!.runs} behind. Your bowlers have just sent down {oversOf(m.innings[1]!.balls)} overs, and the pitch will only get harder to bat on.</p>
           <button type="button" className="in-go" onClick={() => { followOn(m, true); void onward(); }}>Enforce the follow-on</button>
           <button type="button" className="in-second" onClick={() => { followOn(m, false); void onward(); }}>Bat again ourselves</button>
-          <Scorecard m={m} me={seat.me} />
+          <Scorecard m={whole} me={seat.me} />
         </div>
       )}
       {at === 'bowler' && (
@@ -283,7 +313,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
 
 /** The parts of a match you aren't in: the score ticks over, with the commentary, until you're needed. */
 function Watch({ keep, write, onStop, onLeave, onCaptain, onSheet, onCatch, held }: { keep: Keep; write: (o: Outcome) => void; onStop: () => void; onLeave: () => void; onCaptain: () => void; onSheet: () => void; onCatch: (o: Outcome) => void; held: boolean }) {
-  const { match: m, seat } = keep;
+  const { seat } = keep;
   const [, draw] = useState(0);
   const [paused, setPaused] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -292,6 +322,7 @@ function Watch({ keep, write, onStop, onLeave, onCaptain, onSheet, onCatch, held
   const over = useRef(false);
   /** One step. False once it's someone's turn who isn't the computer. */
   const step = (): boolean => {
+    const m = live(keep.match);
     if (turn(m, seat) !== 'watch') return false;
     if (need(m).what !== 'ball') { settleFor(m, seat); return true; }
     if (!(seat.captain && now(m)!.side === seat.side) && wantsToDeclare(m)) { declare(m); return true; }
@@ -311,6 +342,7 @@ function Watch({ keep, write, onStop, onLeave, onCaptain, onSheet, onCatch, held
     const beat = () => {
       if (over.current) return;
       let wait = 0;
+      const m = live(keep.match);
       if (!still.current) {
         const near = isIn(m, seat.me) || now(m)?.bowler === seat.me;
         const goes = quick ? 60 : near || limited(m) ? 1 : 3;
@@ -329,6 +361,7 @@ function Watch({ keep, write, onStop, onLeave, onCaptain, onSheet, onCatch, held
     document.addEventListener('visibilitychange', hide);
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', hide); };
   }, [quick]);
+  const m = live(keep.match);
   const i = now(m);
   return (
     <div className="in-card in-menu in-watch">
@@ -358,7 +391,9 @@ function Watch({ keep, write, onStop, onLeave, onCaptain, onSheet, onCatch, held
 
 /** Between innings. The captain settles the batting order here. */
 function Break({ keep, onGo, onLeave }: { keep: Keep; onGo: () => void; onLeave: () => void }) {
-  const { match: m, seat } = keep;
+  const { seat } = keep;
+  const [m] = useState(() => live(keep.match));
+  const extra = m !== keep.match;
   // A captain who made them follow on has already opened the innings.
   const last = now(m)?.bat.length ? now(m) : m.innings.at(-2) ?? null;
   const [side] = useState<0 | 1>(() => need(m).side as 0 | 1);
@@ -367,7 +402,13 @@ function Break({ keep, onGo, onLeave }: { keep: Keep; onGo: () => void; onLeave:
   const order = team(m, side).players;
   const c = conditions(m);
   const swap = (k: number, d: number) => { [order[k], order[k + d]] = [order[k + d]!, order[k]!]; draw((n) => n + 1); };
-  const target = last && (limited(m) ? m.innings.length === 1 : m.innings.filter((i) => i.bat.length).length === 3) ? [0, 1].map((s) => m.innings.filter((i) => i.side === s).reduce((n, i) => n + i.runs, 0)) : null;
+  const target = now(m) && !now(m)!.why ? now(m)!.target : m.innings.length ? chase(m, side) : null;
+  // What you know about the side you're about to bowl to.
+  const book = mine || !m.laws ? [] : order.flatMap((p) => {
+    const says = [false, true].flatMap((spin) => { const w = weakIn(m, p, spin); return knows(m.book, p.id, spin, w) ? [{ spin, w }] : []; });
+    const line = says.length === 2 && says[0]!.w === says[1]!.w ? WEAK_SAYS[says[0]!.w] : says.map(({ spin, w }) => `${spin ? 'To spin' : 'To pace'}: ${WEAK_SAYS[w].toLowerCase()}`).join('. ');
+    return says.length ? [{ id: p.id, name: p.name, line }] : [];
+  });
   const go = () => {
     unlock();
     if (!now(m) || now(m)!.why) openInnings(m, side);
@@ -380,9 +421,9 @@ function Break({ keep, onGo, onLeave }: { keep: Keep; onGo: () => void; onLeave:
   return (
     <div className="in-card in-menu" role="dialog" aria-label="Between innings">
       <button type="button" className="in-quiet in-back" onClick={onLeave}>Save and leave</button>
-      <h1 className="in-h">{target ? `${team(m, side).name} need ${target[side ? 0 : 1]! - target[side]! + 1}` : last ? `${team(m, last.side).name} ${total(last)}` : `${team(m, 0).name} v ${team(m, 1).name}`}</h1>
-      <p className="in-lede">{m.news.slice(-2).join(' ')}</p>
-      {!last && <p className="in-note">{m.setup.ground}. {PITCH_SAYS[m.setup.pitch]} {SKY_SAYS[m.setup.sky]}</p>}
+      <h1 className="in-h">{target ? `${team(m, side).name} need ${target}` : extra ? 'Super over' : last ? `${team(m, last.side).name} ${total(last)}` : `${team(m, 0).name} v ${team(m, 1).name}`}</h1>
+      <p className="in-lede">{m.news.slice(-3).join(' ')}</p>
+      {!last && !extra && <p className="in-note">{m.setup.ground}. {PITCH_SAYS[m.setup.pitch]} {SKY_SAYS[skyNow(m)]}</p>}
       {last && !limited(m) && <p className="in-note">Day {m.day}. {c.turn > 0.6 ? 'The pitch is turning sharply now.' : c.turn > 0.4 ? 'The pitch has started to turn.' : 'The pitch is holding together.'}</p>}
       <button type="button" className="in-go" onClick={go}>{mine ? 'Start batting' : 'Take the field'}</button>
       {mine && seat.captain && (
@@ -399,7 +440,13 @@ function Break({ keep, onGo, onLeave }: { keep: Keep; onGo: () => void; onLeave:
           </ol>
         </section>
       )}
-      {last && <Scorecard m={m} me={seat.me} />}
+      {book.length > 0 && (
+        <section>
+          <h2>In your notebook</h2>
+          <ul className="in-book">{book.map((b) => <li key={b.id}><strong>{b.name}</strong><span>{b.line}.</span></li>)}</ul>
+        </section>
+      )}
+      {(last || extra) && <Scorecard m={keep.match} me={seat.me} />}
     </div>
   );
 }
@@ -413,11 +460,13 @@ function End({ keep, onDone }: { keep: Keep; onDone: () => void }) {
   const bowled = m.innings.flatMap((i) => i.bowl.filter((x) => x.id === seat.me));
   const shots = Object.values(keep.shots).flat();
   const me = man(m, seat.me);
+  const overs = (m.extra ?? []).filter((x) => x.innings.length === 2);
   return (
     <div className="in-card in-menu" role="dialog" aria-label="Result">
       <h1 className="in-h">{f ? (did ? 'You did it' : 'Not this time') : done.winner === null ? done.text : done.winner === seat.side ? 'You won' : 'You lost'}</h1>
       {f && <Stars n={did ? seat.difficulty + 1 : 0} />}
       <p className="in-lede">{(done.winner !== null || (f && done.text)) && `${done.text}. `}{done.best && `Player of the match: ${man(m, done.best)!.name}.`}</p>
+      {overs.map((x, k) => <p key={k} className="in-lede">Super over: {x.innings.map((i) => `${team(m, i.side).name} ${total(i)}`).join(', ')}.</p>)}
       {me && (mine.length > 0 || bowled.length > 0) && (
         <p className="in-lede"><strong>{me.name}</strong>: {[...mine.map(({ b }) => `${b.runs}${b.out ? '' : '*'} from ${count(b.balls, 'ball')}`), ...bowled.map((b) => `${b.wickets} for ${b.runs}`)].join(', ')}.</p>
       )}

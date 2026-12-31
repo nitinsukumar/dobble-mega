@@ -1,11 +1,12 @@
 import { rng } from '../rng.ts';
 import { bestShot, lean, meet, past, stepAt, type Out, type Side, type Swing } from './batting.ts';
-import { BOWLERS, bowl, bowlAt, type Aim, type Ball, type Bowler, type Delivery, type Style } from './bowling.ts';
+import { BOWLERS, bowl, bowlAt, overstep, type Aim, type Ball, type Bowler, type Delivery, type Style } from './bowling.ts';
 import type { Skill } from './career.ts';
 import { SIDES, field, illegal, menAt, planField, type Fielder, type Spot } from './field.ts';
 import { PITCHES, strike } from './flight.ts';
 import { LEVELS, type Level, type Result } from './nets.ts';
-import type { Target } from './plans.ts';
+import { askAgain, type Tag } from './notebook.ts';
+import { atStumps, patch, plansFor, targetOf, type Target, type Way } from './plans.ts';
 import { count, deliverTo, newSpell, type Bowled, type Spell } from './spell.ts';
 
 /** One mini-game for each skill. Every one has three standards, and three medals at each. */
@@ -17,10 +18,10 @@ export const GAMES: Record<Skill, Game> = {
   power: { skill: 'power', name: 'Clear the rope', how: 'Hold, then flick, to hit it in the air. Only the ones that reach the rope count.', kind: 'bat', goes: 6, unit: 'points', teaches: 'Hitting sixes' },
   finish: { skill: 'finish', name: 'Last-over chase', how: 'One over, and every run counts. A wicket costs you five.', kind: 'bat', goes: 6, unit: 'runs', teaches: 'Scoring when it matters' },
   running: { skill: 'running', name: 'Quick singles', how: 'The field is in. Only the runs you run count, and being run out costs three.', kind: 'bat', goes: 6, unit: 'runs', teaches: 'Judging a run' },
-  yorker: { skill: 'yorker', name: 'Knock one over', how: 'Hit the lit stump, right up in the blockhole. Aim very full.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Yorkers' },
-  swing: { skill: 'swing', name: 'Round the cone', how: 'Land it in the ring, then make it pass the cone on the side you’re told. Flick as you let go to move it.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Swing, or drift and turn' },
-  length: { skill: 'length', name: 'Land it on the coin', how: 'A coin on the pitch, and a new place every ball. The closer you land, the more it’s worth.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Line and length' },
-  fool: { skill: 'fool', name: 'Fool the batter', how: 'A real batter who learns. Beat the bat or take the edge. Set them up, then bowl the wicket ball.', kind: 'bowl', goes: 8, unit: 'points', teaches: 'Slower balls and googlies' },
+  yorker: { skill: 'yorker', name: 'Knock one over', how: 'Hit the lit stump with the wicket ball from Short, then full. Aim very full.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Yorkers' },
+  swing: { skill: 'swing', name: 'Round the cone', how: 'The wicket balls that move. Land it in the ring, then make it pass the cone on the side you’re told. Flick as you let go.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Swing, or drift and turn' },
+  length: { skill: 'length', name: 'Land it on the coin', how: 'The balls that set a batter up, from your own plans. A new place every ball: land it in the ring, and nearer the coin is worth more.', kind: 'bowl', goes: 6, unit: 'points', teaches: 'Line and length' },
+  fool: { skill: 'fool', name: 'Fool the batter', how: 'A real batter who learns. Pick a weakness, set them up for it, then bowl the wicket ball.', kind: 'bowl', goes: 8, unit: 'points', teaches: 'Slower balls and googlies' },
   slip: { skill: 'slip', name: 'Slip catches', how: 'Slide your hands to the ball and let go as it arrives.', kind: 'slip', goes: 6, unit: 'held', teaches: 'Catching' },
   throw: { skill: 'throw', name: 'Direct hits', how: 'Slide the mark onto the stumps and let go before they’re home.', kind: 'throw', goes: 6, unit: 'run out', teaches: 'Throwing' },
   captain: { skill: 'captain', name: 'Captain’s puzzle', how: 'Here’s where a batter likes to hit it. Move the field to stop them, then see how it goes.', kind: 'puzzle', goes: 2, unit: 'out of 100', teaches: 'Setting a field' },
@@ -30,23 +31,23 @@ export const MEDAL = ['No medal', 'Bronze', 'Silver', 'Gold'] as const;
 /** Bronze, silver and gold, at each standard. Set by watching robots of different skill play thousands of each. */
 export const MARKS: Record<Skill, readonly [readonly number[], readonly number[], readonly number[]]> = {
   gaps: [[8, 12, 15], [6, 10, 13], [5, 8, 11]], short: [[9, 13, 15], [8, 11, 14], [7, 11, 13]], spin: [[13, 15, 17], [10, 13, 15], [8, 11, 13]], power: [[5, 10, 14], [4, 10, 14], [3, 8, 13]], finish: [[13, 19, 24], [10, 16, 20], [6, 12, 18]], running: [[4, 5, 7], [2, 4, 5], [2, 3, 5]],
-  yorker: [[10, 13, 15], [10, 14, 16], [11, 14, 16]], swing: [[9, 14, 17], [9, 14, 16], [8, 13, 16]], length: [[10, 14, 17], [10, 14, 17], [10, 15, 17]], fool: [[4, 7, 10], [3, 5, 8], [2, 4, 7]],
+  yorker: [[10, 13, 15], [10, 14, 16], [9, 13, 16]], swing: [[9, 14, 17], [8, 13, 16], [7, 12, 16]], length: [[12, 15, 18], [11, 14, 17], [9, 13, 16]], fool: [[4, 7, 10], [3, 5, 8], [2, 4, 7]],
   slip: [[3, 4, 5], [3, 4, 5], [3, 4, 5]], throw: [[2, 4, 5], [2, 4, 5], [2, 4, 5]], captain: [[25, 45, 70], [30, 50, 75], [35, 55, 80]],
 };
 export const medalFor = (skill: Skill, tier: Level, points: number) => MARKS[skill][tier].filter((m) => points >= m).length;
 
-export interface Mark { x: number; y: number; r: number; kind: 'ring' | 'cone' }
+export interface Mark { x: number; y: number; r: number; /** half its length down the pitch, if it isn't round */ long?: number; kind: 'ring' | 'cone' }
 interface Common { skill: Skill; tier: Level; side: Side; random: () => number; men: Fielder[]; go: number; points: number; log: { runs: number; out: boolean }[]; said: string; marks: Mark[] }
-export interface BatGame extends Common { bowler: Bowler; gate: { x: number; y: number; r: number } | null }
-export interface BowlGame extends Common { bowler: Bowler; spell: Spell; target: { x: number; y: number }; way: 1 | -1 }
+export interface BatGame extends Common { bowler: Bowler; gate: { x: number; y: number; r: number } | null; /** what's been getting you out, bowled at you on purpose */ against?: Tag }
+export interface BowlGame extends Common { bowler: Bowler; spell: Spell; target: { x: number; y: number }; way: 1 | -1; /** where on the stumps, for a yorker */ stump: number }
 const D = Math.PI / 180;
 
-export function newBat(skill: Skill, tier: Level, side: Side, seed: number): BatGame {
+export function newBat(skill: Skill, tier: Level, side: Side, seed: number, against?: Tag): BatGame {
   const random = rng(seed);
-  const style: Style = skill === 'spin' ? (random() < 0.5 ? 'legspin' : 'offspin') : skill === 'short' || skill === 'gaps' ? 'fast' : skill === 'power' && random() < 0.4 ? 'offspin' : 'swing';
+  const style: Style = against === 'googly' ? 'legspin' : skill === 'spin' ? (random() < 0.5 ? 'legspin' : 'offspin') : skill === 'short' || skill === 'gaps' ? 'fast' : skill === 'power' && random() < 0.4 ? 'offspin' : 'swing';
   const spin = BOWLERS[style].spin;
   const men = menAt(planField(skill === 'running' ? 0.2 : skill === 'power' || skill === 'finish' ? -0.5 : 0, skill === 'running' ? 1 : 4, spin), side, spin);
-  return { skill, tier, side, random, men, go: 0, points: 0, log: [], said: '', marks: [], bowler: BOWLERS[style], gate: null };
+  return { skill, tier, side, random, men, go: 0, points: 0, log: [], said: '', marks: [], bowler: BOWLERS[style], gate: null, ...(against ? { against } : {}) };
 }
 export function nextBall(g: BatGame): Delivery {
   const r = g.random;
@@ -54,6 +55,8 @@ export function nextBall(g: BatGame): Delivery {
   if (g.skill === 'short') only = 'bouncer';
   if (g.skill === 'spin') only = r() < 0.5 ? (g.bowler.id === 'legspin' ? 'legbreak' : 'offbreak') : g.bowler.id === 'legspin' ? 'googly' : 'arm';
   if (g.skill === 'gaps' || g.skill === 'power') only = g.bowler.spin ? 'offbreak' : r() < 0.7 ? 'stock' : 'outswing';
+  // Two in three are the one you came for; the rest keep you honest.
+  if (g.against && r() < 0.67) only = askAgain(g.against, g.bowler, g.side) ?? only;
   let d = bowl(r, g.bowler, g.tier, PITCHES.true, g.side, only);
   // A ball nobody could hit through a gap isn't a fair question.
   for (let k = 0; k < 12 && g.skill === 'gaps' && bestShot(d, g.side).fit < 0.7; k++) d = bowl(r, g.bowler, g.tier, PITCHES.true, g.side, only);
@@ -116,31 +119,42 @@ export function scoreBat(g: BatGame, r: Result) {
   g.log.push({ runs: Math.max(0, n), out: !!r.out });
 }
 
-export function newBowl(skill: Skill, tier: Level, style: Style, arm: 1 | -1, side: Side, seed: number): BowlGame {
+export function newBowl(skill: Skill, tier: Level, style: Style, arm: 1 | -1, side: Side, seed: number, weak?: Way): BowlGame {
   const random = rng(seed);
-  const spell = newSpell({ style, level: tier, pitch: 'true', field: 'balanced', side, mood: 0.4, seed: seed + 1 });
-  const g: BowlGame = { skill, tier, side, random, men: spell.men, go: 0, points: 0, log: [], said: '', marks: [], bowler: { ...BOWLERS[style], arm }, spell, target: { x: 0, y: 6 }, way: 1 };
+  const spell = newSpell({ style, level: tier, pitch: 'true', field: 'balanced', side, mood: 0.4, seed: seed + 1, ...(weak ? { weak } : {}) });
+  const g: BowlGame = { skill, tier, side, random, men: spell.men, go: 0, points: 0, log: [], said: '', marks: [], bowler: { ...BOWLERS[style], arm }, spell, target: { x: 0, y: 6 }, way: 1, stump: 0 };
   aimNext(g);
   return g;
 }
+/** Drawn the size that counts, the same as in a match. */
+const ringAt = (g: BowlGame): Mark => { const p = patch(g.tier); return { ...g.target, r: p.x, long: p.y, kind: 'ring' }; };
+/** How far from the middle of the ring it landed: 1 is on the line. */
+const offBy = (g: BowlGame, d: Delivery) => { const p = patch(g.tier); return Math.hypot((d.pitch.x - g.target.x) / p.x, (d.pitch.y - g.target.y) / p.y); };
 /** Sets out whatever there is to aim at for the next ball. */
 function aimNext(g: BowlGame) {
   const r = g.random;
   const spin = g.bowler.spin;
   if (g.skill === 'length') {
-    g.target = { x: (r() - 0.5) * [0.4, 0.6, 0.8][g.tier], y: spin ? 3.2 + r() * 2.6 : 4.8 + r() * 3.4 };
-    g.marks = [{ ...g.target, r: 0.3, kind: 'ring' }];
+    // The first two balls of each plan, moved about a little, and more so at the higher standards.
+    const first = plansFor(g.bowler, g.side).flatMap((p) => [0, 1].map((k) => targetOf(p, k, g.bowler, g.side))).filter((t) => t.y < 8.5);
+    const t = first[Math.floor(r() * first.length)]!;
+    const off = [0.3, 0.6, 0.9][g.tier];
+    g.target = { x: t.x + (r() - 0.5) * off * 0.6, y: t.y + (r() - 0.5) * off * 2 };
+    g.marks = [ringAt(g)];
   } else if (g.skill === 'yorker') {
-    g.target = { x: [-0.11, 0, 0.11][Math.floor(r() * 3)], y: 1.3 };
-    g.marks = [{ x: g.target.x, y: 1.3, r: 0.18, kind: 'ring' }];
+    g.target = { x: [-0.11, 0, 0.11][Math.floor(r() * 3)], y: 1.7 };
+    // From where the arm comes over, a ball for off stump doesn't land on it.
+    g.target.x += atStumps(g.bowler, null, 1.7);
+    g.stump = g.target.x - atStumps(g.bowler, null, 1.7);
+    g.marks = [{ ...g.target, r: 0.16, long: 0.68, kind: 'ring' }];
   } else if (g.skill === 'swing') {
     g.way = r() < 0.5 ? 1 : -1;
-    g.target = { x: (r() - 0.5) * 0.2, y: spin ? 4.3 : 5.4 };
+    g.target = { x: (r() - 0.5) * 0.2, y: spin ? 4.3 : g.way * g.side === 1 ? 5.6 : 5.4 };
     const from = g.bowler.release.x * (g.bowler.arm ?? 1);
     // Just in front of the bat, right where a straight one would go: the ball has moved most by then.
     const y = 1.6;
     const k = (g.bowler.release.y - y) / (g.bowler.release.y - g.target.y);
-    g.marks = [{ ...g.target, r: 0.4, kind: 'ring' }, { x: from + (g.target.x - from) * k, y, r: 0.05, kind: 'cone' }];
+    g.marks = [ringAt(g), { x: from + (g.target.x - from) * k, y, r: 0.05, kind: 'cone' }];
   } else g.marks = [];
 }
 export function send(g: BowlGame, a: Aim, plan: Target | null = null): Bowled {
@@ -149,7 +163,7 @@ export function send(g: BowlGame, a: Aim, plan: Target | null = null): Bowled {
   const end = stepAt(d, 0);
   const p = d.path.at[end];
   const hit = Math.abs(p.x) < 0.15 && p.z < 0.75;
-  return { delivery: d, contact: null, play: null, runs: 0, out: hit ? 'bowled' : null, step: end, extra: a.error > 0.17 ? 'no-ball' : null };
+  return { delivery: d, contact: null, play: null, runs: 0, out: hit ? 'bowled' : null, step: end, extra: a.error > overstep(a.steady) ? 'no-ball' : null };
 }
 export function scoreBowl(g: BowlGame, b: Bowled) {
   const d = b.delivery;
@@ -157,19 +171,19 @@ export function scoreBowl(g: BowlGame, b: Bowled) {
   let said = '';
   if (b.extra === 'no-ball') said = 'No-ball';
   else if (g.skill === 'length') {
-    const off = Math.hypot((d.pitch.x - g.target.x) * 1.6, d.pitch.y - g.target.y);
-    [n, said] = off < 0.3 ? [3, 'On the coin'] : off < 0.65 ? [2, 'Close'] : off < 1.2 ? [1, 'Not far off'] : [0, d.pitch.y > g.target.y ? 'Too short' : 'Too full'];
+    const off = offBy(g, d);
+    [n, said] = off < 0.4 ? [3, 'On the coin'] : off < 1 ? [2, 'In the ring'] : off < 1.7 ? [1, 'Not far off'] : [0, d.pitch.y > g.target.y ? 'Too short' : 'Too full'];
   } else if (g.skill === 'yorker') {
     const x = d.path.at[stepAt(d, 0)].x;
     const full = d.pitch.y < 2.4;
-    [n, said] = b.out && full ? (Math.abs(x - g.target.x) < 0.06 ? [3, 'That’s the one'] : [2, 'Wrong stump, right length']) : b.out ? [1, 'Hit them, but not full enough'] : full ? [1, 'Full enough, but wide'] : [0, 'Too short'];
+    [n, said] = b.out && full ? (Math.abs(x - g.stump) < 0.06 ? [3, 'That’s the one'] : [2, 'Wrong stump, right length']) : b.out ? [1, 'Hit them, but not full enough'] : full ? [1, 'Full enough, but wide'] : [0, 'Too short'];
   } else if (g.skill === 'swing') {
     const cone = g.marks[1];
     const x = d.path.at[stepAt(d, cone.y)].x;
     // Past it on the side that was asked for, by more the higher the standard.
     const bent = (x - cone.x) * g.way > [0.03, 0.045, 0.06][g.tier];
-    const near = Math.hypot((d.pitch.x - g.target.x) * 1.3, d.pitch.y - g.target.y);
-    [n, said] = !bent ? [0, 'Not round the cone'] : near < 0.55 ? [3, 'Round it and on the spot'] : near < 1.1 ? [2, 'Round it, just off the spot'] : [1, 'Round it, but it landed wide'];
+    const near = offBy(g, d);
+    [n, said] = !bent ? [0, 'Not round the cone'] : near < 1 ? [3, 'Round it and on the spot'] : near < 1.8 ? [2, 'Round it, just off the spot'] : [1, 'Round it, but it landed wide'];
   } else {
     const how = b.contact?.how;
     [n, said] = b.out ? [4, 'Got them'] : how === 'miss' ? [2, 'Beat the bat'] : how === 'edge' ? [2, 'Found the edge'] : how === 'mistimed' ? [1, 'Mistimed it'] : b.runs >= 4 ? [-1, 'They read that'] : [0, b.contact ? 'Played comfortably' : 'Left alone'];

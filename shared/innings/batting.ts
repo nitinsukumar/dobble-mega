@@ -84,6 +84,8 @@ export interface Contact {
   /** 0 to 1: how well the shot suited the ball */
   fit: number;
   how: 'middle' | 'good' | 'mistimed' | 'edge' | 'miss';
+  /** how far the ball was from the middle of the bat, metres */
+  gap?: number;
   /** off the bat */
   v: V | null;
   loft: boolean;
@@ -175,7 +177,7 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   // Nobody reaches a ball two metres away.
   const reach = Math.abs(at.x) > 1.35 || at.z > 2.1;
   const gap = Math.abs(miss);
-  if (!b.skied && (reach || m > 0.17 || gap > 0.088)) return { ...base, how: 'miss', v: null };
+  if (!b.skied && (reach || m > 0.17 || gap > 0.088)) return { ...base, how: 'miss', v: null, gap: reach ? 9 : gap };
 
   const pace = Math.hypot(ball.x, ball.y);
   if (b.skied) {
@@ -191,15 +193,15 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
       const up = miss > 0 ? 38 + 30 * r() : -8;
       const go = pace * (0.35 + 0.3 * r());
       const a = (off + (r() - 0.5) * 70) * side * D;
-      return { ...base, how: 'edge', v: { x: Math.sin(a) * Math.cos(up * D) * go, y: Math.cos(a) * Math.cos(up * D) * go, z: Math.sin(up * D) * go } };
+      return { ...base, how: 'edge', gap, v: { x: Math.sin(a) * Math.cos(up * D) * go, y: Math.cos(a) * Math.cos(up * D) * go, z: Math.sin(up * D) * go } };
     }
     const outer = miss > 0 ? 1 : -1;
     // Someone who's been set up is reaching for it, so it carries to the keeper or slip.
-    const a = outer * side * (b.fooled ? 170 + 7 * r() : 178 - (1 - thin) * 36 - r() * 6) * D;
+    const a = outer * side * (b.fooled ? 166 + 11 * r() : 178 - (1 - thin) * 36 - r() * 6) * D;
     const go = pace * (0.55 + 0.3 * thin) * (shot.id === 'defend' && !b.fooled ? 0.7 : 1);
     const far = (d.bowler.spin ? 4 : 15) / go;
     const up = b.fooled ? Math.atan((0.75 + 0.5 * r() - at.z + 5.1 * far * far) / (far * go)) : (r() * 16 - 5 + (loft ? 6 : 0)) * D;
-    return { ...base, how: 'edge', v: { x: Math.sin(a) * Math.cos(up) * go, y: Math.cos(a) * Math.cos(up) * go, z: Math.sin(up) * go } };
+    return { ...base, how: 'edge', gap, v: { x: Math.sin(a) * Math.cos(up) * go, y: Math.cos(a) * Math.cos(up) * go, z: Math.sin(up) * go } };
   }
 
   // Clean: early drags it to leg and lifts it, late squares it up on the off side.
@@ -226,12 +228,12 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   return { ...base, how, v: { x: Math.sin(a) * c, y: Math.cos(a) * c, z: Math.sin(up * D) * speed } };
 }
 
-export type Out = 'bowled' | 'lbw' | 'caught' | 'caught behind' | 'run out';
+export type Out = 'bowled' | 'lbw' | 'caught' | 'caught behind' | 'run out' | 'stumped';
 
 /** A ball that hit the pad, for the umpire and the replay. Margins are metres: above zero is hitting. */
 export interface Pad { hits: number; high: number; pitched: 'leg' | 'line' | 'off'; }
-/** What becomes of a ball the bat didn't touch. `played` is false when it was left alone. */
-export function past(d: Delivery, side: Side, played: boolean): { out: Out | null; step: number; pad?: Pad } {
+/** What becomes of a ball the bat didn't touch. `played` is false when it was left alone; `room` is how much of the way the front leg covers. */
+export function past(d: Delivery, side: Side, played: boolean, room = played ? 0.092 : 0.14): { out: Out | null; step: number; pad?: Pad } {
   const { at, bounces } = d.path;
   const end = stepAt(d, 0);
   const p = at[end];
@@ -241,7 +243,7 @@ export function past(d: Delivery, side: Side, played: boolean): { out: Out | nul
   // The front leg stands about on leg and middle, further across when playing.
   const leg = -0.06 * side + (played ? 0.05 * side : 0);
   // Playing at it leaves a gap between bat and pad.
-  const struck = Math.abs(q.x - leg) < (played ? 0.092 : 0.14) && q.z < 0.72;
+  const struck = Math.abs(q.x - leg) < room && q.z < 0.72;
   if (struck) {
     const pitchedLeg = bounces.length > 0 && bounces[0] < pad && at[bounces[0]].x * side < -STUMP.half;
     const land = bounces.length > 0 && bounces[0] < pad ? at[bounces[0]].x * side : 0;

@@ -1,5 +1,5 @@
 import { hash } from './eleven.ts';
-import { man, now, oversOf, surname, team, type Match, type Outcome } from './match.ts';
+import { capOf, live, man, now, oversOf, surname, team, type Match, type Outcome } from './match.ts';
 
 const pick = <T>(list: readonly T[], n: number): T => list[n % list.length]!;
 const s = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -27,6 +27,7 @@ export function say(m: Match, o: Outcome, shot?: string): { over: string; text: 
     const after = score === 0 ? pick([`${surname(gone.name)} goes for a duck.`, `No runs for ${surname(gone.name)}.`], n >> 4) : `${surname(gone.name)} goes for ${score}.`;
     return add(`${how} ${after}`, true);
   }
+  if (o.high) return add('no-ball: one bouncer too many this over.');
   if (o.extra === 'wide') return add(o.extras ? 'wide, and it runs away for four.' : pick(['wide.', 'too far down leg, wide.', 'wide outside off.'], n));
   const free = o.extra === 'no-ball' ? 'No-ball. ' : '';
   if (o.extra === 'bye' || o.extra === 'leg bye') return add(`${s(o.extras ?? 1, o.extra)}.`);
@@ -41,13 +42,15 @@ export function say(m: Match, o: Outcome, shot?: string): { over: string; text: 
 const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
 
 /** Where the innings stands, in a line. */
-export function state(m: Match): string {
+export function state(whole: Match): string {
+  const m = live(whole);
+  if (m !== whole && !now(m)) return 'Scores level: a super over';
   const i = now(m);
   if (m.done) return m.done.text;
   if (!i) return m.toss ? `${team(m, m.toss.won).name} chose to ${m.toss.chose}` : 'Waiting for the toss';
   if (i.target !== null) {
     const want = i.target - i.runs;
-    const left = m.setup.kind === 'test' ? null : m.setup.overs * 6 - i.balls;
+    const left = m.setup.kind === 'test' ? null : capOf(m) * 6 - i.balls;
     return want <= 0 ? 'Won' : left === null ? `Need ${want} more to win` : `Need ${s(want, 'run')} from ${s(left, 'ball')}`;
   }
   if (m.setup.kind === 'test') {
@@ -55,7 +58,7 @@ export function state(m: Match): string {
     const lead = both[i.side]! - both[i.side ? 0 : 1]!;
     return `Day ${m.day}${m.innings.length === 1 ? '' : lead > 0 ? `, ${lead} ahead` : lead < 0 ? `, ${-lead} behind` : ', level'}`;
   }
-  return i.balls ? `Run rate ${((i.runs * 6) / i.balls).toFixed(2)}` : `${m.setup.overs} overs a side`;
+  return i.balls ? `Run rate ${((i.runs * 6) / i.balls).toFixed(2)}` : `${s(m.setup.overs, 'over')} a side`;
 }
 export const total = (i: { runs: number; wickets: number; balls: number; why?: string | null }) => `${i.runs}${i.wickets >= 10 ? '' : `/${i.wickets}`}${i.why === 'declared' ? 'd' : ''}`;
 export { oversOf };
