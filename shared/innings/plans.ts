@@ -80,7 +80,26 @@ export function plansFor(b: Bowler, side: Side, id: string, skills?: Record<stri
 }
 
 /** How far off the spot still counts, metres, at each level. */
-export const NEAR = [1.35, 1.05, 0.8] as const;
+export const NEAR = [1, 0.85, 0.7] as const;
+/** The patch that counts, in metres each way from the middle. It's drawn on the pitch at exactly this size. */
+export const patch = (level: Level) => ({ x: NEAR[level] / 1.8, y: NEAR[level] });
+/** How near the mark has to be before it settles on the target by itself, so a thumb that wanders a little doesn't matter. */
+const PULL = [{ x: 0.22, y: 0.8 }, { x: 0.12, y: 0.4 }, { x: 0, y: 0 }] as const;
+export function settle(t: Target | null, at: { x: number; y: number }, level: Level): { x: number; y: number } {
+  const p = PULL[level];
+  return t && Math.abs(at.x - t.x) <= p.x && Math.abs(at.y - t.y) <= p.y ? { x: t.x, y: t.y } : at;
+}
+/** What went wrong with a ball that wasn't the one asked for. */
+export function amiss(t: Target, a: Aim, d: Delivery, b: Bowler, level: Level): string {
+  const near = patch(level);
+  const [x, y] = [(d.pitch.x - t.x) / near.x, (d.pitch.y - t.y) / near.y];
+  if (Math.hypot(x, y) <= 1) return t.fingers ? `Right spot, but it needed a flick ${t.fingers}.` : 'Right spot, but no flick this time.';
+  if (Math.abs(y) >= Math.abs(x)) {
+    const timing = Math.abs(a.error) > 0.04 && Math.sign(a.error) === Math.sign(y);
+    return y < 0 ? `Too full.${timing ? ' Let go a touch later.' : ' Aim nearer to you.'}` : `Too short.${timing ? ' Let go a touch sooner.' : ' Aim nearer the batter.'}`;
+  }
+  return `Too far ${x > 0 ? 'left' : 'right'} of the ring.`;
+}
 /** 0 if it wasn't the ball asked for, up to 1 for right on the spot. */
 export function landed(t: Target, a: Aim, d: Delivery, b: Bowler, level: Level): number {
   if (gripOf(b, a.fingers) !== gripOf(b, t.fingers) || (b.spin && (a.fingers === 'down') !== (t.fingers === 'down'))) return 0;
@@ -92,19 +111,22 @@ export interface Trap { way: Way; k: number }
 /** `patience` is below 1 when batters have all day and take fewer risks. */
 export function trapOf(t: Target, good: number, id: string, spin: boolean, level: Level, batter: number, sure = 0.4, patience = 1): Trap | null {
   if (!t.last || !good) return null;
-  return { way: t.way, k: Math.min(0.9, good * [0.5, 0.42, 0.34][level]! * (weakness(id, spin) === t.way ? 1.25 : 0.75) * (1.12 - 0.14 * batter) * (0.75 + 0.65 * sure) * patience) };
+  return { way: t.way, k: Math.min(0.9, good * (spin ? [0.24, 0.26, 0.26] : [0.17, 0.2, 0.22])[level]! * (weakness(id, spin) === t.way ? 1.25 : 0.75) * (1.12 - 0.14 * batter) * (0.75 + 0.65 * sure) * patience) };
 }
 
 /** Where you are with the batter in front of you. */
-export interface Work { who: string; id: string | null; step: number }
-export const newWork = (): Work => ({ who: '', id: null, step: 0 });
+export interface Work { who: string; id: string | null; step: number; others: Record<string, { id: string | null; step: number }> }
+export const newWork = (): Work => ({ who: '', id: null, step: 0, others: {} });
 /** Moves the plan along after a ball. A miss costs nothing but the ball; a trap they survive has to be set again. */
 export function moveOn(w: Work, t: Target | null, good: number) {
   if (!t || !good) return;
-  w.step = t.last ? 1 : w.step + 1;
+  w.step = t.last ? 0 : w.step + 1;
 }
-/** The plan being bowled: the suggested one, unless another has been chosen. A new batter starts it again. */
+/** The plan being bowled: the suggested one, unless another has been chosen. A new batter starts it again; one you've bowled to picks up where you left off. */
 export function planNow(w: Work, list: readonly Plan[], who: string): Plan | null {
-  if (w.who !== who) Object.assign(w, { who, id: null, step: 0 });
+  if (w.who !== who) {
+    w.others[w.who] = { id: w.id, step: w.step };
+    Object.assign(w, { who, ...(w.others[who] ?? { id: null, step: 0 }) });
+  }
   return list.find((p) => p.id === w.id) ?? list[0] ?? null;
 }

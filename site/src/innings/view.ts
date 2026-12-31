@@ -208,12 +208,12 @@ export class View {
   }
   private signs: Mesh[] = [];
   /** Rings to aim at and cones to go round, for training. An empty list clears them. */
-  marks(list: readonly { x: number; y: number; r: number; kind: 'ring' | 'cone' }[]) {
+  marks(list: readonly { x: number; y: number; r: number; long?: number; kind: 'ring' | 'cone' | 'spot' }[]) {
     for (const s of this.signs) { this.scene.remove(s); s.geometry.dispose(); (s.material as MeshBasicMaterial).dispose(); }
     this.signs = list.map((k) => {
       const cone = k.kind === 'cone';
-      const s = new Mesh(cone ? new ConeGeometry(k.r, 0.28, 20) : new RingGeometry(k.r * 0.86, k.r, 48), new MeshBasicMaterial({ color: cone ? '#ff7a2e' : '#ffe14d', toneMapped: false, side: DoubleSide, transparent: !cone, opacity: cone ? 1 : 0.95, depthWrite: cone, polygonOffset: !cone, polygonOffsetFactor: -12, polygonOffsetUnits: -12 }));
-      if (!cone) s.rotation.x = -Math.PI / 2;
+      const s = new Mesh(cone ? new ConeGeometry(k.r, 0.28, 20) : new RingGeometry(k.kind === 'spot' ? 0 : k.r * 0.9, k.r, 48), new MeshBasicMaterial({ color: cone ? '#ff7a2e' : k.kind === 'spot' ? '#ffffff' : '#ffe14d', toneMapped: false, side: DoubleSide, transparent: !cone, opacity: cone ? 1 : 0.95, depthWrite: cone, polygonOffset: !cone, polygonOffsetFactor: -12, polygonOffsetUnits: -12 }));
+      if (!cone) { s.rotation.x = -Math.PI / 2; s.scale.y = (k.long ?? k.r) / k.r; }
       s.position.set(k.x, cone ? 0.14 : 0.012, -k.y);
       this.scene.add(s);
       return s;

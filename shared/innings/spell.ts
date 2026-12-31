@@ -1,6 +1,6 @@
 import { rng } from '../rng.ts';
 import { meet, past, stepAt, type Out, type Side } from './batting.ts';
-import { BOWLERS, OVERSTEP, bowlAt, type Aim, type Delivery, type Rng, type Style } from './bowling.ts';
+import { BOWLERS, overstep, bowlAt, type Aim, type Delivery, type Rng, type Style } from './bowling.ts';
 import { SIDES, field, setField, type Fielder, type FieldName } from './field.ts';
 import { HZ, PITCHES, type PitchName } from './flight.ts';
 import type { Level, Result } from './nets.ts';
@@ -39,7 +39,7 @@ export const facingId = (s: Spell) => `${s.setup.seed}-${s.wickets}`;
 export function deliverTo(s: Spell, a: Aim, plan: Target | null = null): Bowled {
   const { style, level, pitch, side, mood } = s.setup;
   const d = bowlAt(s.random, BOWLERS[style], level, PITCHES[pitch], a);
-  const noBall = a.error > OVERSTEP;
+  const noBall = a.error > overstep(a.steady);
   const good = plan && !noBall ? landed(plan, a, d, BOWLERS[style], level) : 0;
   const trap = plan && trapOf(plan, good, facingId(s), BOWLERS[style].spin, level, level);
   const swing = answer(s.random, d, { side, level, mood: noBall ? 1 : mood, settled: s.settled, pressure: Math.min(1, s.quiet / 6), seen: s.seen, trap });

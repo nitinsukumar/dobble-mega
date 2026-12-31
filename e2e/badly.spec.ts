@@ -48,7 +48,7 @@ test('a guest plays 60 seconds: right answers count, wrong ones cost time, and c
   await page.clock.runFor(60_000);
   await expect(page.getByRole('heading', { name: 'New best' })).toBeVisible();
   await expect(page.getByText('film in 60 seconds')).toBeVisible();
-  await expect(page.getByRole('list').getByText(second.title)).toBeVisible();
+  await expect(page.getByRole('list').getByText(second.title, { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/badly-over.png' });
   expect(await page.evaluate(() => localStorage.getItem('badly.best.60'))).toBe('1');
   await page.getByRole('button', { name: '2 minutes' }).click();

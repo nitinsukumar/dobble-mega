@@ -159,6 +159,29 @@ test('a plan says what to bowl, moves on when you land it, and can be changed', 
   await expect(page.locator('.in-call')).toBeVisible({ timeout: 15_000 });
 });
 
+for (const [when, left] of [['early', 200], ['late', -190]] as const) {
+  test(`at club level a ball let go a fifth of a second ${when} still counts for the plan`, async ({ page }) => {
+    await open(page, { part: 'bowl', bowls: 'fast' });
+    await page.getByRole('button', { name: 'Bowl in the nets' }).click();
+    await expect(page.locator('.in-plan')).toContainText('Ball 1 of 3', { timeout: 40_000 });
+    await thumb(page, `
+      if (!memo.down) { memo.down = true; send('pointerdown'); return false; }
+      if (el.dataset.left && Number(el.dataset.left) < ${left}) {
+        // Flicks if this ball asks for it.
+        const way = /Flick (left|right|up|down)/.exec(document.querySelector('.in-flick').textContent)?.[1];
+        const [x, y] = { left: [-60, 0], right: [60, 0], up: [0, -60], down: [0, 60] }[way] ?? [0, 0];
+        if (way) send('pointermove', x, y);
+        send('pointerup', x, y);
+        return true;
+      }
+      return false;`);
+    await expect(page.locator('.in-call')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.in-call')).not.toContainText(/no.ball/i);
+    // Unless it took a wicket, which brings in someone new, the plan has moved on.
+    if (!(await page.locator('.in-score strong').innerText()).endsWith('/1')) await expect(page.locator('.in-plan')).toContainText('Ball 2 of 3');
+  });
+}
+
 test('holds a slip catch, and hits the stumps for a run out', async ({ page }) => {
   for (const [task, word, k] of [['slip', 'Held!', 0.0085], ['throw', 'Run out!', 0.005]] as const) {
     await letIn(page);

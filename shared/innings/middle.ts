@@ -1,5 +1,5 @@
 import { lean, meet, past, stepAt, type Contact, type Out, type Pad, type Swing } from './batting.ts';
-import { BOWLERS, OVERSTEP, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Bowler, type Delivery } from './bowling.ts';
+import { BOWLERS, overstep, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Bowler, type Delivery } from './bowling.ts';
 import { SIDES, field, illegal, menAt, planField, spotOf, type Fielder, type Play, type Side11, type Spot } from './field.ts';
 import { HZ, PITCHES, type Surface } from './flight.ts';
 import { ballsLeft, draw, limited, man, now, team, type Cricketer, type Match, type Outcome } from './match.ts';
@@ -138,10 +138,10 @@ export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], qui
   const ground = surfaceOf(m);
   if (who.spin) ground.grip *= rough(m, conditions(m).wear, a.x);
   const d = bowlAt(r, who, 1, ground, { ...a, fingers: beyond(gripOf(who, a.fingers), p.skills) ? null : a.fingers, error: a.error * (1 - neat * 0.35) * e.loose * (1.12 - 0.3 * sure) });
-  const noBall = a.error > OVERSTEP;
+  const noBall = a.error > overstep(a.steady);
   const level = levelOf(bat.bat, difficulty);
   const good = plan && !noBall && !i.free ? landed(plan, a, d, who, difficulty) : 0;
-  const trap = plan && trapOf(plan, good, bat.id, who.spin, difficulty, level, sure, m.setup.kind === 'test' ? 0.55 : 1);
+  const trap = plan && trapOf(plan, good, bat.id, who.spin, difficulty, level, sure, m.setup.kind === 'test' ? 0.75 : 1);
   const settled = settledOf(m);
   const push = urgency(m);
   const mood = clamp({ test: 0.3, odi: 0.5, t20: 0.66 }[m.setup.kind] + push * 0.38 + (noBall || i.free ? 0.4 : 0), 0.05, 1);

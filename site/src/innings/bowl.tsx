@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HZ } from '../../../shared/innings/flight.ts';
-import { BALLS, ballName, GRIPS, gripOf, OVERSTEP, REACH, type Aim, type Ball, type Bowler, type Fingers } from '../../../shared/innings/bowling.ts';
+import { BALLS, ballName, GRIPS, gripOf, overstep, REACH, type Aim, type Ball, type Bowler, type Fingers } from '../../../shared/innings/bowling.ts';
 import { chanceFrom, grab, HANDS, type Chance, type Grab } from '../../../shared/innings/catching.ts';
 import { advance, along, newRunners, runFor, type Runners } from '../../../shared/innings/running.ts';
 import { takeOrDrop, yours, type Bowled } from '../../../shared/innings/spell.ts';
-import { planNow, plansFor, targetOf, weakness, WEAK_SAYS, moveOn, type Plan, type Target, type Work } from '../../../shared/innings/plans.ts';
+import { amiss, patch, settle, planNow, plansFor, targetOf, weakness, WEAK_SAYS, moveOn, type Plan, type Target, type Work } from '../../../shared/innings/plans.ts';
 import type { Side } from '../../../shared/innings/batting.ts';
 import type { Fielder } from '../../../shared/innings/field.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
@@ -90,7 +90,7 @@ function say(b: Bowled, how: Grab | null, side: Side): Call {
 }
 
 /** How that went for the plan. */
-const follow = (t: Target, good: number) => (good ? (t.last ? 'So close. Set them up once more.' : 'That’s the ball. On to the next one.') : 'Off the plan. Try that one again.');
+const follow = (t: Target, good: number, why: () => string) => (good ? (t.last ? 'So close. Set them up once more.' : 'That’s the ball. On to the next one.') : why());
 
 export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { view: View; on: Attack; finish: string; onDone: () => void; onFinish: () => void; extra?: ReactNode }) {
   const [board, setBoard] = useState<Board>(() => ({ call: null, error: null, about: '', line: null, hint: on.hint() }));
@@ -109,11 +109,15 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
   const long = bowler.spin ? RUN.spin : RUN.fast;
 
   const plans = on.plans;
+  /** Bowling to a plan at club level gives half a second to let go in, so the ring closes a little sooner to fit it. */
+  const easy = !!plans && on.level === 0;
+  const ringAt = easy ? -0.3 : RING_AT;
   /** Lights up where the next ball should land. At the easiest level the mark starts there too. */
-  const light = () => {
+  const light = (spot?: { x: number; y: number }) => {
     const t = plans?.target();
     if (!plans) return;
-    view.marks(t ? [{ x: t.x, y: t.y, r: 0.42, kind: 'ring' }] : []);
+    const size = patch(on.level);
+    view.marks([...(t ? [{ x: t.x, y: t.y, r: size.x, long: size.y, kind: 'ring' as const }] : []), ...(spot ? [{ ...spot, r: 0.09, long: 0.16, kind: 'spot' as const }] : [])]);
     if (t && on.level === 0 && s.phase === 'ready') s.aim = { x: t.x, y: t.y };
   };
   const setOff = () => {
@@ -132,18 +136,18 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
     setBoard((b) => ({ ...b, call: null, error: null, line: null, hint: '' }));
   };
   const move = (x: number, y: number) => {
-    s.aim = { x: Math.max(-REACH.x, Math.min(REACH.x, x)), y: Math.max(REACH.full, Math.min(REACH.short, y)) };
+    s.aim = settle(plans?.target() ?? null, { x: Math.max(-REACH.x, Math.min(REACH.x, x)), y: Math.max(REACH.full, Math.min(REACH.short, y)) }, on.level);
   };
   const letGo = (fingers: Fingers, force: number, late: number) => {
     if (s.phase !== 'run' || s.sent) return;
-    const error = s.t - late - RING_AT;
+    const error = s.t - late - ringAt;
     if (error < -0.45) {
       // Far too soon: he pulls out and walks back.
       s.phase = 'ready';
       setBoard((b) => ({ ...b, hint: 'Keep holding until the ring closes on the mark.' }));
       return;
     }
-    s.sent = { ...s.aim, fingers, force, error };
+    s.sent = { ...s.aim, fingers, force, error, ...(plans && { steady: on.level }) };
   };
 
   useEffect(() => {
@@ -176,7 +180,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       if (plans) moveOn(plans.work, aimed, b.landed ?? 0);
       on.book(b, line);
       if (b.out || b.runs >= 4) sounds.crowd(!!b.out);
-      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: aimed && !b.out && b.runs < 4 && !b.extra ? follow(aimed, b.landed ?? 0) : on.hint() });
+      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: aimed && !b.out && b.extra !== 'no-ball' && (b.runs < 4 || !b.landed) ? follow(aimed, b.landed ?? 0, () => amiss(aimed, s.sent!, b.delivery, bowler, on.level)) : on.hint() });
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -189,7 +193,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
         if (!bowler.spin && n > s.steps) sounds.step();
         s.steps = n;
         if (s.t >= 0) {
-          s.sent ??= { ...s.aim, fingers: null, force: 0, error: OVERSTEP + 0.03 };
+          s.sent ??= { ...s.aim, fingers: null, force: 0, error: overstep(plans ? on.level : undefined) + 0.03, ...(plans && { steady: on.level }) };
           s.ball = on.deliver(s.sent);
           if (yours(s.ball) && (on.mine?.(s.ball) ?? true)) {
             const p = s.ball.play!;
@@ -210,7 +214,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       if (b && (s.phase === 'flight' || s.phase === 'done')) {
         const step = s.t * HZ;
         const bounce = b.delivery.path.bounces[0];
-        if (bounce !== undefined && step >= bounce && !(b.play && b.step < bounce)) cue('pitch', sounds.pitch);
+        if (bounce !== undefined && step >= bounce && !(b.play && b.step < bounce)) cue('pitch', () => { sounds.pitch(); light(b.delivery.pitch); });
         // The batter doesn't show their hand until they have to.
         if (step >= b.step - (b.contact ? 44 : 60)) shown = b;
         if (step >= b.step) {
@@ -256,7 +260,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
           setBoard((x) => ({ ...x, call: null }));
         }
       }
-      const left = RING_AT - s.t;
+      const left = ringAt - s.t;
       const aiming = s.phase === 'ready' || s.phase === 'run';
       view.draw({
         phase: s.phase === 'ready' ? 'wait' : s.phase, t: s.phase === 'ready' ? -99 : s.t, delivery: s.phase === 'flight' || s.phase === 'done' ? b!.delivery : null, result: shown, swung: null,
@@ -408,7 +412,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
               <span>{board.about || score.about}</span>
               <Last balls={score.last} bowling />
             </div>
-            <Timing error={board.error} wide={0.2} />
+            <Timing error={board.error} wide={easy ? 1.2 : 0.2} />
             {plans && plan && target && (
               <div className="in-plan">
                 <div className="in-plans" role="group" aria-label="Your plan">

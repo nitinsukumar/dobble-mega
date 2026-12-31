@@ -5,7 +5,7 @@ import { past } from './batting.ts';
 import { BOWLERS, bowlAt, gripOf, type Style } from './bowling.ts';
 import { afterBatting, afterBowling, HIGH, LEVEL } from './confidence.ts';
 import { PITCHES } from './flight.ts';
-import { landed, moveOn, newWork, planNow, plansFor, targetOf, weakness, type Target } from './plans.ts';
+import { amiss, landed, moveOn, patch, settle, newWork, planNow, plansFor, targetOf, weakness, type Target } from './plans.ts';
 import { count, deliverTo, facingId, newSpell } from './spell.ts';
 
 const STYLES = Object.keys(BOWLERS) as Style[];
@@ -88,6 +88,33 @@ test('a plan moves on when a ball lands, waits when it doesn’t, and starts aga
   assert.equal(t().last, true);
   planNow(w, list, 'b');
   assert.equal(w.step, 0);
+  // A single that swaps the batters doesn't undo the work.
+  planNow(w, list, 'a');
+  assert.equal(w.step, 2);
+});
+test('at club level, letting go nearly on time lands inside the ring that’s drawn', () => {
+  for (const style of STYLES) for (const side of [1, -1] as const) for (const arm of [1, -1] as const) {
+    const b = { ...BOWLERS[style], arm };
+    for (const p of plansFor(b, side, 'x')) p.steps.forEach((_, k) => {
+      const t = targetOf(p, k, b, side);
+      for (const error of [-0.25, -0.1, 0, 0.1, 0.25]) for (let i = 0; i < 5; i++) {
+        const a = { ...t, force: 0.8, error, steady: 0 as const };
+        const d = bowlAt(rng(i), b, 1, PITCHES.true, a);
+        const size = patch(0);
+        assert.ok(Math.hypot((d.pitch.x - t.x) / size.x, (d.pitch.y - t.y) / size.y) < 0.6, `${style} ${p.id} ${k} at ${error}`);
+        assert.ok(landed(t, a, d, b, 0) > 0);
+      }
+    });
+  }
+});
+test('a wandering thumb stays on the target, a real move leaves it, and a miss says why', () => {
+  const b = BOWLERS.fast;
+  const t = targetOf(plansFor(b, 1, 'a')[0]!, 0, b, 1);
+  assert.deepEqual(settle(t, { x: t.x + 0.1, y: t.y - 0.5 }, 0), { x: t.x, y: t.y });
+  assert.deepEqual(settle(t, { x: t.x + 0.6, y: t.y }, 0), { x: t.x + 0.6, y: t.y });
+  const say = (error: number) => { const a = { ...t, force: 0.8, error, steady: 1 as const }; return amiss(t, a, bowlAt(() => 0.5, b, 1, PITCHES.true, a), b, 1); };
+  assert.match(say(-0.24), /Too full. Let go a touch later/);
+  assert.match(say(0.24), /Too short. Let go a touch sooner/);
 });
 test('the wrong flick isn’t the ball that was asked for', () => {
   const b = BOWLERS.swing;

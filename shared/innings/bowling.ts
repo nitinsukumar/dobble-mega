@@ -168,9 +168,15 @@ export interface Aim {
   force: number;
   /** seconds from the perfect moment to let go: early is negative */
   error: number;
+  /** how forgiving the timing is, when bowling to a plan: 0 is the most */
+  steady?: 0 | 1 | 2;
 }
+/** Seconds either side of perfect that still land on the mark, and the metres each second beyond that costs. */
+const STEADY = [{ free: 0.25, slope: 8 }, { free: 0.035, slope: 10 }, { free: 0.02, slope: 12 }] as const;
 /** Let go later than this and the front foot is over the line. */
 export const OVERSTEP = 0.17;
+/** The easiest level gives half a second in all, so its line is further off. */
+export const overstep = (steady?: 0 | 1 | 2) => (steady === 0 ? 0.27 : OVERSTEP);
 export const REACH = { x: 1.1, short: 12, full: 0.5 };
 
 /** A ball bowled by hand. Letting go early sends it full, late drags it short, and either sprays it. */
@@ -178,18 +184,22 @@ export function bowlAt(r: Rng, bowler: Bowler, level: number, surface: Surface, 
   const arm = bowler.arm ?? 1;
   const ball = gripOf(bowler, a.fingers);
   const b = BALLS[ball];
-  const off = Math.max(-0.25, Math.min(0.25, a.error));
-  const loose = 0.05 + Math.max(0, Math.abs(off) - 0.02) * 2.6;
+  const help = a.steady === undefined ? null : STEADY[a.steady];
+  const most = help ? help.free + 0.2 : 0.25;
+  const off = Math.max(-most, Math.min(most, a.error));
+  const missed = Math.max(0, Math.abs(off) - (help?.free ?? 0.02));
+  const loose = 0.05 + missed * 2.6;
+  const long = help ? Math.sign(off) * missed * help.slope : Math.abs(off) > 0.02 ? off * 13 : 0;
   const to = {
     x: Math.max(-1.6, Math.min(1.6, a.x * arm + (r() + r() - 1) * loose)),
-    y: Math.max(0.5, Math.min(13, a.y + (Math.abs(off) > 0.02 ? off * 13 : 0) + (r() + r() - 1) * loose * 2)),
+    y: Math.max(0.5, Math.min(13, a.y + long + (r() + r() - 1) * loose * 2)),
   };
   // Let go badly and the seam wobbles: less swing, less turn, and nothing to trouble anyone.
-  const pure = Math.max(0.2, 1 - Math.max(0, Math.abs(off) - 0.025) * 7);
+  const pure = Math.max(0.2, 1 - (help ? missed : Math.max(0, Math.abs(off) - 0.025)) * 7);
   const work = (a.fingers ? 0.65 + 0.55 * a.force : 0.55) * pure;
   // A flighted ball is a slower one with more dip.
   const flight = bowler.spin && a.fingers === 'down';
-  const crisp = Math.abs(off) < 0.025 ? 1.025 : 1 - Math.abs(off) * 0.5;
+  const crisp = Math.abs(off) < 0.025 ? 1.025 : 1 - (help ? missed : Math.abs(off)) * 0.5;
   const move: Move = { swing: 0, turn: 0, dip: 0, kick: 1, skid: 1, ...b.move };
   move.swing *= work;
   move.turn *= work;
