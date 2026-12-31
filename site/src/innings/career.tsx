@@ -10,10 +10,13 @@ import { GAMES, STANDARD } from '../../../shared/innings/training.ts';
 import type { Tag } from '../../../shared/innings/notebook.ts';
 import type { SeasonPack } from '../../../shared/innings/world.ts';
 import {
-  BASE, BATTING, BOWLING, FIELDING, GOALS, STAFF, STAGES, TIRING, TREAT, aTour, age, answer, bats, bowls, build, buildMatch, compOf, dateOf, fame, finish, fit, freeDays, hire, joinLeague, leading, legacy, money, nearly, netRate, nextFixture, openYear, ranking, scouted, suggest, pass, pick, rating, retire, skip, spirit, standings, standardOpen, sum, train, treat, turnYear, unlocks,
+  BATTING, BOWLING, FIELDING, GOALS, STAGES, aTour, age, answer, bats, bowls, buildMatch, compOf, dateOf, finish, fit, freeDays, joinLeague, leading, legacy, money, nearly, netRate, nextFixture, openYear, ranking, scouted, suggest, pass, pick, rating, retire, skip, spirit, standings, standardOpen, sum, tiring, train, turnYear, unlocks,
   type Career, type Fixture, type Skill, type Totals, type Where,
 } from '../../../shared/innings/career.ts';
+import { grads, haggle, life, settleUp } from '../../../shared/innings/wealth.ts';
+import { coachFor, JOBS } from '../../../shared/innings/people.ts';
 import { count, Pick } from './bits.tsx';
+import { Bar, Fit, Life } from './life.tsx';
 import { ask } from './load.ts';
 import { LevelPick, Selection, WayPick, eleven, short } from './setup.tsx';
 import { Medal, Training } from './training.tsx';
@@ -22,7 +25,6 @@ import type { View } from './view.ts';
 const enc = encodeURIComponent;
 const day = (y: number, d: number) => dateOf(y, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const pool = (team: string, year: number, format: Format) => ask<{ squad: Candidate[] }>(`candidates?team=${enc(team)}&year=${year}&format=${format}`).then((r) => r.squad);
-const Bar = ({ n, bad = false }: { n: number; bad?: boolean }) => <i className={bad ? 'in-meter in-meter-bad' : 'in-meter'}><b style={{ transform: `scaleX(${Math.max(0, Math.min(1, n))})` }} /></i>;
 const PITCH = { true: 'flat', lively: 'green', turning: 'dusty' };
 
 interface Props { c: Career; stage: () => Promise<View>; onSave: (soon?: boolean) => void; onPlay: (m: Match, s: Seat) => void; onLeave: () => void }
@@ -36,7 +38,7 @@ export function CareerHub({ c, stage, onSave, onPlay, onLeave }: Props) {
   const [side, setSide] = useState<{ f: Fixture; ours: Candidate[]; theirs: Candidate[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
   /** Something changed: keep it, and show it. */
-  const kept = useCallback((soon = false) => { onSave(soon); draw((n) => n + 1); }, [onSave]);
+  const kept = useCallback((soon = false) => { settleUp(c); onSave(soon); draw((n) => n + 1); }, [onSave, c]);
   useEffect(() => { top.current?.scrollTo(0, 0); }, [tab]);
 
   if (c.over) return <Farewell c={c} onLeave={onLeave} />;
@@ -76,17 +78,11 @@ export function CareerHub({ c, stage, onSave, onPlay, onLeave }: Props) {
   );
 }
 
-const Fit = ({ c }: { c: Career }) => (
-  <dl className="in-fit">
-    <div><dt>Tiredness</dt><dd><Bar n={c.body.tired} bad={c.body.tired > 0.6} />{c.body.tired < 0.25 ? 'Fresh' : c.body.tired < 0.55 ? 'A bit heavy' : c.body.tired < 0.8 ? 'Tired' : 'Exhausted'}</dd></div>
-    {c.body.sore && <div><dt>Injury</dt><dd>{c.body.sore.what[0]!.toUpperCase() + c.body.sore.what.slice(1)}, about {count(Math.max(1, Math.ceil(c.body.sore.days)), 'day')} more</dd></div>}
-  </dl>
-);
-
 function Next({ c, kept, onSide, onGo }: { c: Career; kept: (soon?: boolean) => void; onSide: (f: Fixture, ours: Candidate[], theirs: Candidate[]) => void; onGo: (f: Fixture, ours: Candidate[], theirs: Candidate[], ids?: string[], quick?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [out, setOut] = useState('');
+  const [told, setTold] = useState('');
   const f = nextFixture(c);
   const free = freeDays(c);
   const ready = fit(c);
@@ -97,7 +93,7 @@ function Next({ c, kept, onSide, onGo }: { c: Career; kept: (soon?: boolean) => 
     setError('');
     setOut('');
     try {
-      const [ours, theirs] = await Promise.all([pool(f.us, c.year, f.format), pool(f.them, c.year, f.format)]);
+      const [ours, theirs] = (await Promise.all([pool(f.us, c.year, f.format), pool(f.them, c.year, f.format)])).map((list, k) => [...list, ...grads(c, k ? f.them : f.us, f.format)]) as [Candidate[], Candidate[]];
       // Someone doing well at home can be sent on an A tour, which needs that year's sides.
       if (nearly(c) && !c.comps.some((x) => x.level === 'a')) {
         aTour(c, await ask<SeasonPack>(`season?country=${enc(c.me.country)}&year=${c.year}`));
@@ -122,11 +118,14 @@ function Next({ c, kept, onSide, onGo }: { c: Career; kept: (soon?: boolean) => 
   const comp = f && compOf(c, f);
   return (
     <>
+      {told && <p className="in-lede in-out" role="status">{told}</p>}
+      {c.start !== 'tour' && c.cash < 0 && <p className="in-lede in-out" role="status">You’re {money(-c.cash)} overdrawn.{life(c).red > 0 ? ' If that goes on, the bank starts selling things.' : ''}</p>}
       {out && <p className="in-lede in-out" role="status">{out}</p>}
       {c.asks.map((a) => (
         <section key={a.id} className="in-asked">
           <h2>{a.title}</h2><p>{a.text}</p>
           <div className="in-acts"><button type="button" className="in-go" onClick={() => { answer(c, a.id, true); kept(true); }}>{a.yes}</button>{a.no && <button type="button" className="in-second" onClick={() => { answer(c, a.id, false); kept(true); }}>{a.no}</button>}</div>
+          {a.more && <button type="button" className="in-second" onClick={() => { setTold(haggle(c, a.id)); kept(true); }}>{a.more}</button>}
         </section>
       ))}
       {f && comp ? (
@@ -134,7 +133,7 @@ function Next({ c, kept, onSide, onGo }: { c: Career; kept: (soon?: boolean) => 
           <p>{comp.name}{f.stage !== 'group' ? `, ${f.stage === 'semi' ? 'semi-final' : 'final'}` : ''}</p>
           <h2>{f.us} v {f.them}</h2>
           <p>{f.format === 'test' ? `${f.days} days` : f.format === 'odi' ? '50 overs' : '20 overs'} from {day(c.year, f.day)}. {f.ground}, a {PITCH[f.pitch]} pitch.</p>
-          <p>{free > 0 ? `${count(free, 'free day')} before it.` : 'No time to train before it.'}{comp.rate && scouted(f) ? ' Your scouts have a report on their best batters.' : ''}</p>
+          <p>{free > 0 ? `${count(free, 'free day')} before it.` : 'No time to train before it.'}{comp.rate && scouted(f, c) ? ' Your scouts have a report on their best batters.' : ''}</p>
         </section>
       ) : <p className="in-lede">That’s the last match of {c.year}.</p>}
       <Fit c={c} />
@@ -219,7 +218,7 @@ function Skills({ c, onPick }: { c: Career; onPick: (s: Skill, tier: Level, agai
                     <div className="in-tiers">
                       {([0, 1, 2] as Level[]).map((t) => {
                         const ok = standardOpen(c, s, t);
-                        return <button key={t} type="button" className="in-second" disabled={!ok} onClick={() => onPick(s, t)}><Medal n={x.medals[t]!} /><span>{STANDARD[t]}</span><small>{ok ? '' : x.medals[t - 1]! < 2 ? `Win silver at ${STANDARD[t - 1]} first` : 'Needs better nets, or a better coach'}</small></button>;
+                        return <button key={t} type="button" className="in-second" disabled={!ok} onClick={() => onPick(s, t)}><Medal n={x.medals[t]!} /><span>{STANDARD[t]}</span><small>{ok ? '' : x.medals[t - 1]! < 2 ? `Win silver at ${STANDARD[t - 1]} first` : `Needs better nets, or a ${JOBS[coachFor(s)].name.toLowerCase()}`}</small></button>;
                       })}
                     </div>
                   )}
@@ -230,58 +229,7 @@ function Skills({ c, onPick }: { c: Career; onPick: (s: Skill, tier: Level, agai
         </section>
       )))}
       <section><h2>To learn</h2><ul className="in-goals">{earned.map((u) => <li key={u.what} className={u.got ? 'in-done' : ''}>{u.what}{u.got ? ': learnt' : ` at ${Math.round(u.at * 100)} in ${GAMES[u.skill].name}`}</li>)}</ul></section>
-      <p className="in-note">A session adds about {Math.round(TIRING * 100)}% to your tiredness. Skills you leave alone for two months start to fade.</p>
-    </>
-  );
-}
-
-function Life({ c, kept }: { c: Career; kept: (soon?: boolean) => void }) {
-  const known = fame(c);
-  return (
-    <>
-      <section>
-        <h2>Your body</h2>
-        <Fit c={c} />
-        {c.body.sore ? <button type="button" className="in-second" disabled={c.cash < TREAT || freeDays(c) < 1} onClick={() => { treat(c); kept(); }}>See a physio ({money(TREAT)}, one day)</button> : <p className="in-note">No injuries. Tired players get hurt, so rest between matches.</p>}
-      </section>
-      <section>
-        <h2>People</h2>
-        {(Object.keys(STAFF) as (keyof typeof STAFF)[]).map((k) => {
-          const s = STAFF[k];
-          const at = c.staff[k];
-          const next = s.levels[at];
-          const small = k === 'agent' && (at + 1) * 26 > known + 26;
-          return (
-            <div key={k} className="in-buy">
-              <div><strong>{s.name}</strong><small>{at ? `${s.levels[at - 1]![0]}, ${money(s.levels[at - 1]![1])} a year` : 'Nobody yet'}</small><small>{s.does}</small></div>
-              {next && <button type="button" className="in-second" disabled={c.cash < next[1] || small} onClick={() => { hire(c, k, at + 1); kept(true); }}>{next[0]}<small>{small ? 'Wants a bigger name' : `${money(next[1])} a year`}</small></button>}
-              {at > 0 && <button type="button" className="in-quiet" onClick={() => { hire(c, k, at - 1); kept(true); }}>{at > 1 ? 'Go back a level' : 'Let them go'}</button>}
-            </div>
-          );
-        })}
-      </section>
-      <section>
-        <h2>Your base</h2>
-        {(Object.keys(BASE) as (keyof typeof BASE)[]).map((k) => {
-          const b = BASE[k];
-          const next = b.levels[c.base[k]];
-          return (
-            <div key={k} className="in-buy">
-              <div><strong>{b.name}</strong><small>{c.base[k] ? b.levels[c.base[k] - 1]![0] : 'None yet'}</small><small>{b.does}</small></div>
-              {next ? <button type="button" className="in-second" disabled={c.cash < next[1]} onClick={() => { build(c, k); kept(true); }}>{next[0]}<small>{money(next[1])}</small></button> : <span className="in-note">As good as it gets.</span>}
-            </div>
-          );
-        })}
-      </section>
-      <section>
-        <h2>Money</h2>
-        <p className="in-lede">{money(c.cash)} in the bank. {c.sponsors.length ? `Sponsored by ${c.sponsors.map((s) => s.name).join(' and ')}.` : 'No sponsors yet.'}</p>
-        <ol className="in-ledger">{[...c.ledger].reverse().slice(0, 12).map((l, k) => <li key={k}><span>{l.what}</span><b className={l.n < 0 ? 'in-minus' : ''}>{money(l.n)}</b></li>)}</ol>
-      </section>
-      <section>
-        <h2>What they think of you</h2>
-        <dl className="in-fit">{([['club', c.club], ['league', c.league?.team], ['country', c.me.country]] as [Where, string | undefined][]).filter(([, n]) => n).map(([w, n]) => <div key={w}><dt>{n}</dt><dd><Bar n={c.trust[w] / 100} />{c.leads[w as 'club'] ? 'You’re captain' : c.trust[w] > 65 ? 'They trust you' : c.trust[w] > 35 ? 'Making a name' : 'Yet to be convinced'}</dd></div>)}<div><dt>Fame</dt><dd><Bar n={known / 100} />{known < 10 ? 'Known to your neighbours' : known < 35 ? 'Known at home' : known < 70 ? 'A household name' : 'Known everywhere'}</dd></div></dl>
-      </section>
+      <p className="in-note">A session adds about {Math.round(tiring(c, BATTING[0]!) * 100)}% to your tiredness. Skills you leave alone for two months start to fade.</p>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fill, type Candidate } from '../shared/innings/eleven.ts';
 import type { Famous } from '../shared/innings/famous.ts';
 import type { Format } from '../shared/innings/library.ts';
+import type { Career } from '../shared/innings/career.ts';
 import type { SeasonPack, Side } from '../shared/innings/world.ts';
 
 // Made-up players throughout: the real library isn't in the repo.
@@ -90,6 +91,82 @@ test('starts a career, plays a match without watching, and it’s all there on a
   expect(errors).toEqual([]);
 });
 
+
+/** A career that's already come into some money, opened again. */
+const richer = async (page: Page, saves: Map<number, { rev: number; name: string; about: string; data: unknown }>, change: (c: Career) => void) => {
+  await page.getByRole('button', { name: 'Save and leave' }).click();
+  await expect.poll(() => saves.size).toBe(1);
+  const s = saves.get(1)!;
+  change((s.data as { career: Career }).career);
+  saves.set(1, { ...s, rev: s.rev + 1 });
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k !== 'glint.session') localStorage.removeItem(k); indexedDB.databases?.().then((l) => l.forEach((d) => d.name && indexedDB.deleteDatabase(d.name))); });
+  await page.waitForLoadState('networkidle');
+  await page.goto('/innings/?again');
+  await page.getByRole('button', { name: /^Asha Rao/ }).click();
+  await expect(page.getByRole('heading', { name: 'Asha Rao' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Life' }).click();
+};
+const fits = async (page: Page, what: string) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(await page.evaluate(() => { const box = document.querySelector('.in-career')!; return Math.max(document.documentElement.scrollWidth - innerWidth, box.scrollWidth - box.clientWidth); }), `${what} at ${width}`).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('.in-tabs button')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent)), `tabs at ${width}`).toEqual([]);
+  }
+  await page.screenshot({ path: `test-results/life/${what}.png`, fullPage: true });
+};
+
+test('hires a coach by haggling, and lets them go', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { saves } = await serve(page);
+  await begin(page);
+  await richer(page, saves, (c) => { c.cash = 400_000; });
+  await page.getByRole('tab', { name: 'People' }).click();
+  await fits(page, 'people-none');
+  const coach = page.locator('.in-buy', { hasText: 'Batting coach' });
+  await coach.getByRole('button', { name: 'See who’s available' }).click();
+  await fits(page, 'market');
+  await page.getByRole('button', { name: /^Talk/ }).first().click();
+  await page.getByRole('slider', { name: 'Your offer' }).fill('0');
+  await page.getByRole('button', { name: /^Offer/ }).click();
+  await expect(page.getByRole('status')).toContainText(/insulted|leaves|Not enough/);
+  await fits(page, 'talk');
+  await page.getByRole('button', { name: /^Meet their price/ }).click();
+  await page.getByRole('button', { name: /^Offer/ }).click();
+  await expect(coach.getByText(/a year until the end of/)).toBeVisible();
+  await fits(page, 'people-one');
+  await coach.getByRole('button', { name: /^Let .* go/ }).click();
+  await coach.getByRole('button', { name: 'Yes, let them go' }).click();
+  await expect(coach.getByRole('button', { name: 'See who’s available' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test('buys a home, saves, invests and opens an academy', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { saves } = await serve(page);
+  await begin(page);
+  await richer(page, saves, (c) => { c.cash = 3_000_000; c.caps.test = 60; c.sponsors = [{ name: 'Lotus Bank', fee: 90_000, until: 2010, goal: { kind: 'runs', n: 600, from: 0, due: 2008 } }]; c.asks = [{ id: 901, kind: 'sponsor', title: 'Harbour Watches want to sponsor you', text: '$60k a year.', yes: 'Sign', no: 'Turn it down', more: 'Ask for more', data: { name: 'Harbour Watches', fee: 60_000, kind: 'runs', n: 500 } }]; });
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('.in-buy', { hasText: 'A flat of your own' }).getByRole('button').click();
+  await expect(page.locator('.in-mine', { hasText: 'A flat of your own' })).toBeVisible();
+  await fits(page, 'home');
+  await page.getByRole('tab', { name: 'Money' }).click();
+  await page.locator('.in-buy', { hasText: 'Savings:' }).getByRole('button', { name: /^Put in/ }).click();
+  await expect(page.getByText(/^Savings: \$[1-9]/)).toBeVisible();
+  await page.locator('.in-buy', { hasText: 'Restaurant' }).getByRole('button').click();
+  await expect(page.locator('.in-buy', { hasText: 'Restaurant' })).toContainText('You paid $110k');
+  await fits(page, 'money');
+  await page.getByRole('tab', { name: 'Academy' }).click();
+  await page.getByRole('button', { name: /Two nets and a coach/ }).click();
+  await page.getByRole('button', { name: /^Spend a day with/ }).first().click();
+  await fits(page, 'academy');
+  await page.getByRole('tab', { name: 'Next' }).click();
+  await fits(page, 'next');
+  await page.getByRole('button', { name: 'Ask for more' }).click();
+  await expect(page.getByRole('status').first()).toContainText(/go to|gone elsewhere|as high/);
+  expect(errors).toEqual([]);
+});
+
 test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({ page }) => {
   await serve(page);
   await begin(page);
@@ -138,7 +215,8 @@ test('bowls in a match with a plan and a confidence meter, and can skip the rest
   await expect(page.locator('.in-plan')).toContainText('Ball 1 of 3', { timeout: 40_000 });
   await expect(page.locator('.in-sure')).toContainText('Steady');
   await page.getByRole('button', { name: 'Skip the rest of this over' }).click();
-  await expect(page.getByRole('dialog', { name: 'Result' })).toContainText(/won|tied/i, { timeout: 15_000 });
+  // The last over can end level, and then there's a super over to come.
+  await expect(page.getByRole('dialog', { name: /Result|Between innings/ })).toContainText(/won|tied|super over/i, { timeout: 15_000 });
 });
 
 test.describe('on the hub', () => {

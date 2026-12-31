@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Candidate } from './eleven.ts';
 import type { Format, Role } from './library.ts';
-import { answer, auction, buildMatch, candidate, finish, freeDays, hire, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, netRate, settle, standings, suggest, trouble, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
+import { answer, auction, buildMatch, candidate, finish, freeDays, build, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, netRate, settle, standings, suggest, trouble, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
 import { playOut } from './simulate.ts';
 import type { SeasonPack, Side } from './world.ts';
 
@@ -122,8 +122,8 @@ test('being hurt is a choice, and treatment costs a day and money', () => {
 test('nobody can buy what they can’t afford', () => {
   const c = make();
   c.cash = 100;
-  assert.equal(hire(c, 'coach', 1), false);
-  assert.equal(c.staff.coach, 0);
+  assert.equal(build(c, 'nets'), false);
+  assert.equal(c.base.nets, 0);
   assert.equal(c.cash, 100);
 });
 test('the auction only wants people who are good, and pays them for three years', () => {

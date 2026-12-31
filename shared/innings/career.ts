@@ -5,10 +5,13 @@ import type { PitchName } from './flight.ts';
 import { BALLS, GRIPS, LEARNT } from './bowling.ts';
 import { SCOOP } from './middle.ts';
 import type { Level } from './nets.ts';
+import { LEVEL } from './confidence.ts';
 import { SEAT, type Seat, type Way } from './seat.ts';
 import { lawsFor } from './laws.ts';
 import { keepBook, noticed, scout, TAG_SAYS, type Book, type Eye, type Tag } from './notebook.ts';
 import { cricketer } from './eleven.ts';
+import { coachFor, grade, help, settleStaff, who } from './people.ts';
+import { closeBooks, dealSays, hoped, life, mend, newTarget, openBooks, settleUp, type Life, type Target } from './wealth.ts';
 import { CUPS, LANDS, isNation, playsTests, prizeOf, type Best, type Nation, type Power, type SeasonPack, type Top, type Side } from './world.ts';
 
 /** A whole life in cricket, as plain data: it saves, it copies, and it can be played out a thousand times over in a test. */
@@ -39,7 +42,7 @@ export type Rate = [number, number, number, number];
 export interface Totals { m: number; inns: number; no: number; runs: number; balls: number; top: number; topOut: boolean; fifties: number; hundreds: number; fours: number; sixes: number; bowled: number; cost: number; wkts: number; fives: number; best: [number, number] | null; caught: number }
 /** One innings, or one spell, as the selectors remember it. */
 interface Note { v: number; out: number; lift: number }
-export interface Ask { id: number; kind: 'captain' | 'country-captain' | 'sponsor' | 'shoot' | 'contract' | 'injury' | 'league'; title: string; text: string; yes: string; no: string | null; data?: Record<string, number | string> }
+export interface Ask { id: number; kind: 'captain' | 'country-captain' | 'sponsor' | 'shoot' | 'contract' | 'injury' | 'league' | 'raise' | 'poach' | 'row' | 'renew' | 'fix'; title: string; text: string; yes: string; no: string | null; /** something to bargain over */ more?: string; data?: Record<string, number | string> }
 export interface News { year: number; day: number; text: string; big?: boolean }
 export interface Career {
   v: 1;
@@ -66,9 +69,12 @@ export interface Career {
   body: { tired: number; sore: { what: string; days: number; bad: number; playing: boolean } | null };
   cash: number;
   ledger: { year: number; day: number; what: string; n: number }[];
+  /** how it was before your people had names; see `life` */
   staff: { coach: number; physio: number; agent: number };
+  /** your people, your money and what you own */
+  life?: Life;
   base: { nets: number; machine: number; gym: number; pool: number };
-  sponsors: { name: string; fee: number; until: number }[];
+  sponsors: { name: string; fee: number; until: number; goal?: Target }[];
   central: number;
   diary: Fixture[]; comps: Comp[];
   stats: Record<Where, Record<Format, Totals>>;
@@ -116,9 +122,10 @@ export const sum = (c: Career, where: Where[] = WHERE, formats: Format[] = FORMA
 export const bats = (c: Career) => c.me.role !== 'bowler';
 export const bowls = (c: Career) => !!c.me.bowls && (c.me.role === 'bowler' || c.me.role === 'allrounder');
 export const say = (c: Career, text: string, big = false) => { c.news.push({ year: c.year, day: c.day, text, ...(big ? { big } : {}) }); if (c.news.length > 80) c.news.shift(); };
-export const pay = (c: Career, what: string, n: number) => { n = Math.round(n); if (!n) return; c.cash += n; c.ledger.push({ year: c.year, day: c.day, what, n }); if (c.ledger.length > 60) c.ledger.shift(); };
+/** Money in or out. What you earn is taxed at the end of the year; moving your own money about isn't. */
+export const pay = (c: Career, what: string, n: number, taxed = n > 0) => { n = Math.round(n); if (!n) return; if (taxed && c.start !== 'tour') life(c).made += n; c.cash += n; c.ledger.push({ year: c.year, day: c.day, what, n }); if (c.ledger.length > 90) c.ledger.shift(); };
 /** Whole dollars, short: $1.2m, $45k. */
-export const money = (n: number) => { const a = Math.abs(n); const t = a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}m` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${n < 0 ? '−' : ''}$${t}`; };
+export const money = (n: number) => { const a = Math.abs(n); const t = a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}m` : a >= 1000 ? `${a < 9950 ? Number((a / 1000).toFixed(1)) : Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${n < 0 ? '−' : ''}$${t}`; };
 
 // ---------- starting out ----------
 
@@ -149,6 +156,7 @@ export function newCareer(w: Want): Career {
     if (fresh.leads.country) fresh.done.push('country-captain');
   }
   stageUp(fresh, true);
+  life(fresh);
   return fresh;
 }
 
@@ -156,7 +164,7 @@ export function newCareer(w: Want): Career {
 
 const mean = (c: Career, list: Skill[]) => list.reduce((n, s) => n + c.skills[s].at, 0) / list.length;
 /** What your body still lets you do: best from 25 to 34. */
-const years = (c: Career) => { const a = age(c); return a < 25 ? -(25 - a) * 0.7 : a > 34 ? -((a - 34) ** 1.35) * (1.5 - c.base.gym * 0.25) : 0; };
+const years = (c: Career) => { const a = age(c); return a < 25 ? -(25 - a) * 0.7 : a > 34 ? -((a - 34) ** 1.35) * (1.5 - c.base.gym * 0.2 - help(c, 'fitness') * 0.08) : 0; };
 /** Your ratings out of 99, from talent, skills, experience and age. */
 export function rating(c: Career): { bat: number; bowl: number } {
   const lift = c.exp * 11 + years(c);
@@ -205,7 +213,8 @@ export function ranking(c: Career, f: Format, side: 'bat' | 'bowl'): { table: To
 export function form(c: Career, f: Format): number {
   const s = standing(c, f);
   const r = rating(c);
-  return clamp(((bats(c) ? s.bat - r.bat : 0) + (bowls(c) ? s.bowl - r.bowl : 0)) / (bats(c) && bowls(c) ? 24 : 14), -1, 1);
+  const at = clamp(((bats(c) ? s.bat - r.bat : 0) + (bowls(c) ? s.bowl - r.bowl : 0)) / (bats(c) && bowls(c) ? 24 : 14), -1, 1);
+  return at < 0 ? at * (1 - help(c, 'mind') * 0.18) : at;
 }
 const PLACE: Record<Role, number> = { batter: 3.5, keeper: 6.5, allrounder: 6, bowler: 9 };
 /** You, as a selector or a scorecard would list you. */
@@ -361,7 +370,7 @@ export interface Bid { team: string; at: number }
 /** One franchise after another puts a hand up. Returns the bids in order; none means nobody wanted you. */
 export function auction(c: Career, l: SeasonPack['leagues'][number]): Bid[] {
   const s = standing(c, 't20');
-  const worth = Math.max(bats(c) ? s.bat : 0, bowls(c) ? s.bowl : 0) + (c.me.role === 'allrounder' ? 6 : 0) + Math.min(8, sum(c, ['country']).m / 12) + c.staff.agent * 1.5;
+  const worth = Math.max(bats(c) ? s.bat : 0, bowls(c) ? s.bowl : 0) + (c.me.role === 'allrounder' ? 6 : 0) + Math.min(8, sum(c, ['country']).m / 12) + help(c, 'agent') * 1.5;
   const rich = l.country === 'India' ? 1 : 0.3;
   const top = worth < 57 ? 0 : 30_000 * rich * 2 ** ((worth - 57) / 5.2) * (0.8 + draw(c) * 0.5);
   const bids: Bid[] = [];
@@ -378,7 +387,7 @@ export function joinLeague(c: Career, pack: SeasonPack, name: string, team: stri
   const day = Math.max(c.day + 3, LANDS[l.country].league!.day);
   league(c, l.teams, team, { name, level: 'league', format: 't20', day, gap: 3, most: 9 }, l.country);
   c.diary.sort((a, b) => a.day - b.day);
-  pay(c, `${team} contract`, fee * (1 - c.staff.agent * 0.05));
+  pay(c, `${team} contract`, fee * (1 - cut(c)));
   say(c, `${team} buy you for ${money(fee)}.`, true);
   reach(c, 'auction');
 }
@@ -657,14 +666,16 @@ export function buildMatch(c: Career, f: Fixture, ours: Candidate[], theirs: Can
   // Your notes on these batters come with you, and so does what their bowlers know about you.
   match.book = Object.fromEntries(them.players.flatMap((p) => (c.book?.[p.id] ? [[p.id, structuredClone(c.book[p.id]!)]] : [])));
   if (c.eye) match.eyes = { [me.id]: structuredClone(c.eye) };
-  if (scouted(f)) scout(match, [...them.players].sort((a, b) => b.bat - a.bat).slice(0, 5).map((p) => p.id));
+  if (scouted(f, c)) scout(match, [...them.players].sort((a, b) => b.bat - a.bat).slice(0, 5 + Math.round(help(c, 'analyst'))).map((p) => p.id));
+  const calm = help(c, 'mind') * 0.06;
+  if (calm) match.sure = { [me.id]: { bat: LEVEL + calm, bowl: LEVEL + calm } };
   const list = TARGETS[bowls(c) && (!bats(c) || draw(c) < 0.5) ? 'bowl' : 'bat'][f.format];
   const [kind, n, text] = list[Math.floor(draw(c) * list.length)]!;
   c.goal = { kind, n, text };
   return { match, seat: { ...SEAT, side: 0, me: me.id, way: c.way, difficulty: c.difficulty, calls: c.calls, captain: captain === me.id, ask: captain === me.id && c.way === 'all' } };
 }
-/** Your side has someone watch the other lot before the matches that matter. */
-export const scouted = (f: Fixture) => f.level === 'country' || f.stage !== 'group';
+/** Your side has someone watch the other lot before the matches that matter. Your own analyst does it for every one. */
+export const scouted = (f: Fixture, c?: Career) => f.level === 'country' || f.stage !== 'group' || (!!c && !!who(c, 'analyst'));
 export interface Report { won: boolean | null; goal: boolean | null; trust: number; fee: number; hurt: string | null; best: boolean; lines: string[] }
 /** The match is over: what it did for you. */
 export function finish(c: Career, f: Fixture, m: Match): Report {
@@ -741,7 +752,7 @@ export function finish(c: Career, f: Fixture, m: Match): Report {
   if (leading(c, f)) use(['captain'], 1);
   // And it takes it out of you.
   const load = balls * 0.0011 + sent * (c.me.bowls === 'fast' || c.me.bowls === 'medium' ? 0.0022 : 0.0012) + { test: 0.12, odi: 0.07, t20: 0.05 }[f.format];
-  c.body.tired = clamp(c.body.tired + load * (1 - c.base.gym * 0.1), 0, 1);
+  c.body.tired = clamp(c.body.tired + load * (1 - c.base.gym * 0.08 - help(c, 'fitness') * 0.05) - (f.home === false && f.level === 'club' ? life(c).car * 0.006 : 0), 0, 1);
   const hurt = injure(c, sent);
   if (hurt) lines.push(hurt);
   c.book = keepBook(c.book, m.book);
@@ -749,6 +760,7 @@ export function finish(c: Career, f: Fixture, m: Match): Report {
   const told = settle(c, f, res, howOf(m));
   if (told) lines.unshift(told);
   if (c.start === 'tour') { if (!nextFixture(c)) c.over = 'tour'; } else { stageUp(c); offers(c, f); }
+  settleUp(c);
   c.playing = null;
   c.report = { won: res === 'drawn' ? null : res === 'won', goal, trust, fee, hurt, best, lines, title: `${f.us} v ${f.them}`, text: m.done!.text };
   return c.report;
@@ -761,7 +773,7 @@ const met = (g: NonNullable<Career['goal']>, d: { runs: number; balls: number; w
 const HURTS = [['a tight hamstring', 9], ['a sore shoulder', 12], ['a stiff back', 16], ['a side strain', 24], ['a bruised finger', 7], ['a twisted ankle', 14]] as const;
 function injure(c: Career, sent: number): string | null {
   const old = c.body.sore;
-  const risk = (0.012 + c.body.tired ** 2 * 0.13 + (sent > 90 ? 0.02 : 0)) * (1 - c.staff.physio * 0.18) * (age(c) > 33 ? 1.4 : 1);
+  const risk = (0.012 + c.body.tired ** 2 * 0.13 + (sent > 90 ? 0.02 : 0)) * (1 - help(c, 'physio') * 0.18) * (age(c) > 33 ? 1.4 : 1);
   if (old) {
     if (draw(c) > 0.3 + old.bad * 0.12) return null;
     old.bad = Math.min(3, old.bad + 1);
@@ -780,11 +792,15 @@ function injure(c: Career, sent: number): string | null {
 /** Days go by: you recover, whatever hurts mends, and skills you never use go rusty. */
 export function pass(c: Career, days: number, resting = 0.5) {
   if (days <= 0) return;
+  heal(c, days, resting);
+  settleUp(c);
+}
+function heal(c: Career, days: number, resting: number) {
   c.day += days;
   meanwhile(c);
-  c.body.tired = Math.max(0, c.body.tired - days * (0.03 + resting * 0.045) * (1 + c.base.pool * 0.2));
+  c.body.tired = Math.max(0, c.body.tired - days * (0.03 + resting * 0.045) * (1 + c.base.pool * 0.17 + help(c, 'food') * 0.08 + life(c).home * 0.03));
   if (c.body.sore) {
-    c.body.sore.days -= days * (1 + c.staff.physio * 0.3 + c.base.pool * 0.1) * (resting > 0.8 ? 1.25 : 1);
+    c.body.sore.days -= days * (1 + help(c, 'physio') * 0.3 + c.base.pool * 0.1) * (resting > 0.8 ? 1.25 : 1);
     if (c.body.sore.days <= 0) { say(c, `Fit again after ${c.body.sore.what}.`); c.body.sore = null; }
   }
   const t = dayNo(c);
@@ -797,7 +813,7 @@ export const TREAT = 1200;
 export function treat(c: Career): boolean {
   if (!c.body.sore || c.cash < TREAT || freeDays(c) < 1) return false;
   pay(c, 'Physio treatment', -TREAT);
-  c.body.sore.days -= 4 + c.staff.physio * 2;
+  c.body.sore.days -= 4 + help(c, 'physio') * 2;
   pass(c, 1, 1);
   return true;
 }
@@ -806,23 +822,28 @@ export function treat(c: Career): boolean {
 
 /** How far a standard can take a skill. Beyond it, you need better nets, a better coach, or both. */
 export const LIMITS = [0.4, 0.72, 1] as const;
-export const standardOpen = (c: Career, skill: Skill, tier: number) => tier === 0 || (c.skills[skill].medals[tier - 1]! >= 2 && (tier === 1 ? c.base.nets + c.staff.coach >= 1 : c.base.nets + c.base.machine + c.staff.coach >= 4));
+export const standardOpen = (c: Career, skill: Skill, tier: number) => tier === 0 || (c.skills[skill].medals[tier - 1]! >= 2 && (tier === 1 ? c.base.nets + grade(c, coachFor(skill)) >= 1 : c.base.nets + c.base.machine + grade(c, coachFor(skill)) >= 4));
 export const TIRING = 0.07;
+/** How much a session on this takes out of you. */
+export const tiring = (c: Career, skill: Skill) => TIRING * (1 - help(c, 'fitness') * 0.1) * (who(c, coachFor(skill))?.trait === 'hard' ? 1.3 : 1);
+/** What your coach adds to a session with this medal. */
+const taught = (c: Career, skill: Skill, medal: number) => { const p = who(c, coachFor(skill)); return 1 + help(c, coachFor(skill)) * 0.12 + (p?.trait === 'hard' ? 0.1 : p?.trait === 'patient' && medal < 2 ? 0.35 : 0); };
 /** A session's over: medal 0 to 3 at a standard 0 to 2. Returns how much the skill grew. */
 export function train(c: Career, skill: Skill, tier: number, medal: number): number {
   const x = c.skills[skill];
   const first = medal > x.medals[tier]!;
   const room = Math.max(0, LIMITS[tier]! - x.at);
-  const grow = Math.min(room, room * [0.06, 0.13, 0.19, 0.27][medal]! * (1 + c.staff.coach * 0.12) + (first ? 0.012 * medal : 0));
+  const grow = Math.min(room, room * [0.06, 0.13, 0.19, 0.27][medal]! * taught(c, skill, medal) + (first ? 0.012 * medal : 0));
   x.at += grow;
   x.last = dayNo(c);
   if (first) x.medals[tier] = medal;
+  const load = tiring(c, skill);
   pass(c, 1, 0);
-  c.body.tired = clamp(c.body.tired + TIRING, 0, 1);
+  c.body.tired = clamp(c.body.tired + load, 0, 1);
   return grow;
 }
 /** What a session could do for a skill: at best, with a gold. */
-export const couldGrow = (c: Career, skill: Skill, tier: number): number => { const x = c.skills[skill]; const room = Math.max(0, LIMITS[tier]! - x.at); return Math.min(room, room * 0.27 * (1 + c.staff.coach * 0.12) + (x.medals[tier]! < 3 ? 0.036 : 0)); };
+export const couldGrow = (c: Career, skill: Skill, tier: number): number => { const x = c.skills[skill]; const room = Math.max(0, LIMITS[tier]! - x.at); return Math.min(room, room * 0.27 * taught(c, skill, 3) + (x.medals[tier]! < 3 ? 0.036 : 0)); };
 /** The drill for each way of getting out. */
 export const CURE: Record<Tag, Skill> = { short: 'short', yorker: 'finish', slower: 'finish', away: 'gaps', in: 'gaps', googly: 'spin', turn: 'spin' };
 /** How you've been getting out lately, most often first. */
@@ -858,25 +879,15 @@ export function unlocks(c: Career): { skill: Skill; at: number; what: string; go
 
 // ---------- money and people ----------
 
-export const STAFF = {
-  coach: { name: 'Batting and bowling coach', levels: [['Club coach', 9000], ['State coach', 40_000], ['Former international', 160_000]], does: 'Training teaches you more, and opens harder sessions.' },
-  physio: { name: 'Physio', levels: [['Part-time physio', 6000], ['Full-time physio', 30_000], ['Sports doctor', 110_000]], does: 'Fewer injuries, and they heal faster.' },
-  agent: { name: 'Manager', levels: [['Local agent', 3000], ['Sports agency', 12_000], ['Superstar agent', 40_000]], does: 'Better sponsors and auction prices, for 5% a level.' },
-} as const;
+/** Your manager's cut of what they bring in. */
+const cut = (c: Career) => (who(c, 'agent') ? 0.03 + help(c, 'agent') * 0.04 : 0);
 export const BASE = {
   nets: { name: 'Nets', levels: [['Turf nets', 8000], ['Two match-quality pitches', 60_000], ['Indoor centre', 350_000]], does: 'Opens harder training.' },
   machine: { name: 'Bowling machine', levels: [['Second-hand machine', 6000], ['Pro machine', 45_000], ['Hawk-eye lane', 240_000]], does: 'Opens the hardest training.' },
   gym: { name: 'Gym', levels: [['Weights corner', 7000], ['Full gym', 55_000], ['Performance lab', 280_000]], does: 'You tire less, and last longer.' },
   pool: { name: 'Recovery pool', levels: [['Ice bath', 4000], ['Recovery pool', 70_000], ['Recovery suite', 260_000]], does: 'You recover faster between matches.' },
 } as const;
-/** Staff cost their fee every year; building work is paid for once. */
-export function hire(c: Career, who: keyof typeof STAFF, level: number): boolean {
-  if (level > c.staff[who] && who === 'agent' && level * 26 > fame(c) + 26) return false;
-  const cost = level ? STAFF[who].levels[level - 1]![1] : 0;
-  if (level > c.staff[who]) { if (c.cash < cost) return false; pay(c, STAFF[who].levels[level - 1]![0], -cost); }
-  c.staff[who] = level;
-  return true;
-}
+/** Paid for once, and a little every month to keep up. */
 export function build(c: Career, what: keyof typeof BASE): boolean {
   const next = BASE[what].levels[c.base[what]];
   if (!next || c.cash < next[1]) return false;
@@ -887,10 +898,12 @@ export function build(c: Career, what: keyof typeof BASE): boolean {
 /** 0 to 100: how well known you are. */
 export function fame(c: Career): number {
   const t = sum(c, ['country']);
-  return clamp(sum(c, ['club', 'a']).m * 0.12 + sum(c, ['league']).m * 0.35 + t.m * 0.42 + t.hundreds * 1.2 + t.fives * 1.2 + c.honours.filter((h) => h.world).length * 7 + (c.leads.country ? 8 : 0), 0, 100);
+  return clamp(sum(c, ['club', 'a']).m * 0.12 + sum(c, ['league']).m * 0.35 + Math.max(t.m, c.caps.test + c.caps.odi + c.caps.t20) * 0.42 + t.hundreds * 1.2 + t.fives * 1.2 + c.honours.filter((h) => h.world).length * 7 + (c.leads.country ? 8 : 0) + (c.life?.crew.some((p) => p.trait === 'famous') ? 4 : 0) + (c.life?.car ?? 0) * 0.5, 0, 100);
 }
 const BRANDS = ['Kestrel Bats', 'Monsoon Cola', 'Ironside Gloves', 'Tigerline Shoes', 'Lotus Bank', 'Skylark Phones', 'Bluegum Energy', 'Marigold Biscuits', 'Harbour Watches', 'Comet Scooters'];
-const ask = (c: Career, a: Omit<Ask, 'id'>) => { if (!c.asks.some((x) => x.kind === a.kind)) c.asks.push({ ...a, id: c.nextId++ }); };
+/** Puts something to you, unless there's one like it waiting. */
+export const put = (c: Career, a: Omit<Ask, 'id'>) => { if (!c.asks.some((x) => x.kind === a.kind && x.data?.who === a.data?.who)) c.asks.push({ ...a, id: c.nextId++ }); };
+const ask = put;
 /** Things people put to you after a match. */
 function offers(c: Career, f: Fixture) {
   const st = standing(c, 'test');
@@ -899,10 +912,12 @@ function offers(c: Career, f: Fixture) {
   if (f.level === 'league' && !c.leads.league && c.trust.league >= 70 && sum(c, ['league']).m >= 18) { c.leads.league = true; say(c, `${c.league?.team ?? 'Your franchise'} make you captain.`, true); }
   if (f.level === 'country' && !c.leads.country && c.trust.country >= 67 && sum(c, ['country']).m >= 45 && c.done.includes('regular') && c.done.includes('club-captain') && age(c) >= 23) ask(c, { kind: 'country-captain', title: `${c.me.country} want you as captain`, text: 'Every format, home and away. It’s your side to build now.', yes: 'Lead the country', no: 'Not yet' });
   for (const w of ['club', 'country'] as const) if (c.leads[w] && f.level === w && c.trust[w] < 18) { c.leads[w] = false; c.trust[w] = 34; say(c, `${w === 'club' ? c.club : c.me.country} have replaced you as captain. Your place is safe for now.`, true); }
-  if (draw(c) < 0.05 + c.staff.agent * 0.025 && c.sponsors.length < 1 + c.staff.agent) {
+  if (draw(c) < 0.05 + help(c, 'agent') * 0.025 && c.sponsors.length < 1 + grade(c, 'agent')) {
     const name = BRANDS.filter((b) => !c.sponsors.some((s) => s.name === b))[Math.floor(draw(c) * 7)]!;
-    const fee = Math.round((1500 + fame(c) ** 1.9 * 110) * (0.8 + draw(c) * 0.5) * (1 + c.staff.agent * 0.2) / 500) * 500;
-    ask(c, { kind: 'sponsor', title: `${name} want to sponsor you`, text: `${money(fee)} a year for two years. They’ll want a day of your time now and then.`, yes: 'Sign', no: 'Turn it down', data: { name, fee } });
+    const fee = Math.round((1500 + fame(c) ** 1.9 * 110) * (0.8 + draw(c) * 0.5) * (1 + help(c, 'agent') * 0.2) / 500) * 500;
+    const t = hoped(c);
+    const data = { name, fee, kind: t.kind, n: t.n };
+    ask(c, { kind: 'sponsor', title: `${name} want to sponsor you`, text: dealSays(data), yes: 'Sign', no: 'Turn it down', more: 'Ask for more', data });
   } else if (c.sponsors.length && draw(c) < 0.07) {
     const s = c.sponsors[Math.floor(draw(c) * c.sponsors.length)]!;
     ask(c, { kind: 'shoot', title: `${s.name} need you for a day`, text: `A photo shoot. It takes one day before your next match, and they’ll pay ${money(s.fee * 0.15)} extra.`, yes: 'Do the shoot', no: 'Say no', data: { name: s.name, fee: Math.round(s.fee * 0.15) } });
@@ -912,9 +927,11 @@ export function answer(c: Career, id: number, yes: boolean) {
   const a = c.asks.find((x) => x.id === id);
   if (!a) return;
   c.asks = c.asks.filter((x) => x !== a);
+  if (settleStaff(c, a, yes)) return;
+  if (a.kind === 'fix') mend(c, a, yes);
   if (a.kind === 'captain') { if (yes) { c.leads.club = true; say(c, `You’re captain of ${c.club}.`, true); reach(c, 'club-captain'); } else c.trust.club -= 8; }
   if (a.kind === 'country-captain') { if (yes) { c.leads.country = true; say(c, `You’re captain of ${c.me.country}.`, true); reach(c, 'country-captain'); } else c.trust.country -= 8; }
-  if (a.kind === 'sponsor' && yes) { c.sponsors.push({ name: String(a.data!.name), fee: Number(a.data!.fee), until: c.year + 2 }); pay(c, `${a.data!.name} sponsorship`, Number(a.data!.fee) * (1 - c.staff.agent * 0.05)); }
+  if (a.kind === 'sponsor' && yes) { c.sponsors.push({ name: String(a.data!.name), fee: Number(a.data!.fee), until: c.year + 2, ...(a.data!.kind ? { goal: newTarget(c, a.data!.kind as Target['kind'], Number(a.data!.n)) } : {}) }); pay(c, `${a.data!.name} sponsorship`, Number(a.data!.fee) * (1 - cut(c))); }
   if (a.kind === 'shoot') { if (yes) { pay(c, `${a.data!.name} shoot`, Number(a.data!.fee)); if (freeDays(c) > 0) pass(c, 1, 0.3); c.body.tired = clamp(c.body.tired + 0.03, 0, 1); } else if (draw(c) < 0.4) { c.sponsors = c.sponsors.filter((s) => s.name !== a.data!.name); say(c, `${a.data!.name} have ended your deal.`); } }
   stageUp(c);
 }
@@ -933,7 +950,7 @@ export const reach = (c: Career, id: string) => { if (!c.done.includes(id)) c.do
 /** What the Hall of Fame looks at. 1000 gets you in. */
 export function legacy(c: Career): number {
   const t = sum(c, ['country']);
-  return Math.round(t.runs * 0.045 + t.wkts * 1.5 + t.hundreds * 12 + t.fives * 14 + t.m * 1.2 + c.honours.filter((h) => h.world).length * 80 + (c.done.includes('country-captain') ? 40 : 0));
+  return Math.round(t.runs * 0.045 + t.wkts * 1.5 + t.hundreds * 12 + t.fives * 14 + t.m * 1.2 + c.honours.filter((h) => h.world).length * 80 + (c.done.includes('country-captain') ? 40 : 0) + (c.life?.school?.pros.filter((p) => p.caps).length ?? 0) * 15);
 }
 function stageUp(c: Career, quiet = false) {
   const caps = c.caps.test + c.caps.odi + c.caps.t20;
@@ -961,24 +978,17 @@ export function turnYear(c: Career) {
   const big = row.caps >= 10;
   if (row.runs >= (big ? 2100 : 1500) || row.wkts >= (big ? 85 : 65)) { row.best = big ? 'World cricketer of the year' : 'Domestic player of the year'; c.honours.push({ year: c.year, what: row.best }); say(c, `${row.best}!`, true); }
   c.seasons.push(row);
-  pay(c, `${c.club} wages`, 8000 + Math.max(0, standing(c, 'test').bat + standing(c, 'test').bowl - 80) * 350 + (c.leads.club ? 6000 : 0));
+  closeBooks(c);
   c.central = row.caps >= 25 ? 3 : row.caps >= 12 ? 2 : row.caps > 0 ? 1 : 0;
-  if (c.central) pay(c, `${c.me.country} contract, grade ${'CBA'[c.central - 1]}`, [0, 60_000, 200_000, 600_000][c.central]!);
   c.sponsors = c.sponsors.filter((s) => s.until > c.year);
-  for (const s of c.sponsors) pay(c, `${s.name} sponsorship`, s.fee * (1 - c.staff.agent * 0.05));
-  for (const k of ['coach', 'physio', 'agent'] as const) {
-    const l = c.staff[k];
-    if (!l) continue;
-    const [name, cost] = STAFF[k].levels[l - 1]!;
-    if (c.cash >= cost) pay(c, `${name}, a year`, -cost);
-    else { c.staff[k] = 0; say(c, `You couldn’t pay your ${name.toLowerCase()}, so they’ve left.`); }
-  }
+  for (const s of c.sponsors) pay(c, `${s.name} sponsorship`, s.fee * (1 - cut(c)));
   const rest = 365 - c.day;
   c.asks = [];
   c.year++;
-  pass(c, Math.max(0, rest), 0.8);
+  if (rest > 0) heal(c, rest, 0.8);
   c.day = 1;
   c.body.tired = Math.min(c.body.tired, 0.2);
+  if (c.start !== 'tour') openBooks(c);
   if (c.league && c.league.until < c.year) { say(c, `Your contract with ${c.league.team} is up. You’re back in the auction.`); c.league = null; c.leads.league = false; }
   if (c.year > 2027) c.over = 'time';
   else if (age(c) >= 42) c.over = 'age';
