@@ -36,15 +36,16 @@ export interface Chance {
 /** Where a point is as a fielder sees it: across to their right, and up. */
 export const seenBy = (man: { x: number; y: number }, way: { x: number; y: number }, p: V) => ({ u: (p.x - man.x) * way.y - (p.y - man.y) * way.x, z: p.z });
 
-export function chance(r: Rng, task: 'slip' | 'high', level: 0 | 1 | 2): Chance {
+/** `more` is 0 to 2: how much harder than usual for the level. */
+export function chance(r: Rng, task: 'slip' | 'high', level: 0 | 1 | 2, more = 0): Chance {
   const from = { x: 0.35, y: 1.6, z: 0.7 };
   const man = task === 'slip' ? { x: 1.9, y: -13.5 } : [{ x: -44, y: 30 }, { x: 46, y: 28 }, { x: -20, y: 62 }, { x: 22, y: 62 }][Math.floor(r() * 4)];
   const d = Math.hypot(from.x - man.x, from.y - man.y);
   const way = { x: (from.x - man.x) / d, y: (from.y - man.y) / d };
   const wide = task === 'slip' ? [0.75, 1, 1.25][level] : [1.2, 1.8, 2.4][level];
-  const u = (r() * 2 - 1) * wide;
+  const u = (r() * 2 - 1) * wide * (1 + 0.12 * more);
   const z = task === 'slip' ? 0.2 + r() * (1 + 0.25 * level) : 1.35 + r() * 0.5;
-  const secs = task === 'slip' ? [1.02, 0.8, 0.64][level] * (0.92 + r() * 0.16) : 2.9 + r() * 0.9;
+  const secs = task === 'slip' ? [1.02, 0.8, 0.64][level] * (0.92 + r() * 0.16) * (1 - 0.07 * more) : 2.9 + r() * 0.9;
   // The hands meet it just in front of the body.
   const to = { x: man.x + way.x * 0.5 + way.y * u, y: man.y + way.y * 0.5 - way.x * u, z };
   return { task, man, way, hit: lob(from, to, secs), step: Math.round(secs * HZ), u, z };
@@ -84,12 +85,12 @@ export interface Shy {
   start: { u: number; z: number };
   sway: number;
 }
-export function shy(r: Rng, level: 0 | 1 | 2): Shy {
+export function shy(r: Rng, level: 0 | 1 | 2, more = 0): Shy {
   const a = (r() * 2 - 1) * 1.15 + (r() < 0.5 ? 0 : Math.PI);
   const far = 13 + r() * (6 + 4 * level);
   const stumps = { x: 0, y: r() < 0.5 ? 0 : PITCH };
   return {
-    task: 'throw', man: { x: stumps.x + Math.cos(a) * far, y: stumps.y + Math.sin(a) * far * 0.6 }, stumps, home: [3.1, 2.6, 2.2][level] + far * 0.01,
+    task: 'throw', man: { x: stumps.x + Math.cos(a) * far, y: stumps.y + Math.sin(a) * far * 0.6 }, stumps, home: [3.1, 2.6, 2.2][level] * (1 - 0.08 * more) + far * 0.01,
     start: { u: (r() < 0.5 ? -1 : 1) * (0.7 + r() * 0.7), z: 0.7 + r() * 0.5 }, sway: [0.05, 0.1, 0.16][level],
   };
 }

@@ -40,17 +40,18 @@ function stroke(c: Chance): Result {
   return { delivery: null as never, play: null, runs: 0, out: null, step: 0, contact: { shot, step: 0, at: c.hit.at[0], timing: 'late', error: 0, fit: 0.5, how: 'edge', v: c.task === 'slip' ? { x: 14, y: 14, z: 0 } : v, loft: c.task === 'high' } };
 }
 
-export function Drill({ view, task, level, seed, goes = GOES, soft = 1, onDone }: { view: View; task: Task; level: Level; seed: number; goes?: number; /** how much more forgiving your hands are, once you've trained them */ soft?: number; onDone: (good: number, goes: number) => void }) {
+export function Drill({ view, task, level, seed, goes = GOES, soft = 1, rounds, onDone }: { view: View; task: Task; level: Level; seed: number; goes?: number; /** how much more forgiving your hands are, once you've trained them */ soft?: number; /** three rounds, each harder, and what to say about them */ rounds?: readonly string[]; onDone: (good: number, goes: number) => void }) {
+  const round = (go: number) => (rounds ? Math.min(2, Math.floor(go / (goes / 3))) : 0);
   const make = (s: State) => {
     s.t = -READY;
     s.how = s.thrown = s.shied = null;
     s.end = 0;
     s.cues.clear();
     if (task === 'throw') {
-      s.y = shy(s.random, level);
+      s.y = shy(s.random, level, round(s.go));
       s.hands = { ...s.y.start };
     } else {
-      s.c = chance(s.random, task, level);
+      s.c = chance(s.random, task, level, round(s.go));
       s.hands = { u: 0, z: task === 'slip' ? 0.7 : 1.3 };
     }
     view.newBall();
@@ -62,7 +63,7 @@ export function Drill({ view, task, level, seed, goes = GOES, soft = 1, onDone }
     return s;
   });
   const s = useRef(first).current;
-  const [board, setBoard] = useState<{ call: Call | null; error: number | null; hint: string }>({ call: null, error: null, hint: TASKS[task].how });
+  const [board, setBoard] = useState<{ call: Call | null; error: number | null; hint: string }>({ call: null, error: null, hint: rounds ? `Round 1. ${rounds[0]} ${TASKS[task].how}` : TASKS[task].how });
   const [paused, setPaused] = useState(false);
   const stop = useRef(false);
   stop.current = paused;
@@ -138,7 +139,7 @@ export function Drill({ view, task, level, seed, goes = GOES, soft = 1, onDone }
           return;
         }
         make(s);
-        setBoard((b) => ({ ...b, call: null, hint: s.go < 2 ? TASKS[task].how : '' }));
+        setBoard((b) => ({ ...b, call: null, hint: rounds && s.go % (goes / 3) === 0 ? `Round ${round(s.go) + 1}. ${rounds[round(s.go)]}` : s.go < 2 ? TASKS[task].how : '' }));
       }
       if (s.c && stroked.current?.c !== s.c) stroked.current = { c: s.c, r: stroke(s.c) };
       view.draw({

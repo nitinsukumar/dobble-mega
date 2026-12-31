@@ -1,28 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestShot, idealStep } from './batting.ts';
+import { bestShot, choose, EVERY, idealStep, type Power } from './batting.ts';
 import { menAt } from './field.ts';
 import { tagOf } from './notebook.ts';
 import type { Level } from './nets.ts';
-import { GAMES, MARKS, mark, medalFor, newBat, newBowl, newPuzzle, nextBall, playBall, scoreBat, scoreBowl, send, tally } from './training.ts';
+import { GAMES, MARKS, mark, medalFor, newBat, ROUNDS, roundOf, newBowl, newPuzzle, nextBall, playBall, scoreBat, scoreBowl, send, tally } from './training.ts';
 
 const TIERS: Level[] = [0, 1, 2];
 test('medals go up in order at every standard', () => {
   for (const [skill, tiers] of Object.entries(MARKS)) for (const t of tiers) assert.ok(t[0]! < t[1]! && t[1]! < t[2]!, skill);
-  assert.equal(medalFor('gaps', 0, 7), 0);
-  assert.equal(medalFor('gaps', 0, 8), 1);
+  assert.equal(medalFor('gaps', 0, 9), 0);
+  assert.equal(medalFor('gaps', 0, 10), 1);
   assert.equal(medalFor('gaps', 0, 99), 3);
 });
 /** Plays batting sessions with a timing error, seconds. */
-const bat = (skill: 'gaps' | 'spin' | 'short', tier: Level, late: number) => {
+const bat = (skill: 'gaps' | 'spin' | 'short', tier: Level, late: number, blunt = false) => {
   let all = 0;
   for (let seed = 1; seed <= 30; seed++) {
     const g = newBat(skill, tier, seed % 3 ? 1 : -1, seed);
     while (g.go < GAMES[skill].goes) {
       const d = nextBall(g);
-      const b = bestShot(d, g.side);
-      const aim = g.gate ? (Math.atan2(g.gate.x, g.gate.y) * 180) / Math.PI : b.aim;
-      scoreBat(g, playBall(g, d, { step: Math.round(idealStep(d, b.shot) + (g.go % 2 ? late : -late) * 240), aim, force: 0.85, loft: false }));
+      const aim = g.gate ? (Math.atan2(g.gate.x, g.gate.y) * 180) / Math.PI : bestShot(d, g.side, EVERY).aim;
+      const shot = choose(((aim * g.side + 540) % 360) - 180, d, { side: g.side, loft: false, can: EVERY });
+      const power: Power = blunt ? 0 : g.want === 'near' ? -1 : g.want === 'far' ? 1 : 0;
+      scoreBat(g, playBall(g, d, { step: Math.round(idealStep(d, shot) + (g.go % 2 ? late : -late) * 240), aim, force: 0.85, loft: false, power }));
     }
     all += g.points;
   }
@@ -54,7 +55,8 @@ test('at club level half a second is enough in every bowling drill, and it lands
     for (let seed = 1; seed <= 10; seed++) {
       const g = newBowl(skill, 0, style, 1, 1, seed);
       while (g.go < 6) {
-        const ring = g.marks[0]!;
+        // Later rounds hide the ring for a yorker, but the same place still counts.
+        const ring = g.marks[0] ?? { ...g.target, r: 0.16, long: 0.68 };
         const b = send(g, { ...g.target, fingers: skill === 'swing' ? (g.way === 1 ? 'left' : 'right') : null, force: 1, error, steady: 0 });
         assert.equal(b.extra, null, `${skill} no-ball`);
         if (Math.hypot((b.delivery.pitch.x - ring.x) / ring.r, (b.delivery.pitch.y - ring.y) / ring.long!) <= 1) n++;
@@ -80,4 +82,24 @@ test('a puzzle can be solved, and the usual field scores nothing', () => {
     const men = menAt(['Slip', 'Point', 'Cover', 'Mid-off', 'Mid-on', 'Midwicket', 'Square leg', 'Fine leg', 'Third man'], 1, false);
     assert.deepEqual(tally(p, men), tally(p, men), 'the same field gets the same answer');
   }
+});
+test('every game is three rounds, and the last round of the gaps needs the right power', () => {
+  for (const [skill, g] of Object.entries(GAMES)) { assert.equal(g.goes % 3, 0, skill); assert.equal(ROUNDS[g.skill].length, 3); assert.equal(roundOf(g.skill, g.goes - 1), 2); }
+  for (const t of TIERS) assert.ok(bat('gaps', t, 0.005) > bat('gaps', t, 0.005, true) + 1, `${t}`);
+});
+test('from the third good one in a row, each is worth one more, and a bad one ends it', () => {
+  const g = newBat('spin', 0, 1, 5);
+  const good = (d = nextBall(g)) => ({ delivery: d, contact: { how: 'middle', shot: { id: 'cover' } }, play: null, runs: 1, out: null, step: 0 }) as unknown as Parameters<typeof scoreBat>[1];
+  const got = [1, 2, 3, 4].map(() => { const was = g.points; scoreBat(g, good()); return g.points - was; });
+  assert.deepEqual(got, [2, 2, 3, 3]);
+  scoreBat(g, { ...good(), contact: null });
+  assert.equal(g.streak, 0);
+});
+test('a chase that’s won pays a bonus, and the next round starts a new one', () => {
+  const g = newBat('finish', 0, 1, 5);
+  const hit = (runs: number) => { const d = nextBall(g); scoreBat(g, { delivery: d, contact: null, play: null, runs, out: null, step: 0 }); };
+  hit(6); hit(1);
+  assert.equal(g.points, 6 + 1 + 4);
+  hit(0); nextBall(g);
+  assert.equal(g.need, 9);
 });

@@ -200,3 +200,42 @@ test('holds a slip catch, and hits the stumps for a run out', async ({ page }) =
     await expect(page.locator('.in-call')).toContainText(word, { timeout: 15_000 });
   }
 });
+
+test('power: a tap on the switch changes it, and a flick that starts on it is still a shot', async ({ page }) => {
+  await open(page, { calls: 'auto' });
+  await page.getByRole('button', { name: 'Bat in the nets' }).click();
+  const power = (name: string) => page.getByRole('radio', { name });
+  await expect(power('Normal')).toBeChecked({ timeout: 40_000 });
+  await power('Hard').click();
+  await expect(power('Hard')).toBeChecked();
+  await page.evaluate(() => new Promise<void>((done) => {
+    const b = [...document.querySelectorAll<HTMLElement>('.in-power button')][0]!;
+    const r = b.getBoundingClientRect();
+    const send = (type: string, dy = 0) => b.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: r.x + 20, clientY: r.y + 20 + dy, bubbles: true, isPrimary: true }));
+    let down = false;
+    const frame = () => {
+      const left = document.querySelector<HTMLElement>('.in-touch')?.dataset.left;
+      if (left && !down && Number(left) < 40) { down = true; send('pointerdown'); }
+      if (left && down && Number(left) < 8) { send('pointermove'); send('pointermove', -60); send('pointerup', -60); return done(); }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  }));
+  await expect(page.locator('.in-call')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.in-call')).not.toContainText('Left alone');
+  await expect(power('Hard')).toBeChecked();
+  await page.keyboard.press('1');
+  await expect(power('Soft')).toBeChecked();
+});
+test('nothing is in the way on a small phone or on its side', async ({ page }) => {
+  await open(page, { calls: 'auto' });
+  await page.getByRole('button', { name: 'Bat in the nets' }).click();
+  await expect(page.locator('.in-power')).toBeVisible({ timeout: 40_000 });
+  for (const [width, height] of [[320, 568], [390, 844], [740, 360]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/look/power-${width}.png` });
+    const over = await page.evaluate(() => { const box = (q: string) => document.querySelector(q)?.getBoundingClientRect(); const p = box('.in-power')!; return ['.in-line', '.in-timing', '.in-hint', '.in-hud'].filter((q) => { const b = box(q); return b && b.width && b.left < p.right - 1 && b.right > p.left + 1 && b.top < p.bottom - 1 && b.bottom > p.top + 1; }).concat(p.right > innerWidth || p.left < 0 || p.bottom > innerHeight ? ['off the screen'] : []); });
+    expect(over, `${width} by ${height}`).toEqual([]);
+  }
+});

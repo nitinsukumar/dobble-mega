@@ -94,7 +94,19 @@ export function askAgain(tag: Tag, b: Bowler, side: Side): Ball | null {
   return tag === 'short' ? 'bouncer' : tag === 'yorker' ? 'yorker' : tag === 'slower' ? 'slower' : tag === 'away' ? (away ? 'outswing' : 'inswing') : tag === 'in' ? (away ? 'inswing' : 'outswing') : null;
 }
 /** By player: how they've got out lately, latest last, and the runs they've since made off each. */
-export interface Eye { outs: Tag[]; got?: Partial<Record<Tag, number>> }
+export interface Eye {
+  outs: Tag[]; got?: Partial<Record<Tag, number>>;
+  /** runs lately in each twelfth of the ground, from straight back past the bowler round by the off side, and how many of those went to the rope or in the air */
+  where?: number[]; far?: number[];
+  /** where the captain has put someone because of it */
+  men?: Guard[];
+  /** what they'd seen when they decided that: it stands for the over */
+  seen?: number[];
+  /** the one that's new, until you've been told */
+  fresh?: Guard;
+}
+/** A place being guarded: degrees from straight, off side positive, and whether it's out on the rope. */
+export interface Guard { a: number; deep: boolean }
 export type Eyes = Record<string, Eye>;
 /** Runs off a ball that's been getting you out before the bowlers think again. */
 export const ENOUGH = 8;
@@ -123,4 +135,36 @@ export function watchYou(m: Pick<Match, 'eyes'>, id: string, d: Delivery, side: 
   e.outs = e.outs.filter((x) => x !== tag);
   delete e.got[tag];
   return `You’ve scored off ${TAG_SAYS[tag]}. They’ll try something else.`;
+}
+
+/** Every run you score tells the captain where you like to hit it. Older ones fade. */
+export function sawHit(m: Pick<Match, 'eyes'>, id: string, to: { x: number; y: number }, side: Side, runs: number, far: boolean) {
+  if (runs <= 0) return;
+  const e = ((m.eyes ??= {})[id] ??= { outs: [] });
+  const k = Math.round(((Math.atan2(to.x * side, to.y) * 180) / Math.PI + 360) / 30) % 12;
+  const fade = (list: number[] | undefined) => (list ?? Array(12).fill(0)).map((n: number) => Math.round(n * 92) / 100);
+  e.where = fade(e.where);
+  e.far = fade(e.far);
+  e.where[k]! += runs;
+  if (far) e.far[k]! += runs;
+}
+/** Between overs, the captain looks at where the runs are coming from and guards up to `n` of those places. */
+export function rethink(e: Eye, n: number) {
+  const where = e.where;
+  if (!where) return;
+  const all = where.reduce((s, x) => s + x, 0);
+  const now: Guard[] = all < 16 ? [] : where.map((runs, k) => ({ runs, k })).filter((x) => x.runs > all * 0.24).sort((a, b) => b.runs - a.runs).slice(0, n)
+    .map(({ runs, k }) => ({ a: k > 6 ? k * 30 - 360 : k * 30, deep: e.far![k]! > runs * 0.5 }));
+  const fresh = now.find((g) => !e.men?.some((h) => h.a === g.a && h.deep === g.deep));
+  e.men = now;
+  e.seen = [...where];
+  if (fresh) e.fresh = fresh;
+  else delete e.fresh;
+}
+export const movedTo = (g: Guard) => `${g.deep ? 'A fielder goes back' : 'A fielder moves'} to ${AREA[((g.a + 360) % 360) / 30]}. You’ve been scoring there.`;
+const AREA = ['straight behind the bowler', 'mid-off', 'cover', 'point', 'backward point', 'third man', 'long stop', 'fine leg', 'backward square leg', 'square leg', 'midwicket', 'mid-on'];
+/** A new match, a new captain: they've heard about you, but it's not what they've seen. */
+export function heardOf(e: Eye): Eye {
+  const { men: _, seen: __, fresh: ___, ...rest } = e;
+  return { ...rest, ...(e.where ? { where: e.where.map((n) => n * 0.4), far: e.far!.map((n) => n * 0.4) } : {}) };
 }

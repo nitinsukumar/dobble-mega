@@ -131,8 +131,9 @@ test('the same ball in a mirror is the same shot for a left-hander', () => {
 
 test('bowlers adjust to a left-hander instead of feeding them', () => {
   for (const style of ['offspin', 'swing'] as const) {
-    const r = bat({ style }, 0.04, true, 1500);
-    const l = bat({ style, side: -1 }, 0.04, true, 1500);
+    // Timing poor enough that both get out often: an average off one wicket says nothing.
+    const r = bat({ style }, 0.065, true, 3000);
+    const l = bat({ style, side: -1 }, 0.065, true, 3000);
     assert.ok(l.avg < r.avg * 2.2 && l.avg > r.avg / 2.2, `${style} ${JSON.stringify({ r, l })}`);
   }
 });

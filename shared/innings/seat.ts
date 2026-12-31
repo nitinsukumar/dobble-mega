@@ -51,7 +51,7 @@ export function settleFor(whole: Match, s: Seat) {
     if (!s.ownField) computerField(m);
     return giveBall(m, bestBowler(m));
   }
-  decide(m);
+  decide(m, s.difficulty === 2 ? 2 : 1);
 }
 /** Your player's line in the book so far. */
 export function lineOf(m: Match, id: string) {

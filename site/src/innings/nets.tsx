@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { PITCHES, type PitchName } from '../../../shared/innings/flight.ts';
 import { BOWLERS, type Style } from '../../../shared/innings/bowling.ts';
-import type { Side } from '../../../shared/innings/batting.ts';
+import { EVERY, type Side } from '../../../shared/innings/batting.ts';
 import { FIELDS, setField, type FieldName } from '../../../shared/innings/field.ts';
 import { LEVELS, book, face, newNets, next, type Level, type Nets as Net } from '../../../shared/innings/nets.ts';
 import { TASKS, type Task } from '../../../shared/innings/catching.ts';
@@ -9,7 +9,7 @@ import { newWork } from '../../../shared/innings/plans.ts';
 import { count as record, deliverTo, facingId, weakIn, newSpell, overs, type Spell, type SpellSetup } from '../../../shared/innings/spell.ts';
 import { count, How, Pick, Radar, type Line } from './bits.tsx';
 import { CHASE, DEFEND } from '../../../shared/innings/targets.ts';
-import { Bat, BAT_HOW, type Facing } from './bat.tsx';
+import { Bat, BAT_HOW, usualPower, type Facing } from './bat.tsx';
 import { Bowl, BOWL_HOW, plansOf, type Attack } from './bowl.tsx';
 import { Drill, DRILL_HOW, GOES } from './drills.tsx';
 import { FACES, type FaceId, type Kit } from './people.ts';
@@ -58,7 +58,7 @@ function facing(nets: Net, mode: Mode, calls: 'me' | 'auto', lines: Line[]): Fac
   const { style, level, side } = nets.setup;
   const target = CHASE.runs[style][level];
   return {
-    level, side, spin: BOWLERS[style].spin, calls, men: () => nets.men, next: () => next(nets), face: (d, s) => face(nets, d, s),
+    level, side, spin: BOWLERS[style].spin, can: EVERY, calls, men: () => nets.men, next: () => next(nets), face: (d, s) => face(nets, d, s),
     book: (r, line) => { book(nets, r); if (line) lines.push(line); },
     more: () => mode !== 'chase' || !(nets.runs >= target || nets.balls >= CHASE.balls || nets.outs >= CHASE.wickets),
     hint: () => ['Flick where you want to hit it.', LEVELS[level].ring ? 'Go when the ring turns green.' : 'Watch it off the pitch.', 'Tap to block. Do nothing to leave it.', 'Hold, then flick, to hit it in the air.', calls === 'me' ? 'Swipe down to send them back.' : ''][nets.balls] ?? '',
@@ -131,6 +131,7 @@ export function Nets({ stage, onLeave }: { stage: () => Promise<View>; onLeave: 
       };
       await view.current.cast(look, nets.men);
       const lines: Line[] = [];
+      usualPower();
       game.current = { nets, mode, lines, on: facing(nets, mode, p.calls, lines) };
       setScreen('play');
     } catch (e) {

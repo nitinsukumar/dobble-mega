@@ -175,20 +175,20 @@ test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({
   await page.getByText('Club', { exact: true }).click();
   await expect(page.getByText('After a gold')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  for (let n = 1; n <= 2; n++) {
-    await expect(page.getByRole('heading', { name: `Batter ${n} of 2` })).toBeVisible();
+  for (let n = 1; n <= 3; n++) {
+    await expect(page.getByRole('heading', { name: `Batter ${n} of 3` })).toBeVisible();
     await page.locator('.in-place g').first().press('ArrowLeft');
     await page.getByRole('button', { name: 'Bowl to them' }).click();
     await expect(page.getByText(/out of 100/)).toBeVisible();
-    await page.getByRole('button', { name: n < 2 ? 'Next batter' : /./ }).last().click();
+    await page.getByRole('button', { name: n < 3 ? 'Next batter' : /./ }).last().click();
   }
   await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText(/puzzle is up \d+ to \d+/);
   // Again, for nothing: no day goes by, and nothing is earned.
   await page.getByRole('button', { name: 'Again, as free practice' }).click();
-  await expect(page.getByRole('heading', { name: 'Batter 1 of 2' })).toBeVisible();
-  for (let n = 1; n <= 2; n++) {
+  await expect(page.getByRole('heading', { name: 'Batter 1 of 3' })).toBeVisible();
+  for (let n = 1; n <= 3; n++) {
     await page.getByRole('button', { name: 'Bowl to them' }).click();
-    await page.getByRole('button', { name: n < 2 ? 'Next batter' : /./ }).last().click();
+    await page.getByRole('button', { name: n < 3 ? 'Next batter' : /./ }).last().click();
   }
   await expect(page.getByRole('dialog', { name: 'How it went' })).toContainText('earned nothing');
 });
@@ -238,3 +238,24 @@ test.describe('on the hub', () => {
     await expect(games.last()).toHaveAccessibleName('The Long Innings');
   });
 });
+
+test('a mini-game says what each round wants, and shows how to weigh a shot in the last', async ({ page }) => {
+  test.setTimeout(150_000);
+  await serve(page);
+  await begin(page);
+  await page.getByRole('tab', { name: 'Train' }).click();
+  await page.getByRole('button', { name: /^Hit the gaps/ }).first().click();
+  await page.getByText('Club', { exact: true }).first().click();
+  await expect(page.getByText('After a gold')).toBeVisible();
+  await fitsCard(page);
+  await page.getByRole('button', { name: 'Free practice' }).click();
+  const foot = page.locator('.in-foot');
+  await expect(foot).toContainText('Round 1: Through the ring.', { timeout: 40_000 });
+  await expect(foot).toContainText('Round 2: A smaller ring', { timeout: 60_000 });
+  await expect(foot).toContainText('Round 3: Now mind how hard', { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/look/round3.png' });
+  await expect(foot).toContainText(/Soft: stop it in the ring|Hard: all the way to the ring/, { timeout: 20_000 });
+  await page.screenshot({ path: 'test-results/look/ask.png' });
+  await expect(page.getByRole('dialog', { name: 'How it went' })).toBeVisible({ timeout: 60_000 });
+});
+const fitsCard = async (page: Page) => { await page.screenshot({ path: 'test-results/look/intro.png', fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); };

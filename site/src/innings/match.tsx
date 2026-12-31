@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Delivery } from '../../../shared/innings/bowling.ts';
 import { chase, giveBall, followOn, limited, live, man, need, now, openInnings, oversOf, record, sendIn, settleExtra, skyNow, surname, takeToss, team, waiting, type Match, type Outcome } from '../../../shared/innings/match.ts';
-import { bowlerFor, faceUp, menFor, outcomeOf, overturn, runIn, sendDown, shortsGone, spinner, theyReview, weakIn, type Played } from '../../../shared/innings/middle.ts';
+import { bowlerFor, canPlay, faceUp, menFor, outcomeOf, overturn, runIn, sendDown, shortsGone, spinner, theyReview, weakIn, whoMoved, type Played } from '../../../shared/innings/middle.ts';
 import { isIn, settleFor, turn, WAYS, type Seat, type Turn, type Way } from '../../../shared/innings/seat.ts';
 import { conditions, ringLimit, simulate, wantsToDeclare } from '../../../shared/innings/simulate.ts';
 import { say, state, total } from '../../../shared/innings/words.ts';
 import { declare } from '../../../shared/innings/match.ts';
-import { Bat, type Facing } from './bat.tsx';
+import { Bat, usualPower, type Facing } from './bat.tsx';
 import { Bowl, plansOf, type Attack } from './bowl.tsx';
 import { fieldFor, newWork, WEAK_SAYS, type Way as Out } from '../../../shared/innings/plans.ts';
-import { knows, noticed, TAG_SAYS, timesUsed, watchYou } from '../../../shared/innings/notebook.ts';
+import { knows, noticed, sawHit, TAG_SAYS, timesUsed, watchYou } from '../../../shared/innings/notebook.ts';
 import { boost } from '../../../shared/innings/skills.ts';
 import { afterBatting, afterBowling, confidence, HIGH, inWords } from '../../../shared/innings/confidence.ts';
 import { count, Pick, Radar, Stars, type Line } from './bits.tsx';
@@ -84,7 +84,7 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
   const view = useRef<View | null>(null);
   const pending = useRef<{ o: Outcome; seed: number } | null>(null);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { alive.current = true; usualPower(); return () => { alive.current = false; }; }, []);
   // What a batter has faced lately, and dot balls in a row: it only matters over by over, so it isn't saved.
   const soft = m.laws ? 1 + boost(man(m, seat.me), 'slip') : 1;
   const seen = useRef<{ who: string; balls: Delivery[]; quiet: number }>({ who: '', balls: [], quiet: 0 });
@@ -190,16 +190,18 @@ export function MatchPlay({ stage, keep, onSave, onEnd, onLeave }: { stage: () =
     const me = i.striker!;
     const [bowler, inns] = [i.bowler, m.innings.length];
     return {
-      level: seat.difficulty, side: man(m, me)!.hand, spin: spinner(man(m, bowler)), calls: seat.calls, men: () => menFor(m),
+      level: seat.difficulty, side: man(m, me)!.hand, spin: spinner(man(m, bowler)), calls: seat.calls, can: canPlay(man(m, me)), men: () => menFor(m),
       next: () => sendDown(m, seat.difficulty), face: (d, s) => faceUp(m, d, s, seat.difficulty),
       book: (r, line) => {
         afterBatting(confidence(m, me), r);
         const said = m.laws && me === seat.me ? watchYou(m, me, r.delivery, man(m, me)!.hand, r.runs, !!r.out && r.out !== 'run out') : null;
+        const c = r.contact;
+        if (m.laws && me === seat.me && line && !r.out && c?.v && c.how !== 'edge') sawHit(m, me, line, man(m, me)!.hand, r.runs, c.loft || r.play?.hit.rope != null);
         write(outcomeOf(m, r as Played), r as Played, line);
         if (said) news.current = said;
       },
       more: () => m.innings.length === inns && turn(m, seat) === 'bat' && i.striker === me && i.bowler === bowler,
-      hint: () => tell() || (i.free ? 'Free hit! You can’t be caught or bowled.' : (i.bat.find((b) => b.id === me)?.balls ?? 0) === 0 ? 'Flick where you want to hit it.' : ''),
+      hint: () => tell() || whoMoved(m) || (i.free ? 'Free hit! You can’t be caught or bowled.' : (i.bat.find((b) => b.id === me)?.balls ?? 0) === 0 ? 'Flick where you want to hit it.' : ''),
       query: (r) => query(r as Played, false),
       score: () => ({ ...headline(m), under: <Strip m={m} me={seat.me} tips="bat" />, about: state(m), last: i.over }),
     };

@@ -1,7 +1,7 @@
 import { edges } from './factors.ts';
 import type { PitchName } from './flight.ts';
 import { outside } from './laws.ts';
-import { outsOf, USUAL_OUTS } from './notebook.ts';
+import { outsOf, rethink, USUAL_OUTS } from './notebook.ts';
 import { bowlLine, capOf, draw, followOn, giveBall, limited, live, man, need, now, openInnings, quota, record, sendIn, settleExtra, skyNow, takeToss, team, totals, waiting, ballsLeft, canBowl, declare, wicketsIn, type Cricketer, type Kind, type Match, type Outcome } from './match.ts';
 
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -232,7 +232,8 @@ export function bestBowler(m: Match): string {
   return best.id;
 }
 /** Can the front-line bowlers still get through the overs? If not, someone else has to bowl. */
-export function computerField(m: Match) {
+/** `sharp` is how many places a captain can guard against someone they've been watching. */
+export function computerField(m: Match, sharp = 2) {
   const i = now(m)!;
   const c = conditions(m);
   const f = m.field[i.side ? 0 : 1];
@@ -245,6 +246,7 @@ export function computerField(m: Match) {
     if (i.target !== null && i.target - i.runs < 60) a -= 0.4;
   }
   f.attack = clamp(a, -1, 1);
+  if (m.laws) for (const id of [i.striker, i.partner]) if (id && m.eyes?.[id]) rethink(m.eyes[id]!, sharp);
 }
 export function wantsToDeclare(m: Match): boolean {
   const i = now(m)!;
@@ -258,7 +260,7 @@ export function wantsToDeclare(m: Match): boolean {
 }
 
 /** Settles whatever has to be decided the way a sound captain would. */
-export function decide(m: Match) {
+export function decide(m: Match, sharp = 2) {
   const n = need(m);
   switch (n.what) {
     case 'toss': {
@@ -280,7 +282,7 @@ export function decide(m: Match) {
       i.next = null;
       return sendIn(m, who.id);
     }
-    case 'bowler': computerField(m); return giveBall(m, bestBowler(m));
+    case 'bowler': computerField(m, sharp); return giveBall(m, bestBowler(m));
   }
 }
 /** One step on: a decision, or a ball. */

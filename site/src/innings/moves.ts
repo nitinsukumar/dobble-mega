@@ -45,10 +45,15 @@ const REACH: Partial<Record<ShotId, { x: [number, number]; y: [number, number]; 
   late: { x: [-0.45, 0.1], y: [0.25, 1.0], z: [0.6, 1.2], hands: [-0.26, 1.02, 0.22] },
   pull: { x: [0.3, 0.7], y: [0.75, 1.6], z: [0.12, 0.8], hands: [-0.2, 1.24, 0.16] },
   sweep: { x: [0.85, 1.2], y: [0.12, 0.7], z: [0.05, 0.8], hands: [0.36, 0.78, 0.12] },
+  reverse: { x: [0.8, 1.15], y: [0.12, 0.7], z: [0.1, 0.8], hands: [0.34, 0.8, 0.05] },
 };
+const over_ = (ball: Vector3) => Math.max(-0.06, Math.min(0.2, ball.z * 0.4));
 const within = (n: number, [a, b]: [number, number]) => Math.max(a, Math.min(b, n));
 
-export function batting(id: ShotId, m: Meet): BatKey[] {
+/** Shots that are another with a different finish, or simply hit from somewhere else. */
+const LIKE: Partial<Record<ShotId, ShotId>> = { hook: 'pull', upper: 'square', slog: 'sweep', paddle: 'sweep', inside: 'cover', helicopter: 'flick' };
+export function batting(shot: ShotId, m: Meet): BatKey[] {
+  const id = LIKE[shot] ?? shot;
   const can = REACH[id];
   const ball = can ? new Vector3(within(m.ball.x, can.x), within(m.ball.y, can.y), within(m.ball.z, can.z)) : new Vector3(Math.max(0.3, m.ball.x), Math.min(1.25, m.ball.y), within(m.ball.z, [-0.1, 1.15]));
   /** A cross bat points from the hands to the ball. */
@@ -88,20 +93,47 @@ export function batting(id: ShotId, m: Meet): BatKey[] {
       ...body, hips: [step * 0.74, 0.82, -0.06 + over * 0.5], turn: [0.6 - open * 0.25, 0.2, 0], chest: [0.55 - open * 0.3, 0.2, 0.06], back: [-0.17, 0, 0.02, 0.35, 0.75],
       grip: high ? [step * 0.78, 1.5, 0.0] : [step * 0.8 + 0.2, 1.42, 0.12 + way.z * 0.2], toe: high ? [-0.55, 0.35, -0.75] : [0.12 + way.x * 0.12, 0.95, -0.12 + way.z * 0.1], face: high ? [-0.5, -0.85, 0] : [-0.95, 0.12, 0.05],
     });
+    if (shot === 'helicopter') {
+      // The wrists carry it on round, up and over the head.
+      const over = { ...body, hips: [step * 0.7, 0.82, -0.08 + over_(ball)] as V3, turn: [0.75, 0.12, 0] as V3, chest: [0.55, 0.1, 0] as V3, back: [-0.17, 0, 0.02, 0.5, 0.8] as const };
+      return [k(-0.5, {}), start, down, contact, k(0.09, { ...over, grip: [step * 0.8 + 0.1, 1.2, 0.1], toe: [0.9, 0.35, -0.3], face: [-0.3, 0.9, 0.2] }), k(0.2, { ...over, grip: [step * 0.7, 1.62, 0.04], toe: [0.1, 0.65, -0.75], face: [-0.9, 0.2, -0.1] }), ...hold(k(0.32, { ...over, grip: [step * 0.62, 1.66, 0.06], toe: [-0.85, 0.3, -0.4], face: [-0.2, -0.9, 0.3] }))];
+    }
     return [k(-0.5, {}), start, down, contact, through, ...hold(finish)];
   }
   // Back foot, or down on one knee.
   if (id === 'sweep') {
     const toe = across();
-    const f: V3 = [0.6, -0.1, -0.6];
+    const f: V3 = [0.6, shot === 'slog' ? 0.32 : -0.1, -0.6];
     const knee: Partial<BatKey> = { hips: [0.28, 0.5, -0.06], turn: [0.35, 0.3, 0], chest: [0.15, 0.42, 0], front: [0.72, 0, 0.12, 1.0, 0], back: [-0.3, 0, -0.02, 0.5, 1.1] };
     return [
       k(-0.5, {}), { ...lift, ...knee, grip: [-0.05, 0.98, 0.12], toe: [-0.6, 0.75, 0.25], hips: [0.1, 0.72, -0.08] }, k(-0.06, { ...knee, grip: [0.1, 0.72, 0.28], toe: [-0.45, -0.15, 0.88], face: [0.85, 0, 0.5] }),
       k(0, { ...knee, grip: gripFor(ball, toe, f), toe, face: f }), k(0.1, { ...knee, chest: [0.6, 0.35, 0], grip: [0.55, 0.82, 0.12], toe: [0.75, 0.15, -0.6], face: [-0.5, 0.1, -0.8] }),
-      ...hold(k(0.24, { ...knee, chest: [0.75, 0.25, 0], grip: [0.42, 1.12, -0.1], toe: [-0.4, 0.45, -0.8], face: [-0.7, -0.6, 0] })),
+      ...(shot === 'paddle' ? hold(k(0.16, { ...knee, chest: [0.6, 0.35, 0], grip: [0.5, 0.78, 0.08], toe: [0.5, -0.3, -0.78], face: [-0.3, 0.6, -0.6] })) : hold(k(0.24, { ...knee, chest: [0.75, 0.25, 0], grip: shot === 'slog' ? [0.34, 1.34, -0.1] : [0.42, 1.12, -0.1], toe: [-0.4, 0.45, -0.8], face: [-0.7, -0.6, 0] }))),
+    ];
+  }
+  if (id === 'reverse') {
+    // Down on one knee like a sweep, with the bat coming round the other way.
+    const toe = across();
+    const f: V3 = [0.6, m.loft ? 0.3 : -0.05, 0.7];
+    const knee: Partial<BatKey> = { hips: [0.28, 0.52, -0.06], turn: [0.0, 0.32, 0], chest: [-0.1, 0.42, 0], front: [0.72, 0, 0.1, 0.5, 0], back: [-0.3, 0, -0.02, 0.3, 1.1] };
+    return [
+      k(-0.5, {}), { ...lift, ...knee, hips: [0.1, 0.72, -0.08], turn: [0.35, 0.3, 0], grip: [0.05, 1.0, 0.02], toe: [-0.35, 0.72, -0.55], face: [0.6, 0.1, -0.7] },
+      k(-0.06, { ...knee, turn: [0.15, 0.32, 0], grip: [0.24, 0.84, 0.0], toe: [0.45, -0.1, -0.85], face: [0.8, 0, 0.45] }), k(0, { ...knee, grip: gripFor(ball, toe, f), toe, face: f }),
+      k(0.1, { ...knee, turn: [-0.25, 0.3, 0], chest: [-0.3, 0.36, 0], grip: [0.4, 0.84, 0.3], toe: [0.25, 0.1, 0.95], face: [-0.7, 0.3, 0.3] }), ...hold(k(0.24, { ...knee, turn: [-0.4, 0.26, 0], chest: [-0.4, 0.3, 0], grip: [0.18, 1.08, 0.42], toe: [-0.6, 0.35, 0.7], face: [-0.5, -0.6, -0.4] })),
     ];
   }
   const deep = -0.36;
+  if (id === 'punch') {
+    // Up on the toes, back and across, and a straight bat with hardly any follow-through.
+    const toe: V3 = [-0.12, -0.98, 0.1];
+    const f = face(m.loft ? 0.25 : -0.12);
+    const body: Partial<BatKey> = { hips: [-0.17, 0.92, -0.06], turn: [0.15, 0.2, 0], chest: [0.1, 0.26, 0], front: [0.02, 0.02, 0.03, 0.35, 0.3], back: [deep + 0.04, 0, 0.1, 0.05, 0.15] };
+    const c = k(0, { ...body, grip: gripFor(ball, toe, f), toe, face: f });
+    return [
+      k(-0.5, {}), { ...lift, ...body, grip: [-0.26, 1.2, 0.2] }, k(-0.07, { ...body, grip: [ball.x - 0.3, 1.16, ball.z - 0.03], toe: [-0.9, -0.3, 0.06], face: [0.35, -0.85, 0.2] }), c,
+      ...hold(k(0.12, { ...body, grip: [ball.x + 0.02 + way.x * 0.1, 1.24, ball.z * 0.8 + way.z * 0.12], toe: [way.x * 0.75, -0.35, way.z * 0.75], face: [way.x * 0.4, 0.9, way.z * 0.4] })),
+    ];
+  }
   if (id === 'glance') {
     const toe: V3 = [-0.05, -0.98, 0.16];
     const f: V3 = [0.5, -0.1, -0.85];

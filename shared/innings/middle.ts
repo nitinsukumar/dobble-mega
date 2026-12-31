@@ -1,13 +1,13 @@
-import { lean, meet, past, stepAt, type Contact, type Out, type Pad, type Swing } from './batting.ts';
+import { EARNED, lean, meet, past, stepAt, type Can, type Contact, type Out, type Pad, type Swing } from './batting.ts';
 import { BOWLERS, overstep, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Bowler, type Delivery } from './bowling.ts';
-import { SIDES, field, illegal, menAt, planField, spotOf, type Fielder, type Play, type Side11, type Spot } from './field.ts';
+import { SIDES, field, guard, illegal, menAt, planField, spotOf, type Fielder, type Play, type Side11, type Spot } from './field.ts';
 import { HZ, PITCHES, type Surface } from './flight.ts';
 import { ballsLeft, capOf, draw, limited, man, now, team, type Cricketer, type Match, type Outcome } from './match.ts';
 import { edges, rough } from './factors.ts';
-import { LEVELS, type Level, type Result } from './nets.ts';
+import { LEVELS, SET, type Level, type Result } from './nets.ts';
 import { confidence } from './confidence.ts';
 import { bouncersLeft } from './laws.ts';
-import { askAgain, freshness, noticed, timesUsed, tried, weakOf } from './notebook.ts';
+import { askAgain, freshness, movedTo, noticed, timesUsed, tried, weakOf } from './notebook.ts';
 import { landed, trapOf, weakness, type Target, type Way } from './plans.ts';
 import { answer, fooledBy, readOf } from './robot.ts';
 import { conditions, ringLimit, urgency } from './simulate.ts';
@@ -57,6 +57,19 @@ export function bowlerFor(m: Match, p: Cricketer): Bowler {
 }
 /** The field for this ball: one set by hand if it's still allowed, or a standard one. */
 export function menFor(m: Match): Fielder[] {
+  const { spots, side, b } = spotsFor(m);
+  return menAt(spots, side, spinner(b), b.arm);
+}
+/** What the captain has just done about where you score, once, and only if somebody really moved. */
+export function whoMoved(m: Match): string {
+  const e = m.eyes?.[now(m)?.striker ?? ''];
+  if (!e?.fresh) return '';
+  const g = e.fresh;
+  delete e.fresh;
+  const { spots, usual } = spotsFor(m);
+  return spots.some((s) => typeof s !== 'string' && !usual.includes(s) && Math.abs((((Math.atan2(s.x, s.y) * 180) / Math.PI - g.a + 540) % 360) - 180) < 1) ? movedTo(g) : '';
+}
+function spotsFor(m: Match) {
   const i = now(m)!;
   // Between overs the last bowler's field stays where it is.
   const b = man(m, i.bowler ?? i.last)!;
@@ -64,8 +77,10 @@ export function menFor(m: Match): Fielder[] {
   const limit = ringLimit(m);
   const own = plan.own[b.id];
   const side = man(m, i.striker)?.hand ?? 1;
-  const spots: (string | Spot)[] = own && !illegal(own, limit, limited(m)) ? own : planField(plan.attack, limit, spinner(b));
-  return menAt(spots, side, spinner(b), b.arm);
+  const usual: (string | Spot)[] = planField(plan.attack, limit, spinner(b));
+  const eye = m.eyes?.[i.striker!];
+  const spots: (string | Spot)[] = own && !illegal(own, limit, limited(m)) ? own : eye?.men?.length ? guard(usual, eye.men, eye.seen!, limit, limited(m)) : usual;
+  return { spots, usual, side, b };
 }
 export const standardSpots = (attack: number, limit: number, spin: boolean): Spot[] => planField(attack, limit, spin).map((n) => (spin && n === 'Slip' ? { x: 2.1, y: -4.2 } : spotOf(n)));
 
@@ -127,12 +142,13 @@ export function sendDown(m: Match, difficulty: Level): Delivery {
   for (let k = 0; !short && d.ball === 'bouncer' && k < 9; k++) d = bowl(() => draw(m), b, level, surfaceOf(m), side, k > 5 ? 'stock' : undefined);
   return d;
 }
-/** In a career the scoop has to be learnt. Until then, the nearest shot you do have. */
-export const SCOOP = 0.3;
+/** In a career some shots have to be learnt. */
+export const canPlay = (p: Pick<Cricketer, 'skills'> | null | undefined): Can => (id) => !p?.skills || !EARNED[id] || skill(p, EARNED[id].skill) >= EARNED[id].at;
+/** Until you have the scoop, the nearest shot you do. */
 function learnt(p: Cricketer, s: Swing): Swing {
   if (s.aim === null || !p.skills) return s;
   const az = ((s.aim * p.hand + 540) % 360) - 180;
-  if (Math.abs(az) >= 168 && skill(p, 'power') < SCOOP) return { ...s, aim: -150 * p.hand };
+  if (Math.abs(az) >= 168 && !canPlay(p)('scoop')) return { ...s, aim: -150 * p.hand };
   return s;
 }
 /** You bat. A null swing leaves it. */
@@ -145,8 +161,8 @@ export function faceUp(m: Match, d: Delivery, s: Swing | null, difficulty: Level
   const kind = d.bowler.spin ? skill(p, 'spin') : d.pitch.y > 8.2 ? skill(p, 'short') : skill(p, 'gaps');
   const settled = settledOf(m);
   const ease = edges(m).ease * help.ease * (0.92 + 0.2 * confidence(m, p.id).bat) * (0.74 + 0.3 * good) * (1 + (p.form ?? 0) * 0.05 + kind * 0.12 + (m.laws && limited(m) && ballsLeft(m) <= capOf(m) * 6 * 0.2 ? boost(p, 'finish') : 0));
-  const known = s && learnt(p, lean(s, d, p.hand, help.lean));
-  const contact = known && meet(r, d, known.loft ? { ...known, force: known.force * (1 + skill(p, 'power') * 0.12) } : known, { side: p.hand, settled, ease, read: help.read * (0.93 + 0.08 * good) + 0.04 * kind });
+  const known = s && learnt(p, lean(s, d, p.hand, help.lean, canPlay(p)));
+  const contact = known && meet(r, d, known.loft ? { ...known, force: known.force * (1 + skill(p, 'power') * 0.12) } : known, { side: p.hand, can: canPlay(p), strong: 1 + SET * settled, settled, ease, read: help.read * (0.93 + 0.08 * good) + 0.04 * kind });
   const b = finish(m, d, contact, !!s, p, difficulty, men, false, false);
   if (m.laws && b.play && !b.play.caught) b.play.back = Math.round(b.play.back * (1 + boost(p, 'running')));
   return b;

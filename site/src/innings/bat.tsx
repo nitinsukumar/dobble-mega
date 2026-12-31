@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HZ } from '../../../shared/innings/flight.ts';
 import { ballName, type Delivery } from '../../../shared/innings/bowling.ts';
-import { bestShot, idealStep, stepAt, type Side, type Swing } from '../../../shared/innings/batting.ts';
+import { bestShot, idealStep, POWER, stepAt, type Can, type Power, type Side, type Swing } from '../../../shared/innings/batting.ts';
 import type { Fielder } from '../../../shared/innings/field.ts';
 import { LEVELS, type Level, type Result } from '../../../shared/innings/nets.ts';
 import { advance, along, call as callRun, newRunners, risk, runFor, sendBack, type Risk, type Runners } from '../../../shared/innings/running.ts';
@@ -15,6 +15,7 @@ import type { Moment, View } from './view.ts';
 export const BAT_HOW = [
   ['Flick', 'Hits the ball that way. Up is straight back past the bowler.'],
   ['Hold, then flick', 'Hits it in the air.'],
+  ['Soft, Normal, Hard', 'How much power. Soft drops it short or chips it over the ring. Hard beats fielders, but your timing has to be better.'],
   ['Tap', 'Blocks it.'],
   ['Do nothing', 'Leaves it. Careful if it’s straight.'],
   ['Tap after the hit', 'Calls a run. Tap again while running for another, or swipe down to send them back.'],
@@ -26,6 +27,8 @@ export interface Facing {
   side: Side;
   spin: boolean;
   calls: 'me' | 'auto';
+  /** the shots you have, for the ring that shows when */
+  can?: Can;
   men: () => Fielder[];
   next(): Delivery;
   face(d: Delivery, s: Swing | null): Result;
@@ -34,6 +37,8 @@ export interface Facing {
   /** another one, once the replay has had its moment? */
   more(): boolean;
   hint(): string;
+  /** what this ball asks for, while it's on its way */
+  now?(): string;
   /** somewhere to hit it, for the little map */
   gate?(): { x: number; y: number; r: number } | null;
   /** a decision that can be sent upstairs */
@@ -58,6 +63,11 @@ interface State {
 interface Prompt { risk: Risk | null; going: boolean }
 interface Board { kmh: number | null; ball: string; call: Call | null; error: number | null; hint: string; line: Line | null }
 
+/** Stays as you left it, over to over, and goes back to normal for the next match or session. */
+let chosen: Power = 0;
+export const usualPower = () => { chosen = 0; };
+const LOADS: Power[] = [-1, 0, 1];
+
 export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View; on: Facing; finish: string; onDone: () => void; onFinish: () => void; extra?: ReactNode }) {
   const [board, setBoard] = useState<Board>(() => ({ kmh: null, ball: '', call: null, error: null, hint: on.hint(), line: null }));
   const [lofting, setLofting] = useState(false);
@@ -66,6 +76,8 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
   const [query, setQuery] = useState<Query | null>(null);
   const [first] = useState<State>(() => ({ phase: 'wait', t: 0, delivery: null, result: null, swung: null, best: 0, end: 0, told: false, cues: new Set(), runners: null, asking: false }));
   const g = useRef(first).current;
+  const [power, setPower] = useState<Power>(chosen);
+  const load = (p: Power) => { chosen = p; setPower(p); };
   const touch = useRef<HTMLDivElement>(null);
   const dots = useRef<Dot[]>([]);
   const used = useRef(false);
@@ -94,7 +106,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
     // The touch happened a little before this frame: count from then.
     if (g.t < 0) return false;
     const t = Math.max(0, g.t - Math.max(0, Math.min(0.12, (performance.now() - at) / 1000)));
-    settle(on.face(g.delivery, { step: Math.round(t * HZ), aim, force, loft }), t);
+    settle(on.face(g.delivery, { step: Math.round(t * HZ), aim, force, loft, power: chosen }), t);
     return true;
   };
   /** The ball is dead and everyone knows what happened. */
@@ -126,7 +138,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
       const long = on.spin ? RUN.spin : RUN.fast;
       if (g.phase === 'wait' && g.t > 0.9) {
         g.delivery = on.next();
-        g.best = idealStep(g.delivery, bestShot(g.delivery, on.side).shot) / HZ;
+        g.best = idealStep(g.delivery, bestShot(g.delivery, on.side, on.can).shot) / HZ;
         g.result = null;
         g.swung = null;
         g.told = false;
@@ -135,7 +147,8 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
         g.phase = 'run';
         g.t = -long;
         v.newBall();
-        setBoard((b) => ({ ...b, call: null, error: null, line: null }));
+        const asked = on.now?.();
+        setBoard((b) => ({ ...b, call: null, error: null, line: null, ...(asked ? { hint: asked } : {}) }));
       }
       if (g.phase === 'run') {
         if (!on.spin && Math.floor((g.t + long) * 5.4) > steps) sounds.step();
@@ -239,6 +252,7 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
       if (e.repeat) return;
       if (e.key === 'Escape') return setPaused((p) => !p);
       if (stop.current) return;
+      if (e.key === '1' || e.key === '2' || e.key === '3') return load(LOADS[Number(e.key) - 1]!);
       if (e.key === ' ') {
         e.preventDefault();
         if (running(true)) return;
@@ -305,6 +319,19 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
     else if (isTap(all, scale()) && e.timeStamp - all[0].t < HOLD) swing(null, 0, false, e.timeStamp);
   };
 
+  // The switch is where a thumb rests, so a flick that starts on it is still a shot. Only a tap changes the power.
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    // With a ball to play or a run to call, a tap means that.
+    const busy = g.phase === 'flight' && (!g.result || (!!g.runners && !g.told));
+    if (e.type === 'pointerup' && !busy && !used.current && dots.current.length && isTap(dots.current, scale())) {
+      clearTimeout(holding.current);
+      setLofting(false);
+      dots.current = [];
+      load(LOADS[Math.max(0, Math.min(2, Math.floor(((e.clientX - box.left) / box.width) * 3)))]!);
+    } else lift(e);
+  };
+
   const score = on.score();
   return (
     <>
@@ -330,6 +357,9 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
               </p>
             )}
             {!prompt && !lofting && board.hint && <p className="in-hint">{board.hint}</p>}
+            <div className="in-power" role="radiogroup" aria-label="Power" onPointerDown={press} onPointerMove={drag} onPointerUp={pick} onPointerCancel={pick}>
+              {LOADS.map((p) => <button key={p} type="button" role="radio" aria-checked={p === power} onClick={(e) => e.detail === 0 && load(p)}>{POWER[p].name}</button>)}
+            </div>
             <div className="in-line">
               <span>{board.kmh ? `${board.ball}, ${board.kmh} km/h` : score.about}</span>
               <Last balls={score.last} />

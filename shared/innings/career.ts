@@ -3,12 +3,12 @@ import type { Bowls, Format, Role } from './library.ts';
 import { draw, limited, man, newMatch, team, type Cricketer, type Eleven, type Match, type Sky } from './match.ts';
 import type { PitchName } from './flight.ts';
 import { BALLS, GRIPS, LEARNT } from './bowling.ts';
-import { SCOOP } from './middle.ts';
+import { EARNED, shotOf, type ShotId } from './batting.ts';
 import type { Level } from './nets.ts';
 import { LEVEL } from './confidence.ts';
 import { SEAT, type Seat, type Way } from './seat.ts';
 import { lawsFor } from './laws.ts';
-import { keepBook, noticed, scout, TAG_SAYS, type Book, type Eye, type Tag } from './notebook.ts';
+import { heardOf, keepBook, noticed, scout, TAG_SAYS, type Book, type Eye, type Tag } from './notebook.ts';
 import { cricketer } from './eleven.ts';
 import { coachFor, grade, help, settleStaff, who } from './people.ts';
 import { closeBooks, dealSays, hoped, life, mend, newTarget, openBooks, settleUp, type Life, type Target } from './wealth.ts';
@@ -665,7 +665,7 @@ export function buildMatch(c: Career, f: Fixture, ours: Candidate[], theirs: Can
   const match = newMatch({ kind: f.format, overs: { test: 90, odi: 50, t20: 20 }[f.format], days: f.days, year: c.year, teams: [us, them], ground: f.ground, pitch: f.pitch, sky: f.sky, home: f.home === null ? null : f.home ? 0 : 1, seed: Math.floor(draw(c) * 2 ** 31), ...rules });
   // Your notes on these batters come with you, and so does what their bowlers know about you.
   match.book = Object.fromEntries(them.players.flatMap((p) => (c.book?.[p.id] ? [[p.id, structuredClone(c.book[p.id]!)]] : [])));
-  if (c.eye) match.eyes = { [me.id]: structuredClone(c.eye) };
+  if (c.eye) match.eyes = { [me.id]: heardOf(structuredClone(c.eye)) };
   if (scouted(f, c)) scout(match, [...them.players].sort((a, b) => b.bat - a.bat).slice(0, 5 + Math.round(help(c, 'analyst'))).map((p) => p.id));
   const calm = help(c, 'mind') * 0.06;
   if (calm) match.sure = { [me.id]: { bat: LEVEL + calm, bowl: LEVEL + calm } };
@@ -872,7 +872,7 @@ export function suggest(c: Career): { skill: Skill; tier: Level; why: string; ag
 export function unlocks(c: Career): { skill: Skill; at: number; what: string; got: boolean }[] {
   const b = c.me.bowls;
   const style = b === 'fast' ? 'fast' : b === 'medium' ? 'swing' : b === 'offspin' || b === 'orthodox' ? 'offspin' : 'legspin';
-  const list: { skill: Skill; at: number; what: string }[] = [{ skill: 'power', at: SCOOP, what: 'The scoop, over the keeper' }];
+  const list: { skill: Skill; at: number; what: string }[] = Object.entries(EARNED).map(([id, e]) => ({ skill: e.skill as Skill, at: e.at, what: `${shotOf(id as ShotId).name}: ${e.says}` }));
   if (b) for (const ball of new Set(Object.values(GRIPS[style]))) { const l = LEARNT[ball]; if (l) list.push({ skill: l.skill as Skill, at: l.at, what: BALLS[ball].name }); }
   return list.map((u) => ({ ...u, got: c.skills[u.skill].at >= u.at }));
 }

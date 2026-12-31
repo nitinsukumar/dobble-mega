@@ -5,7 +5,9 @@ import { CREASE, HZ, STUMP, RADIUS, type V } from './flight.ts';
 export const LAG = Math.round(0.15 * HZ);
 export type Side = 1 | -1;
 
-export type ShotId = 'defend' | 'straight' | 'cover' | 'square' | 'late' | 'on' | 'flick' | 'pull' | 'sweep' | 'glance' | 'scoop';
+export type ShotId = 'defend' | 'straight' | 'cover' | 'square' | 'late' | 'on' | 'flick' | 'pull' | 'sweep' | 'glance' | 'scoop' | More;
+/** Played by the same flick as the others, when the ball asks for them. */
+export type More = 'punch' | 'hook' | 'upper' | 'slog' | 'reverse' | 'paddle' | 'helicopter' | 'inside';
 export interface Shot {
   id: ShotId;
   name: string;
@@ -20,6 +22,12 @@ export interface Shot {
   length: [number, number];
   line: [number, number];
   height: [number, number];
+  /** how steeply it goes up when it's hit in the air, degrees, if not the usual */
+  up?: number;
+  /** how much of the ball's own pace it uses, if not the usual */
+  use?: number;
+  /** how much room for mistakes in timing, if less than usual */
+  room?: number;
 }
 const SHOTS: Record<ShotId, Shot> = {
   defend: { id: 'defend', name: 'Defence', at: 1.9, foot: 'front', cross: false, power: 7, length: [1, 9], line: [-0.35, 0.5], height: [0, 1.1] },
@@ -32,12 +40,51 @@ const SHOTS: Record<ShotId, Shot> = {
   pull: { id: 'pull', name: 'Pull', at: 1.5, foot: 'back', cross: true, power: 38, length: [7.4, 13], line: [-0.4, 0.4], height: [0.65, 1.75] },
   sweep: { id: 'sweep', name: 'Sweep', at: 2.2, foot: 'front', cross: true, power: 30, length: [2, 5.6], line: [-0.45, 0.32], height: [0, 0.75] },
   glance: { id: 'glance', name: 'Leg glance', at: 1.45, foot: 'back', cross: false, power: 22, length: [3, 10], line: [-0.5, 0.02], height: [0.1, 1.15] },
-  scoop: { id: 'scoop', name: 'Scoop', at: 1.8, foot: 'front', cross: true, power: 27, length: [0.8, 5.5], line: [-0.35, 0.25], height: [0, 0.75] },
+  scoop: { id: 'scoop', name: 'Scoop', at: 1.8, foot: 'front', cross: true, power: 27, length: [0.8, 5.5], line: [-0.35, 0.25], height: [0, 0.75], up: 42, use: 0.32 },
+  punch: { id: 'punch', name: 'Back-foot punch', at: 1.5, foot: 'back', cross: false, power: 34, length: [6.2, 9], line: [-0.2, 0.7], height: [0.2, 1.25], up: 27 },
+  hook: { id: 'hook', name: 'Hook', at: 1.5, foot: 'back', cross: true, power: 38, length: [7.6, 14], line: [-0.45, 0.45], height: [1.25, 2.05], up: 34, use: 0.25, room: 0.88 },
+  upper: { id: 'upper', name: 'Upper cut', at: 1.15, foot: 'back', cross: true, power: 29, length: [7, 14], line: [0.1, 1.15], height: [0.75, 2.05], up: 36, use: 0.45, room: 0.8 },
+  slog: { id: 'slog', name: 'Slog sweep', at: 2.2, foot: 'front', cross: true, power: 40, length: [1.6, 5.8], line: [-0.45, 0.38], height: [0, 0.85], up: 34, room: 0.9 },
+  reverse: { id: 'reverse', name: 'Reverse sweep', at: 2.1, foot: 'front', cross: true, power: 30, length: [1.6, 5.8], line: [-0.4, 0.4], height: [0, 0.8], up: 26, use: 0.25 },
+  paddle: { id: 'paddle', name: 'Paddle sweep', at: 2, foot: 'front', cross: true, power: 27, length: [1.6, 5.8], line: [-0.5, 0.2], height: [0, 0.8], use: 0.5 },
+  helicopter: { id: 'helicopter', name: 'Helicopter shot', at: 1.75, foot: 'front', cross: false, power: 38, length: [0, 3], line: [-0.35, 0.3], height: [0, 0.6], up: 29, room: 0.7 },
+  inside: { id: 'inside', name: 'Inside-out drive', at: 2.15, foot: 'front', cross: false, power: 37, length: [1.6, 6.2], line: [-0.4, 0.14], height: [0, 0.75], up: 29 },
 };
+/** Which flick asks for each of the extra shots: degrees from straight with the off side positive, and whether it has to be in the air, off spin or off pace. */
+const WHEN: Record<More, { from: number; to: number; loft?: boolean; spin?: boolean }> = {
+  punch: { from: -30, to: 74, spin: false }, hook: { from: -160, to: -34, loft: true, spin: false }, upper: { from: 74, to: 167, loft: true, spin: false }, slog: { from: -118, to: -34, loft: true, spin: true },
+  reverse: { from: 74, to: 167, spin: true }, paddle: { from: -167, to: -112, loft: false, spin: true }, helicopter: { from: -118, to: -42, loft: true, spin: false }, inside: { from: 16, to: 74, loft: true },
+};
+const MORE = Object.keys(WHEN) as More[];
+/** The ones that have to be learnt in a career, by which mini-game, and how much of it. */
+export const EARNED: Partial<Record<ShotId, { skill: string; at: number; says: string }>> = {
+  scoop: { skill: 'power', at: 0.3, says: 'over the keeper' }, upper: { skill: 'short', at: 0.25, says: 'short and wide, in the air behind point' }, reverse: { skill: 'spin', at: 0.3, says: 'spin, past point' },
+  helicopter: { skill: 'finish', at: 0.3, says: 'yorkers, in the air to leg' }, inside: { skill: 'gaps', at: 0.35, says: 'a ball on your legs, over cover' },
+};
+export type Can = (id: ShotId) => boolean;
+export const EVERY: Can = () => true;
+/** How hard you mean to hit it: soft drops it short of the fielders, hard goes for everything and wants better timing. */
+export type Power = -1 | 0 | 1;
+export const POWER: Record<Power, { name: string; speed: number; room: number }> = { [-1]: { name: 'Soft', speed: 0.55, room: 1.35 }, 0: { name: 'Normal', speed: 1, room: 1 }, 1: { name: 'Hard', speed: 1.22, room: 0.66 } };
+/** Soft and in the air: over the ring and down before the rope. */
+const CHIP = 0.76;
 export const shotOf = (id: ShotId) => SHOTS[id];
 
 /** Turn, in degrees from straight back past the bowler, with the off side positive. */
-export function choose(az: number, d: Delivery): Shot {
+export function choose(az: number, d: Delivery, more?: { side: Side; loft: boolean; can: Can }): Shot {
+  const usual = plain(az, d);
+  if (!more) return usual;
+  // One of the extras, if the ball suits it at least as well.
+  let [best, fit] = [usual, fitOf(usual, d, more.side) - 0.02];
+  for (const id of MORE) {
+    const w = WHEN[id];
+    if (az < w.from || az > w.to || (w.loft !== undefined && w.loft !== more.loft) || (w.spin !== undefined && w.spin !== !!d.bowler.spin) || !more.can(id)) continue;
+    const f = fitOf(SHOTS[id], d, more.side);
+    if (f > 0.4 && f >= fit) [best, fit] = [SHOTS[id], f];
+  }
+  return best;
+}
+function plain(az: number, d: Delivery): Shot {
   const a = Math.abs(az);
   if (a >= 168) return SHOTS.scoop;
   if (az >= 0) return a < 16 ? SHOTS.straight : a < 66 ? SHOTS.cover : a < 118 ? SHOTS.square : SHOTS.late;
@@ -57,6 +104,7 @@ export interface Swing {
   /** 0 to 1 */
   force: number;
   loft: boolean;
+  power?: Power;
 }
 export interface Batter {
   side: Side;
@@ -70,6 +118,10 @@ export interface Batter {
   fooled?: number;
   /** they've gone much too hard, much too soon: it's in the air */
   skied?: boolean;
+  /** the extra shots they have; none unless said */
+  can?: Can;
+  /** how much harder than usual they hit it */
+  strong?: number;
 }
 
 export type Timing = 'very early' | 'early' | 'perfect' | 'late' | 'very late';
@@ -110,10 +162,10 @@ export function fitOf(shot: Shot, d: Delivery, side: Side): number {
 }
 
 /** The shot a coach would play, for the closing ring and for advice. */
-export function bestShot(d: Delivery, side: Side): { shot: Shot; aim: number; fit: number } {
+export function bestShot(d: Delivery, side: Side, can?: Can): { shot: Shot; aim: number; fit: number } {
   let best = { shot: SHOTS.defend, aim: 0, fit: 0.3 };
   for (const az of [4, 34, 52, 90, 128, -28, -54, -88, -140]) {
-    const shot = choose(az, d);
+    const shot = choose(az, d, can && { side, loft: false, can });
     const fit = fitOf(shot, d, side);
     if (fit > best.fit + 0.02) best = { shot, aim: az * side, fit };
   }
@@ -121,14 +173,15 @@ export function bestShot(d: Delivery, side: Side): { shot: Shot; aim: number; fi
 }
 
 /** Help with choosing: turns a flick up to `by` degrees towards a shot that suits the ball, when the one asked for doesn't. */
-export function lean(s: Swing, d: Delivery, side: Side, by: number): Swing {
+export function lean(s: Swing, d: Delivery, side: Side, by: number, can?: Can): Swing {
   if (s.aim === null || !by) return s;
   const az = ((s.aim * side + 540) % 360) - 180;
-  const now = fitOf(choose(az, d), d, side);
+  const more = can && { side, loft: s.loft, can };
+  const now = fitOf(choose(az, d, more), d, side);
   if (now > 0.6) return s;
   let [best, fit] = [az, now + 0.15];
   for (let k = 8; k <= by; k += 8) for (const a of [az - k, az + k]) {
-    const f = Math.abs(a) < 168 ? fitOf(choose(a, d), d, side) : 0;
+    const f = Math.abs(a) < 168 ? fitOf(choose(a, d, more), d, side) : 0;
     if (f > fit + 0.05) [best, fit] = [a, f];
   }
   return best === az ? s : { ...s, aim: best * side };
@@ -144,7 +197,7 @@ export function why(shot: Shot, d: Delivery, side: Side): string | null {
   if (line >= tall) return p.x * side > shot.line[1] ? `Too wide to ${bare(verb)}` : shot.line[0] > 0 ? `Too close to ${bare(verb)}` : `Too far down leg to ${bare(verb)}`;
   return p.z > shot.height[1] ? `Too high to ${bare(verb)}` : `Too low to ${bare(verb)}`;
 }
-const bare = (name: string) => (name.includes('drive') ? 'drive' : name === 'leg glance' ? 'glance' : name === 'late cut' ? 'late cut' : name);
+const bare = (name: string) => (name.includes('drive') ? 'drive' : name.includes('punch') ? 'punch' : name.includes('helicopter') ? 'play the helicopter' : name === 'leg glance' ? 'glance' : name === 'late cut' ? 'late cut' : name);
 
 /** When to flick for a shot, in steps from release. */
 export const idealStep = (d: Delivery, shot: Shot) => stepAt(d, shot.at) - LAG;
@@ -152,7 +205,8 @@ export const idealStep = (d: Delivery, shot: Shot) => stepAt(d, shot.at) - LAG;
 export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   const { side } = b;
   const off = s.aim === null ? 0 : ((s.aim * side + 540) % 360) - 180;
-  const shot = s.aim === null ? SHOTS.defend : choose(off, d);
+  const shot = s.aim === null ? SHOTS.defend : choose(off, d, b.can && { side, loft: s.loft, can: b.can });
+  const hit = POWER[s.power ?? 0];
   const loft = s.loft && shot.id !== 'defend';
   const step = stepAt(d, shot.at);
   const at = d.path.at[step];
@@ -160,7 +214,7 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   const fit = fitOf(shot, d, side);
   const error = (s.step - (step - LAG)) / HZ;
   // Timing gets tighter for a shot the ball doesn't suit, and wider once you're in.
-  const wide = b.ease * (0.85 + 0.45 * b.settled) * (0.6 + 0.4 * fit) * (shot.id === 'defend' ? 1.7 : 1) * (d.bowler.spin ? 1.2 : 1);
+  const wide = b.ease * (0.85 + 0.45 * b.settled) * (0.6 + 0.4 * fit) * (shot.id === 'defend' ? 1.7 : 1) * (d.bowler.spin ? 1.2 : 1) * (shot.id === 'defend' ? 1 : hit.room * (shot.room ?? 1));
   const e = error / wide;
   const m = Math.abs(e);
   const timing: Timing = m < 0.022 ? 'perfect' : e < 0 ? (m < 0.07 ? 'early' : 'very early') : m < 0.07 ? 'late' : 'very late';
@@ -214,14 +268,14 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
   }
   const drift = Math.max(-34, Math.min(34, e * 330));
   const a = (off + drift) * side * D;
-  const use = shot.id === 'late' || shot.id === 'glance' || shot.id === 'scoop' ? 0.32 : 0.12;
-  const speed = (shot.power * (0.72 + 0.28 * s.force) * (loft ? 1 : 0.74) + pace * use) * (0.3 + 0.7 * clean) * (0.55 + 0.45 * fit);
+  const use = shot.use ?? (shot.id === 'late' || shot.id === 'glance' ? 0.32 : 0.12);
+  const speed = (shot.power * (0.72 + 0.28 * s.force) * (loft ? 1 : 0.74) + pace * use) * (0.3 + 0.7 * clean) * (0.55 + 0.45 * fit) * (loft && s.power === -1 ? CHIP : hit.speed) * (b.strong ?? 1);
   let up: number;
-  if (loft) up = (shot.id === 'scoop' ? 42 : 31) + (e < 0 ? -e * 260 : -e * 210) + (1 - fit) * 14 * luck;
+  if (loft) up = (shot.up ?? 31) + (e < 0 ? -e * 260 : -e * 210) + (1 - fit) * 14 * luck;
   else {
     const press = at.z > 0.5 ? -7 : -1.5;
     // Reaching for it early, or a shot it doesn't suit, lifts it.
-    up = press + (e < -0.022 ? (-e - 0.022) * 420 : 0) + (1 - fit) * 20 * Math.max(0, 0.35 + luck);
+    up = press + ((e < -0.022 ? (-e - 0.022) * 420 : 0) + (1 - fit) * 20 * Math.max(0, 0.35 + luck)) * (s.power === -1 ? 0.35 : 1);
   }
   up = Math.max(-28, Math.min(72, up));
   const c = Math.cos(up * D) * speed;

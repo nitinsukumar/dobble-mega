@@ -259,3 +259,8 @@ body.innings { margin: 0; background: #12331f; color: #fff; font-family: 'Figtre
 .in-ledger small { display: block; font-size: 15px; line-height: 1.35; color: #cfe3d4; } .in-ledger .in-total { border-top: 2px solid rgb(255 255 255 / 0.5); font-weight: 750; }
 .in-check { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: center; min-height: 48px; font-size: 16px; line-height: 1.35; cursor: pointer; } .in-check input { width: 24px; height: 24px; margin: 0; accent-color: #ffe14d; }
 .in-offer { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 17px; font-weight: 750; } .in-offer b { font-size: 22px; font-weight: 850; font-variant-numeric: tabular-nums; } .in-offer input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; accent-color: #ffe14d; }
+.in-power { justify-self: center; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: min(270px, 100%); padding: 3px; border-radius: 14px; background: rgb(9 28 18 / 0.6); pointer-events: auto; touch-action: none; }
+.in-power button { min-height: 44px; padding: 0 6px; border: 0; border-radius: 11px; background: none; color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; touch-action: none; }
+.in-power button[aria-checked='true'] { background: #fff; color: #17331f; } .in-power button:last-child[aria-checked='true'] { background: #ffb768; }
+.in-power button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 2px; }
+@media (orientation: landscape) and (max-height: 500px) { .in-power { justify-self: end; width: 230px; margin-bottom: -40px; } .in-power + .in-line { margin-right: 246px; } }

@@ -161,3 +161,36 @@ export function illegal(spots: readonly Spot[], limit: number, limited: boolean)
   if (spots.some((s) => Math.abs(s.x) < 1.7 && s.y > -1 && s.y < PITCH + 1)) return 'Nobody may stand on the pitch.';
   return null;
 }
+
+/** How far it is to the rope from the batter, going this many degrees from straight. */
+export function toRope(a: number): number {
+  const [x, y] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+  const [p, q, c] = [(x / ROPE.across) ** 2 + (y / ROPE.along) ** 2, (-2 * y * (PITCH / 2)) / ROPE.along ** 2, (PITCH / 2 / ROPE.along) ** 2 - 1];
+  return (-q + Math.sqrt(q * q - 4 * p * c)) / (2 * p);
+}
+const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+/** Moves people from where the batter isn't scoring to where they are, and never outside the rules. */
+export function guard(spots: readonly (string | Spot)[], places: readonly { a: number; deep: boolean }[], where: readonly number[], limit: number, limited: boolean): (string | Spot)[] {
+  let men = [...spots];
+  const at = (s: string | Spot) => (typeof s === 'string' ? spotOf(s) : s);
+  const kept = new Set<string | Spot>();
+  for (const g of places) {
+    const far = (s: Spot) => beyondRing(s) > 0.5;
+    const angle = (s: Spot) => (Math.atan2(s.x, s.y) * 180) / Math.PI;
+    const there = men.find((s) => turn(angle(at(s)), g.a) < 16 && (!g.deep || far(at(s))) && Math.hypot(at(s).x, at(s).y) > 15);
+    if (there) { kept.add(there); continue; }
+    const r = g.deep ? toRope(g.a) - 5 : 26;
+    const to = { x: Math.sin((g.a * Math.PI) / 180) * r, y: Math.cos((g.a * Math.PI) / 180) * r };
+    const quiet = (s: string | Spot) => { const a = (angle(at(s)) + 360) % 360; const k = Math.round(a / 30) % 12; return where[k]! + (where[(k + 1) % 12]! + where[(k + 11) % 12]!) * 0.4; };
+    // The slips stay as long as they're wanted; the quietest of the rest makes way.
+    const order = men.filter((s) => !kept.has(s) && !(typeof s === 'string' && /lip|Gully|Short leg|Silly/.test(s))).sort((a, b) => quiet(a) - quiet(b));
+    for (const who of order) {
+      const next = men.map((s) => (s === who ? to : s));
+      if (illegal(next.map(at), limit, limited)) continue;
+      men = next;
+      kept.add(to);
+      break;
+    }
+  }
+  return men;
+}
