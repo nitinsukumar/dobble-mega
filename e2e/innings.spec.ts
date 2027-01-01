@@ -114,6 +114,8 @@ test('the batter calls the runs: tapping after a hit sends them', async ({ page 
   await open(page, { style: 'offspin', field: 'defensive' });
   await page.getByRole('button', { name: 'Bat in the nets' }).click();
   await expect(page.locator('.in-hud')).toBeVisible({ timeout: 40_000 });
+  // Softly, or a good run of timing is all fours and there's never one to call.
+  await page.getByRole('radio', { name: 'Soft' }).click();
   // Tries a few balls until one gives a safe run, then takes it.
   await thumb(page, `
     const left = el.dataset.left;

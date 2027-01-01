@@ -30,7 +30,7 @@ export interface Player {
 export interface TeamRow { team: string; level: 'international' | 'club' }
 export interface SquadRow extends Row { matches: number; sure: boolean }
 export interface GroundRow { name: string; city: string; home: string | null; matches: number; spin: number; runs: number; pitch: 'true' | 'lively' | 'turning' }
-export interface About { matches: number; players: number; upTo: string }
+export interface About { matches: number; players: number; upTo: string; /** the whole library, to keep on a phone */ library?: { v: string; size: number; zipped: number } }
 
 const BOWLS: Record<Bowls, string> = { fast: 'fast', medium: 'medium pace', offspin: 'off spin', legspin: 'leg spin', orthodox: 'left-arm spin', wrist: 'left-arm wrist spin' };
 export function styleOf(p: Pick<Player, 'hand' | 'arm' | 'bowls'>): string {

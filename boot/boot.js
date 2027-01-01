@@ -150,9 +150,21 @@
     acted = true;
     said = said || why;
     if (navigator.onLine === false) return show('You’re offline', 'This game hasn’t been saved on your phone yet. Connect once and it will open offline after that.');
+    // The Long Innings keeps a complete copy of itself: a new version that didn't all arrive falls back to that.
+    if (/^\/innings\//.test(location.pathname) && !/[?&]kept/.test(location.search) && window.caches && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      var on = function (page) {
+        if (page) return location.replace('/innings/?kept' + location.hash);
+        again();
+      };
+      return caches.open('innings-v1').then(function (c) { return c.match('/innings/'); }).then(on, function () { on(null); });
+    }
+    again();
+  }
+  function again() {
+    var why = said;
     // The first time, it may only be an old saved copy.
     if (!flag()) {
-      tell(said, 'retry');
+      tell(why, 'retry');
       flag('1');
       return fresh(function () { location.reload(); });
     }

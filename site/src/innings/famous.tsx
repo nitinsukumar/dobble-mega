@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getSession } from '../../../web/src/api.ts';
 import { job, scene, takeOver, verdict, type FamousGame, type FamousRow } from '../../../shared/innings/famous.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
 import { Pick, Stars } from './bits.tsx';
-import { ask, useLibrary } from './load.ts';
+import { useLibrary } from './load.ts';
 import { MatchPlay, newKeep, type Keep } from './match.tsx';
 import { LevelPick } from './setup.tsx';
+import { win, withStars } from './stars.ts';
 import type { View } from './view.ts';
 
 /** The one you're in the middle of, on this phone only: it's short, and it doesn't use up a save. */
@@ -16,23 +17,23 @@ const KINDS = { all: 'All', test: 'Tests', odi: 'One-day', t20: 'T20' };
 
 export function FamousMatches({ id, stage, go }: { id: string; stage: () => Promise<View>; go: (to: string) => void }) {
   const [keep, setKeep] = useState<Keep | null>(null);
-  const [error, setError] = useState('');
   if (keep) {
     return <MatchPlay key={keep.match.setup.seed} stage={stage} keep={keep} onSave={hold} onLeave={() => setKeep(null)} onEnd={(k) => {
       const f = k.famous!;
       const back = () => { hold(null); setKeep(null); go('famous'); };
       if (!verdict(k.match, k.seat, f.goal)) return back();
-      ask(`famous/${f.id}/stars`, { method: 'POST', body: { stars: k.seat.difficulty + 1 } }).then(back, (e: Error) => { setError(`Your stars weren’t saved. ${e.message}`); setKeep(null); });
+      win(f.id, k.seat.difficulty + 1);
+      back();
     }} />;
   }
-  return id ? <One id={id} go={go} onStart={setKeep} /> : <All go={go} error={error} onStart={setKeep} />;
+  return id ? <One id={id} go={go} onStart={setKeep} /> : <All go={go} onStart={setKeep} />;
 }
 
-function All({ go, error, onStart }: { go: (to: string) => void; error: string; onStart: (k: Keep) => void }) {
+function All({ go, onStart }: { go: (to: string) => void; onStart: (k: Keep) => void }) {
   const got = useLibrary<{ rows: FamousRow[] }>('famous');
   const [kind, setKind] = useState<keyof typeof KINDS>('all');
   const mid = held();
-  const rows = got.data?.rows ?? [];
+  const rows = useMemo(() => withStars(got.data?.rows ?? []), [got.data]);
   const show = rows.filter((r) => kind === 'all' || r.kind === kind).sort((a, b) => a.year - b.year);
   return (
     <div className="in-card in-menu">
@@ -40,7 +41,7 @@ function All({ go, error, onStart }: { go: (to: string) => void; error: string; 
       <h1 className="in-h">Famous matches</h1>
       <p className="in-lede">Real matches, stopped at the moment that mattered. Change what happened, or do it again.</p>
       {mid && <button type="button" className="in-go" onClick={() => onStart(mid)}>Carry on: {mid.title}</button>}
-      {(error || got.error) && <p className="in-lede" role="alert">{error || got.error}</p>}
+      {got.error && <p className="in-lede" role="alert">{got.error}</p>}
       {rows.length > 0 && <p className="in-note">{rows.reduce((n, r) => n + r.stars, 0)} of {rows.length * 3} stars</p>}
       <Pick label="Show" value={kind} onPick={setKind} options={(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => ({ id: k, name: KINDS[k] }))} />
       <ul className="in-saves in-ways in-famous">

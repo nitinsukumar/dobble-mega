@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getSession } from '../../../web/src/api.ts';
 import { state } from '../../../shared/innings/words.ts';
-import { flush, open, settle, store, useTrouble, type Save } from './saves.ts';
+import { saves, sync, useSaves, type Save } from './saves.ts';
 import { finish } from '../../../shared/innings/career.ts';
 import { CareerHub } from './career.tsx';
 import { MatchPlay, newKeep } from './match.tsx';
@@ -20,32 +21,48 @@ export function Play({ slot, stage, go }: { slot: number; stage: () => Promise<V
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
   const tick = useRef(Date.now());
-  const trouble = useTrouble();
+  const gone = useRef(false);
+  const { book } = useSaves();
+  const clashed = book.clashed(slot);
+  const [elsewhere, setElsewhere] = useState(false);
+  const [warned, setWarned] = useState(false);
+  // The last tab to open a game has it. Any other lets go, so they can't write over each other.
+  useEffect(() => {
+    if (!navigator.locks) return;
+    let done = () => {};
+    let on = true;
+    navigator.locks.request(`innings.play.${getSession()?.user.id ?? 0}.${slot}`, { steal: true }, () => new Promise<void>((ok) => { done = ok; if (!on) ok(); })).catch(() => { if (on) setElsewhere(true); });
+    return () => { on = false; done(); };
+  }, [slot]);
   useEffect(() => {
     let on = true;
     setSave(null);
     setError('');
-    open(slot).then((r) => { if (on) { tick.current = Date.now(); setSave(r.save); setClash(r.clash); } }, (e: Error) => on && setError(e.message));
-    return () => { on = false; void flush(); };
-  }, [slot]);
-  useEffect(() => { if (trouble === 'clash' && save) setClash(true); }, [trouble]);
+    book.open(slot).then((r) => { if (on) { tick.current = Date.now(); setSave(r.save); setClash(r.clash); } }, (e: Error) => on && setError(e.message));
+    return () => { on = false; book.close(slot); void book.flush().then(sync).catch(() => {}); };
+  }, [slot, book]);
+  useEffect(() => { if (clashed && save) setClash(true); }, [clashed]);
   /** Saved on the phone after every ball. */
   const put = useCallback((s: Save, soon = false) => {
+    if (gone.current) return;
     const t = Date.now();
     // Time spent looking away doesn't count as playing.
     s.mins += Math.min(1, (t - tick.current) / 60000);
     tick.current = t;
-    store(slot, s, aboutOf(s), soon);
+    saves().store(slot, s, aboutOf(s), soon);
   }, [slot]);
-  const leave = () => { void flush(); go(''); };
+  const leave = () => go('');
   if (error) return <div className="in-card in-mid"><p className="in-lede" role="alert">{error}</p><button type="button" className="in-go" onClick={() => go('')}>Back</button></div>;
+  gone.current = elsewhere;
+  if (elsewhere) return <div className="in-card in-mid"><h1 className="in-h">Open in another tab</h1><p className="in-lede">You’ve opened this game somewhere else on this device, so it carries on there.</p><button type="button" className="in-go" onClick={() => go('')}>Back</button></div>;
+  if (save && !warned && !book.safe()) return <div className="in-card in-mid" role="dialog" aria-label="Not being saved"><h1 className="in-h">This isn’t being saved</h1><p className="in-lede">You’re offline and this phone has no room to save the game. Free up some space or get back online, or what you play now could be lost.</p><button type="button" className="in-go" onClick={() => setWarned(true)}>Carry on</button><button type="button" className="in-second" onClick={() => go('')}>Back</button></div>;
   if (!save) return <div className="in-card in-mid"><p className="in-lede" role="status">Opening your game…</p></div>;
   if (clash) {
-    const keep = (mine: boolean) => settle(slot, mine).then((s) => { setSave(s); setRound((n) => n + 1); setClash(false); }, (e: Error) => setError(e.message));
+    const keep = (mine: boolean) => book.settle(slot, mine).then((s) => { setSave(s); setRound((n) => n + 1); setClash(false); }, (e: Error) => setError(e.message));
     return (
       <div className="in-card in-mid" role="dialog" aria-label="Two versions">
         <h1 className="in-h">Played in two places</h1>
-        <p className="in-lede">This game has moved on both here and on another device. Which one do you want to keep?</p>
+        <p className="in-lede">This game has moved on both here and on another device. Which one do you want to keep? The other can be brought back for 30 days.</p>
         <button type="button" className="in-go" onClick={() => void keep(true)}>Keep this phone’s</button>
         <button type="button" className="in-second" onClick={() => void keep(false)}>Keep the other one</button>
       </div>

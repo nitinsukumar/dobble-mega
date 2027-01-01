@@ -8,36 +8,53 @@ import { GameHubLink } from '../GameHubLink.tsx';
 import { Home } from './home.tsx';
 import { FamousMatches } from './famous.tsx';
 import { Library } from './library.tsx';
-import { useLibrary } from './load.ts';
+import { ask, letIn, Refused, setLetIn } from './load.ts';
 import { Nets } from './nets.tsx';
 import { Play } from './play.tsx';
 import { MatchSetup } from './setup.tsx';
 import { NewGame } from './new.tsx';
-import { freeSlot, store, type Save } from './saves.ts';
+import { forget, getReady } from './ready.ts';
+import { saves, type Save } from './saves.ts';
 import type { View } from './view.ts';
 import '../site.css';
 import './innings.css';
 
 const where = () => location.hash.slice(1).split('/').map(decodeURIComponent);
 const go = (to: string) => { location.hash = to; };
-const pass = (id: number) => `innings.in.${id}`;
 
 /** Only people the host has let in get past here. */
 function Gate({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const [signIn, setSignIn] = useState(false);
-  const about = useLibrary<About>(session ? 'about' : null);
   const id = session?.user.id ?? 0;
+  const [about, setAbout] = useState<{ data: About | null; error: string; status: number }>({ data: null, error: '', status: 0 });
+  // Only the server can say who's let in, so it's asked again whenever there's a way through after a while without.
   useEffect(() => {
-    try {
-      if (about.data) localStorage.setItem(pass(id), '1');
-      if (about.status === 401 || about.status === 403) localStorage.removeItem(pass(id));
-    } catch {
-      /* private mode */
-    }
+    if (!id) return;
+    let on = true;
+    let asked = 0;
+    const look = () => {
+      asked = Date.now();
+      ask<About>('about', { server: true, wait: 15_000 }).then((data) => on && setAbout({ data, error: '', status: 200 }), (e: Refused) => { if (!e.status) asked = 0; if (on) setAbout((a) => ({ data: e.status ? null : a.data, error: e.message, status: e.status })); });
+    };
+    const back = () => { if (Date.now() - asked > 10 * 60_000) look(); };
+    const out = () => { if (Date.now() - asked > 5000) look(); };
+    look();
+    addEventListener('online', look);
+    addEventListener('innings-back', back);
+    addEventListener('innings-out', out);
+    return () => { on = false; removeEventListener('online', look); removeEventListener('innings-back', back); removeEventListener('innings-out', out); };
+  }, [id]);
+  useEffect(() => {
+    if (about.status === 401 || about.status === 403) setLetIn(id, false);
+    if (about.status === 403) forget();
+    if (!about.data) return;
+    setLetIn(id, true);
+    const timer = setTimeout(() => void getReady(about.data!), 1500);
+    return () => clearTimeout(timer);
   }, [about.data, about.status, id]);
   // Someone let in before can carry on without a connection.
-  const known = (() => { try { return !!localStorage.getItem(pass(id)); } catch { return false; } })();
+  const known = letIn(id);
   const refused = about.status === 401 || about.status === 403;
   if (session && !refused && (about.data || known || about.status === 503)) return children;
   return (
@@ -85,9 +102,9 @@ function App() {
   }, []);
   /** Puts a new game in the first free slot and opens it. */
   const begin = async (save: Save) => {
-    const slot = await freeSlot();
+    const slot = await saves().free();
     if (!slot) return go('');
-    store(slot, save, 'Just started', true);
+    saves().store(slot, save, 'Just started', true);
     go(`play/${slot}`);
   };
   const screen = () => {

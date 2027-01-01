@@ -1,27 +1,48 @@
 import { useEffect, useState } from 'react';
 import { getSession, useSession } from '../../../web/src/api.ts';
+import { fromKept, keptVersion } from './kept.ts';
+import { Refused, unreached } from './refused.ts';
 
-export class Refused extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
+export { Refused };
+/** Whoever has been let in before, and so can play from what's on this phone. */
+const pass = (id: number) => `innings.in.${id}`;
+export const letIn = (id: number): boolean => { try { return !!localStorage.getItem(pass(id)); } catch { return false; } };
+export const setLetIn = (id: number, yes: boolean) => { try { if (yes) localStorage.setItem(pass(id), '1'); else localStorage.removeItem(pass(id)); } catch { /* private mode */ } };
+
+interface Opts { method?: string; body?: unknown; signal?: AbortSignal; /** how long to wait for an answer, in ms */ wait?: number; /** only the server will do */ server?: boolean }
+async function send<T>(path: string, opts: Opts): Promise<T> {
+  const stop = new AbortController();
+  const give = () => stop.abort();
+  opts.signal?.addEventListener('abort', give);
+  const timer = opts.wait ? setTimeout(give, opts.wait) : undefined;
+  try {
+    const r = await fetch(`/innings/api/${path}`, {
+      method: opts.method ?? 'GET', signal: stop.signal, headers: { authorization: `Bearer ${getSession()?.token ?? ''}`, ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }) }, body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    });
+    const body = await r.json().catch((e: Error) => { if (e.name === 'AbortError') throw e; return null; }) as (T & { error?: string }) | null;
+    // No longer let in, whatever it was asking for.
+    if (r.status === 403) dispatchEvent(new Event('innings-out'));
+    if (!r.ok || !body) throw new Refused(body?.error ?? 'That didn’t load. Try again.', r.ok ? 0 : r.status);
+    return body;
+  } catch (e) {
+    if (e instanceof Refused || opts.signal?.aborted) throw e;
+    throw new Refused('That didn’t load. Check your connection and try again.', 0);
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', give);
   }
 }
-/** Asks the game's server for something. Throws a Refused with something worth showing. */
-export async function ask<T>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  let r: Response;
+/** Asks the game's server for something, or the phone's own copy when there's no way through. Throws a Refused with something worth showing. */
+export async function ask<T>(path: string, opts: Opts = {}): Promise<T> {
+  const here = !opts.server && !opts.method && !path.startsWith('saves') && !!keptVersion() && letIn(getSession()?.user.id ?? 0);
+  if (!here) return send<T>(path, opts);
+  if (!navigator.onLine) return fromKept(path) as Promise<T>;
   try {
-    r = await fetch(`/innings/api/${path}`, {
-      method: opts.method ?? 'GET', signal: opts.signal, headers: { authorization: `Bearer ${getSession()?.token ?? ''}`, ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }) }, body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    });
+    return await send<T>(path, { wait: 5000, ...opts });
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
-    throw new Refused('That didn’t load. Check your connection and try again.', 0);
+    if (!unreached(e)) throw e;
+    return fromKept(path) as Promise<T>;
   }
-  const body = await r.json().catch(() => null) as (T & { error?: string }) | null;
-  if (!r.ok || !body) throw new Refused(body?.error ?? 'That didn’t load. Try again.', r.ok ? 0 : r.status);
-  return body;
 }
 /** Loads from the library, keeping the last answer on screen while the next one comes. */
 export function useLibrary<T>(path: string | null): { data: T | null; error: string; status: number } {

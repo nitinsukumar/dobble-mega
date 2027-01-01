@@ -11,6 +11,8 @@
 const PAGES = 'pages-v4';
 const ASSETS = 'assets-v1';
 const API = 'api-v1';
+/** The Long Innings' page and every file it needs, put here by the game itself: the page last, once all the files are in. */
+const INNINGS = 'innings-v1';
 const SHELLS = ['/', '/glint/', '/case/', '/handoff/', '/pocket/', '/bellwether/', '/lastcall/', '/excuse/', '/badly/', '/loveall/', '/stack/', '/innings/', '/scores/'];
 
 /** Writes worth keeping for later: path pattern → what the app gets back meanwhile. */
@@ -46,7 +48,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      const keep = new Set([PAGES, ASSETS, API]);
+      const keep = new Set([PAGES, ASSETS, API, INNINGS]);
       for (const k of await caches.keys()) if (!keep.has(k)) await caches.delete(k);
       await self.clients.claim();
     })(),
@@ -214,7 +216,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       (async () => {
         const cache = await caches.open(ASSETS);
-        const hit = await cache.match(req);
+        const hit = (await cache.match(req, { ignoreVary: true })) ?? (await (await caches.open(INNINGS)).match(req, { ignoreVary: true }));
         if (hit) return hit;
         const res = await fetch(req);
         if (res.ok) cache.put(req, res.clone());
@@ -230,6 +232,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);
+        const whole = shell === '/innings/' ? await (await caches.open(INNINGS)).match(shell, { ignoreVary: true }) : null;
+        // The latest page couldn't get all its files, so the page has asked for the one that's complete.
+        if (whole && url.searchParams.has('kept')) return whole;
         // Kept even when it comes too late to show, so a slow phone isn't left on an old page.
         const fresh = fetch(req).then((res) => {
           if (res.ok) cache.put(shell, res.clone());
@@ -237,9 +242,10 @@ self.addEventListener('fetch', (e) => {
         });
         e.waitUntil(fresh.catch(() => {}));
         try {
-          return await withTimeout(fresh, 6000);
+          const res = await withTimeout(fresh, 6000);
+          return whole && res.status >= 500 ? whole : res;
         } catch {
-          return (await cache.match(shell)) ?? (await cache.match('/')) ?? new Response('Offline', { status: 503 });
+          return whole ?? (await cache.match(shell)) ?? (await cache.match('/')) ?? new Response('Offline', { status: 503 });
         }
       })(),
     );

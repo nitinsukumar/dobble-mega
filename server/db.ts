@@ -667,17 +667,20 @@ export class Db {
   addInningsStars(userId: number, famous: string, stars: number) {
     this.sql.prepare('INSERT INTO innings_stars (user_id, famous, stars) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET stars = max(stars, excluded.stars)').run(userId, famous, stars);
   }
-  inningsSave(userId: number, slot: number): { rev: number; at: number; name: string; data: string } | null {
-    return (this.sql.prepare('SELECT rev, saved_at AS at, name, data FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').get(userId, slot) as { rev: number; at: number; name: string; data: string } | undefined) ?? null;
+  inningsSave(userId: number, slot: number): { id: number; rev: number; at: number; name: string; data: string } | null {
+    return (this.sql.prepare('SELECT id, rev, saved_at AS at, name, data FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').get(userId, slot) as { id: number; rev: number; at: number; name: string; data: string } | undefined) ?? null;
+  }
+  inningsDeleted(userId: number, id: number): { rev: number; at: number; name: string; data: string } | null {
+    return (this.sql.prepare('SELECT rev, saved_at AS at, name, data FROM innings_saves WHERE user_id = ? AND id = ? AND deleted_at IS NOT NULL').get(userId, id) as { rev: number; at: number; name: string; data: string } | undefined) ?? null;
   }
   /** Writes a game down, unless another phone has got further since `base`. Returns the revision now held. */
-  putInningsSave(userId: number, slot: number, s: { base: number; name: string; about: string; data: string }): { ok: boolean; rev: number } {
+  putInningsSave(userId: number, slot: number, s: { base: number; /** the game it should be: another may be in that slot by now */ id?: number; name: string; about: string; data: string }): { ok: boolean; rev: number; id?: number } {
     const now = this.sql.prepare('SELECT id, rev FROM innings_saves WHERE user_id = ? AND slot = ? AND deleted_at IS NULL').get(userId, slot) as { id: number; rev: number } | undefined;
-    if ((now?.rev ?? 0) !== s.base) return { ok: false, rev: now?.rev ?? 0 };
+    if ((now?.rev ?? 0) !== s.base || (s.id && s.id !== now?.id)) return { ok: false, rev: now?.rev ?? 0 };
     const rev = s.base + 1;
     if (now) this.sql.prepare('UPDATE innings_saves SET name = ?, about = ?, rev = ?, saved_at = ?, data = ? WHERE id = ?').run(s.name, s.about, rev, Date.now(), s.data, now.id);
-    else this.sql.prepare('INSERT INTO innings_saves (user_id, slot, name, about, rev, saved_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, slot, s.name, s.about, rev, Date.now(), s.data);
-    return { ok: true, rev };
+    const id = now?.id ?? Number(this.sql.prepare('INSERT INTO innings_saves (user_id, slot, name, about, rev, saved_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, slot, s.name, s.about, rev, Date.now(), s.data).lastInsertRowid);
+    return { ok: true, rev, id };
   }
   copyInningsSave(userId: number, from: number, to: number): boolean {
     if (from === to || this.inningsSave(userId, to)) return false;

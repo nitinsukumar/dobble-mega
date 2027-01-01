@@ -93,8 +93,8 @@ test('saved games: five slots each, no overwriting a newer one, and a deleted on
   };
   const put = (slot: number, base: number, data: object, name = 'Mine') => call('PUT', `/${slot}`, { base, name, about: 'Over 3', data });
   assert.equal((await call('GET', '', undefined, guest.token)).code, 403);
-  assert.deepEqual((await put(1, 0, { n: 1 })).body, { rev: 1 });
-  assert.deepEqual((await put(1, 1, { n: 2 })).body, { rev: 2 });
+  assert.equal((await put(1, 0, { n: 1 })).body.rev, 1);
+  assert.equal((await put(1, 1, { n: 2 })).body.rev, 2);
   assert.equal((await put(1, 1, { n: 'old phone' })).code, 409);
   assert.deepEqual((await call('GET', '/1')).body.data, { n: 2 });
   assert.equal((await put(6, 0, { n: 1 })).code, 400);
@@ -105,7 +105,11 @@ test('saved games: five slots each, no overwriting a newer one, and a deleted on
   assert.deepEqual((await call('GET', '')).body.saves.map((s: { slot: number; name: string }) => [s.slot, s.name]), [[1, 'Kohli 2008'], [3, 'Kohli 2008 copy']]);
   assert.equal((await call('DELETE', '/1')).code, 200);
   assert.equal((await call('GET', '/1')).code, 404);
-  assert.deepEqual((await put(1, 0, { n: 'new' })).body, { rev: 1 });
+  const fresh = (await put(1, 0, { n: 'new' })).body;
+  assert.equal(fresh.rev, 1);
+  assert.equal((await call('PUT', '/1', { base: 1, id: fresh.id + 100, name: 'Mine', about: '', data: { n: 'another game' } })).code, 409, 'a different game is there now');
+  assert.equal((await call('DELETE', `/1?id=${fresh.id + 100}`)).code, 409);
+  assert.equal((await call('DELETE', `/1?id=${fresh.id}&rev=9`)).code, 409);
   const gone = (await call('GET', '')).body.saves.find((s: { deleted: number | null }) => s.deleted);
   assert.equal((await call('POST', '/restore', { id: gone.id, to: 1 })).code, 409, 'not over the top of another');
   db.setInnings(guest.user.id, true);
