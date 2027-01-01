@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import { useSession } from '../../../web/src/api.ts';
 import { HighScoresLink } from '../HighScoresLink.tsx';
+import { letIn } from '../innings/pass.ts';
 import { syncBests } from '../scores/phone.ts';
 import { SignInDialog, Who } from '../SignIn.tsx';
 import { caseApi, type EpisodeSummary } from '../case/api.ts';
@@ -271,7 +272,8 @@ function Hub() {
 
   useEffect(() => {
     if (!session) { setCricket(false); return setEpisodes(null); }
-    fetch('/innings/api/about', { headers: { authorization: `Bearer ${session.token}` } }).then((r) => setCricket(r.ok), () => setCricket(false));
+    setCricket(letIn(session.user.id));
+    fetch('/innings/api/about', { headers: { authorization: `Bearer ${session.token}` } }).then((r) => { if (r.status < 500) setCricket(r.ok); }, () => { /* no connection: what the phone remembers stands */ });
     void syncBests();
     caseApi.episodes().then(setEpisodes).catch(() => setEpisodes(null));
   }, [session]);

@@ -183,3 +183,16 @@ test('a game opened in a second tab carries on there, and the first lets go', as
   await expect(page.getByRole('heading', { name: 'Open in another tab' })).toBeVisible();
   await expect(second.getByRole('heading', { name: 'Open in another tab' })).toHaveCount(0);
 });
+
+test('the home page still has the game with no connection, but only for someone let in', async ({ page }, info) => {
+  const { at } = await cutOff(page, info.project.name, 4);
+  await page.goto(`${at}/`);
+  const tile = page.getByRole('link', { name: /The Long Innings/ });
+  await expect(tile).toBeVisible();
+  await tile.click();
+  await expect(page.getByText('You’re offline. Everything still works')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => localStorage.removeItem('innings.in.1'));
+  await page.goto(`${at}/`);
+  await expect(page.getByRole('link', { name: /Color Stack/ })).toBeVisible();
+  await expect(tile).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import { letIn, setLetIn } from './pass.ts';
 import { useEffect, useState } from 'react';
 import { getSession, useSession } from '../../../web/src/api.ts';
 import { fromKept, keptVersion } from './kept.ts';
@@ -5,9 +6,7 @@ import { Refused, unreached } from './refused.ts';
 
 export { Refused };
 /** Whoever has been let in before, and so can play from what's on this phone. */
-const pass = (id: number) => `innings.in.${id}`;
-export const letIn = (id: number): boolean => { try { return !!localStorage.getItem(pass(id)); } catch { return false; } };
-export const setLetIn = (id: number, yes: boolean) => { try { if (yes) localStorage.setItem(pass(id), '1'); else localStorage.removeItem(pass(id)); } catch { /* private mode */ } };
+export { letIn, setLetIn };
 
 interface Opts { method?: string; body?: unknown; signal?: AbortSignal; /** how long to wait for an answer, in ms */ wait?: number; /** only the server will do */ server?: boolean }
 async function send<T>(path: string, opts: Opts): Promise<T> {
