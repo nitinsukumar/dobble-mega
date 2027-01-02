@@ -30,9 +30,15 @@ export function readOf(d: Delivery, level: number, seen: readonly Delivery[]): n
   return between3([0.71, 0.74, 0.77], level) + 0.025 * like - (d.bowler.id === 'offspin' ? 0.04 : -0.05);
 }
 
+/** How often a wicket ball that doesn't take one still beats them. */
+const NEARLY = 0.6;
+/** Seconds too soon, when they nearly fall for a slower ball. */
+export const RUSHED = 0.045;
 /** What being set up does to a batter's shot, if they fall for it. */
-export function fooledBy(r: Rng, t: Trap | null | undefined): { fooled?: number; skied?: boolean } {
-  if (!t || r() > t.k) return {};
+export function fooledBy(r: Rng, t: Trap | null | undefined): { fooled?: number; skied?: boolean; near?: boolean } {
+  if (!t) return {};
+  // Good enough to trouble them, if not to get them out: past the edge, down off the inside edge, or hit too soon.
+  if (r() > t.k) return r() > NEARLY ? {} : { near: true, ...(t.way === 'nick' ? { fooled: 0.092 + 0.012 * r() } : t.way === 'gate' ? { fooled: -(0.056 + 0.02 * r()) } : {}) };
   return t.way === 'skied' ? { skied: true } : { fooled: t.way === 'nick' ? 0.064 + 0.02 * r() : -(0.1 + 0.05 * r()) };
 }
 

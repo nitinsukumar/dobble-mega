@@ -85,13 +85,14 @@ export interface Shy {
   start: { u: number; z: number };
   sway: number;
 }
-export function shy(r: Rng, level: 0 | 1 | 2, more = 0): Shy {
+/** `deep` is a throw from the boundary: further, so there's less time to spare and more wander. */
+export function shy(r: Rng, level: 0 | 1 | 2, more = 0, deep = false): Shy {
   const a = (r() * 2 - 1) * 1.15 + (r() < 0.5 ? 0 : Math.PI);
-  const far = 13 + r() * (6 + 4 * level);
+  const far = (deep ? 34 : 13) + r() * (6 + 4 * level);
   const stumps = { x: 0, y: r() < 0.5 ? 0 : PITCH };
   return {
-    task: 'throw', man: { x: stumps.x + Math.cos(a) * far, y: stumps.y + Math.sin(a) * far * 0.6 }, stumps, home: [3.1, 2.6, 2.2][level] * (1 - 0.08 * more) + far * 0.01,
-    start: { u: (r() < 0.5 ? -1 : 1) * (0.7 + r() * 0.7), z: 0.7 + r() * 0.5 }, sway: [0.05, 0.1, 0.16][level],
+    task: 'throw', man: { x: stumps.x + Math.cos(a) * far, y: stumps.y + Math.sin(a) * far * 0.6 }, stumps, home: [3.1, 2.6, 2.2][level] * (1 - 0.08 * more) + far * 0.01 + (deep ? 0.35 : 0),
+    start: { u: (r() < 0.5 ? -1 : 1) * (0.7 + r() * 0.7), z: 0.7 + r() * 0.5 }, sway: [0.05, 0.1, 0.16][level] * (deep ? 1.35 : 1),
   };
 }
 /** The mark wanders like an arm does. */

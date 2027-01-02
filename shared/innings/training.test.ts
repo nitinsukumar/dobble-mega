@@ -103,3 +103,41 @@ test('a chase that’s won pays a bonus, and the next round starts a new one', (
   hit(0); nextBall(g);
   assert.equal(g.need, 9);
 });
+
+test('leaving: the wide ones are worth leaving, the straight ones aren’t, and there are plenty of both', () => {
+  const n = { left: 0, hit: 0 };
+  for (const tier of TIERS) for (const side of [1, -1] as const) for (let seed = 1; seed <= 15; seed++) {
+    const g = newBat('leave', tier, side, seed);
+    while (g.go < GAMES.leave.goes) {
+      const d = nextBall(g);
+      const was = g.points;
+      const r = playBall(g, d, null);
+      scoreBat(g, r);
+      if (r.out) { n.hit++; assert.ok(g.points <= was); } else { n.left++; assert.ok(g.points >= was + 2, g.said); }
+    }
+  }
+  assert.ok(n.hit > 250 && n.left > 250, JSON.stringify(n));
+});
+test('a change of pace only counts at the pace that was asked for', () => {
+  const g = newBowl('change', 0, 'fast', 1, 1, 9);
+  scoreBowl(g, send(g, { ...g.target, fingers: null, force: 1, error: 0, steady: 0, pace: g.pace! }));
+  assert.ok(g.points >= 2);
+  const was = g.points;
+  scoreBowl(g, send(g, { ...g.target, fingers: null, force: 1, error: 0, steady: 0, pace: g.pace === 1 ? -1 : 1 }));
+  assert.equal(g.points, was);
+  assert.match(g.said, /meant to be/);
+});
+test('the long chase is one chase over nine balls, and the bonus comes once', () => {
+  const g = newBat('long', 0, 1, 5);
+  for (let k = 0; k < 9; k++) { const d = nextBall(g); scoreBat(g, { delivery: d, contact: null, play: null, runs: 6, out: null, step: 0 }); }
+  assert.equal(g.need, 22 - 54);
+  assert.ok(g.points >= 54 + 6 && g.points <= 54 + 6 + 7);
+});
+test('every ring in a bowling drill can be landed in, by every kind of bowler', () => {
+  for (const skill of ['same', 'ladder', 'wide', 'change'] as const) for (const style of ['fast', 'swing', 'offspin', 'legspin'] as const) for (const arm of [1, -1] as const) for (const side of [1, -1] as const) {
+    const g = newBowl(skill, 1, style, arm, side, 3);
+    let n = 0;
+    while (g.go < 9) { const was = g.points; scoreBowl(g, send(g, { ...g.target, fingers: null, force: 0.8, error: 0, steady: 1, pace: g.pace ?? 0 })); if (g.points > was) n++; }
+    assert.ok(n >= 8, `${skill} ${style} ${arm} ${side}: ${n}`);
+  }
+});

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HZ } from '../../../shared/innings/flight.ts';
-import { BALLS, ballName, GRIPS, gripOf, overstep, REACH, type Aim, type Ball, type Bowler, type Fingers } from '../../../shared/innings/bowling.ts';
+import { BALLS, ballName, EFFORT, GRIPS, gripOf, overstep, REACH, type Aim, type Ball, type Bowler, type Fingers, type Pace } from '../../../shared/innings/bowling.ts';
 import { chanceFrom, grab, HANDS, type Chance, type Grab } from '../../../shared/innings/catching.ts';
 import { advance, along, newRunners, runFor, type Runners } from '../../../shared/innings/running.ts';
 import { takeOrDrop, yours, type Bowled } from '../../../shared/innings/spell.ts';
-import { amiss, patch, settle, planNow, plansFor, targetOf, FIELD_SAYS, WEAK_SAYS, moveOn, type Plan, type Target, type Way, type Work } from '../../../shared/innings/plans.ts';
+import { amiss, offer, patch, settle, survived, planNow, plansFor, targetOf, FIELD_SAYS, WEAK_SAYS, moveOn, type Plan, type Target, type Way, type Work } from '../../../shared/innings/plans.ts';
 import type { Side } from '../../../shared/innings/batting.ts';
 import type { Fielder } from '../../../shared/innings/field.ts';
 import type { Level } from '../../../shared/innings/nets.ts';
@@ -22,6 +22,8 @@ export const BOWL_HOW = [
   ['Let go', 'As the ring closes on the mark. Early goes full, late drags short.'],
   ['Follow the plan', 'Land each ball in the yellow ring, with the flick that’s lit up. The last one is your wicket ball. You can always bowl something else.'],
   ['Work them out', 'Every batter has one way they tend to get out. Try different plans until you find it. A plan they’ve already seen works less well.'],
+  ['Change your pace', 'Extra pace rushes them, but tires you and is harder to land. Pace off brings a mistake in the air. Some wicket balls ask for one or the other.'],
+  ['Keep at them', 'Every good ball builds the pressure, even when they survive it, and makes the next wicket ball more dangerous. Runs let it go.'],
   ['Flick as you let go', 'Bowls something different: swing, turn, a bouncer or a slower ball.'],
   ['A skied hit', 'Is yours to catch. Slide your hands under it and let go as it arrives.'],
 ] as const;
@@ -49,7 +51,9 @@ export interface Attack {
   field?: { on(p: Plan): boolean; set(p: Plan): void };
   /** plans for getting this batter out, if there are any to be had */
   plans?: Plans;
-  /** lets the rest of the over go by */
+  /** can you change your pace here? */
+  pace?: boolean;
+  /** lets some of the match go by */
   skip?(): void;
   score(): { big: ReactNode; small: ReactNode; about: string; last: { runs: number; out: boolean; extra?: string | null }[]; under?: ReactNode };
 }
@@ -60,8 +64,9 @@ export interface Reading { who(): string; weak(): Way; known?(): boolean; used?(
 export function plansOf(work: Work, bowler: Bowler, side: Side, on: Reading): Plans {
   const known = () => on.known?.() ?? true;
   const { who } = on;
-  const list = () => plansFor(bowler, side, known() ? on.weak() : null, on.skills);
-  const now = () => planNow(work, list(), who());
+  const all = () => plansFor(bowler, side, known() ? on.weak() : null, on.skills);
+  const now = () => planNow(work, all(), who());
+  const list = () => offer(all(), now()?.id ?? null, (id) => on.used?.(id) || (work.tried?.[id] ?? 0));
   return {
     work, list, now,
     target: () => { const p = now(); return p && targetOf(p, work.step, bowler, side, on.spent?.()); },
@@ -103,8 +108,13 @@ function say(b: Bowled, how: Grab | null, side: Side): Call {
   return { big: b.runs ? count(b.runs, 'run') : 'Dot ball', tone: 'plain', small };
 }
 
+/** Stays as you left it, over to over, and goes back to normal for the next match or session. */
+let paced: Pace = 0;
+export const usualPace = () => { paced = 0; };
+const PACES: Pace[] = [-1, 0, 1];
+
 /** How that went for the plan. */
-const follow = (t: Target, good: number, why: () => string) => (good ? (t.last ? 'So close. Set them up once more.' : 'That’s the ball. On to the next one.') : why());
+const follow = (t: Target, good: number, how: string | undefined, why: () => string) => (good ? (t.last ? survived(how) : 'That’s the ball. On to the next one.') : why());
 
 export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { view: View; on: Attack; finish: string; onDone: () => void; onFinish: () => void; extra?: ReactNode }) {
   const [board, setBoard] = useState<Board>(() => ({ call: null, error: null, about: '', line: null, hint: on.hint() }));
@@ -123,6 +133,8 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
   const long = bowler.spin ? RUN.spin : RUN.fast;
 
   const plans = on.plans;
+  const [pace, setPace] = useState<Pace>(paced);
+  const quicker = (p: Pace) => { if (s.phase === 'ready') { paced = p; setPace(p); } };
   /** Club level gives half a second to let go in, so the ring closes a little sooner to fit it. */
   const easy = on.level === 0;
   const ringAt = easy ? -0.3 : RING_AT;
@@ -161,7 +173,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       setBoard((b) => ({ ...b, hint: 'Keep holding until the ring closes on the mark.' }));
       return;
     }
-    s.sent = { ...s.aim, fingers, force, error, steady: on.level };
+    s.sent = { ...s.aim, fingers, force, error, steady: on.level, pace: on.pace ? paced : 0 };
   };
 
   useEffect(() => {
@@ -194,7 +206,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       if (plans) moveOn(plans.work, aimed, b.landed ?? 0);
       on.book(b, line);
       if (b.out || b.runs >= 4) sounds.crowd(!!b.out);
-      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: on.news?.() || (aimed && !b.out && b.extra !== 'no-ball' && (b.runs < 4 || !b.landed) ? follow(aimed, b.landed ?? 0, () => amiss(aimed, s.sent!, b.delivery, bowler, on.level)) : on.hint()) });
+      setBoard({ call: say(b, s.how, on.side), error: s.sent!.error, about: `${ballName(b.delivery.ball, bowler, on.side)}, ${Math.round(b.delivery.kmh)} km/h`, line, hint: on.news?.() || (aimed && !b.out && b.extra !== 'no-ball' && (b.runs < 4 || !b.landed) ? follow(aimed, b.landed ?? 0, b.contact?.how, () => amiss(aimed, s.sent!, b.delivery, bowler, on.level)) : on.hint()) });
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -207,7 +219,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
         if (!bowler.spin && n > s.steps) sounds.step();
         s.steps = n;
         if (s.t >= 0) {
-          s.sent ??= { ...s.aim, fingers: null, force: 0, error: overstep(on.level) + 0.03, steady: on.level };
+          s.sent ??= { ...s.aim, fingers: null, force: 0, error: overstep(on.level) + 0.03, steady: on.level, pace: on.pace ? paced : 0 };
           s.ball = on.deliver(s.sent);
           if (yours(s.ball) && (on.mine?.(s.ball) ?? true)) {
             const p = s.ball.play!;
@@ -323,6 +335,7 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
       if (e.repeat) return;
       if (e.key === 'Escape') return setPaused((p) => !p);
       if (stop.current) return;
+      if (on.pace && (e.key === '1' || e.key === '2' || e.key === '3')) return quicker(PACES[Number(e.key) - 1]!);
       if (e.key === ' ') {
         e.preventDefault();
         unlock();
@@ -413,7 +426,10 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
         <>
           <div className="in-touch" ref={touch} onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} />
           <header className="in-hud">
-            <button type="button" className="in-quit" onClick={() => setPaused(true)}>Pause</button>
+            <div className="in-leave">
+              <button type="button" className="in-quit" onClick={() => setPaused(true)}>Pause</button>
+              {on.skip && <button type="button" className="in-quit" disabled={s.phase !== 'ready'} onClick={on.skip}>Skip</button>}
+            </div>
             <p className="in-score" aria-live="polite">
               <strong>{score.big}</strong>
               <span>{score.small}</span>
@@ -437,12 +453,16 @@ export function Bowl({ view, on, finish: leave, onDone, onFinish, extra }: { vie
                   ))}
                 </div>
                 {on.field && s.phase === 'ready' && <button type="button" className="in-skip" disabled={!!fits} onClick={() => { on.field!.set(plan); again((n) => n + 1); }}>{fits ? `Field set: ${FIELD_SAYS[plan.way]}` : `Set the field: ${FIELD_SAYS[plan.way]}`}</button>}
-                <p className={target.last ? 'in-last' : ''}><b>{target.last ? 'Wicket ball' : `Ball ${plans.work.step + 1} of ${plan.steps.length}`}</b> {target.say}</p>
+                <p className={target.last ? 'in-last' : ''}><b>{target.last ? 'Wicket ball' : `Ball ${plans.work.step + 1} of ${plan.steps.length}`}</b> {target.say}{target.pace ? `, with ${target.pace > 0 ? 'extra pace' : 'pace off'}` : ''}</p>
                 <p className="in-flick">{target.fingers ? <><i className={`in-way in-way-${target.fingers}`} aria-hidden />Flick {target.fingers} as you let go: {target.ball.toLowerCase()}</> : 'Just let go, no flick'}</p>
               </div>
             )}
             {!target && grips}
-            {on.skip && s.phase === 'ready' && <button type="button" className="in-skip" onClick={on.skip}>Skip the rest of this over</button>}
+            {on.pace && (
+              <div className="in-power in-pace" role="radiogroup" aria-label="Pace">
+                {PACES.map((p) => <button key={p} type="button" role="radio" aria-checked={p === pace} disabled={s.phase !== 'ready'} onClick={() => quicker(p)}>{EFFORT[p].name}</button>)}
+              </div>
+            )}
           </footer>
         </>
       )}

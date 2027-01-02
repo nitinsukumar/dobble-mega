@@ -40,15 +40,16 @@ function stroke(c: Chance): Result {
   return { delivery: null as never, play: null, runs: 0, out: null, step: 0, contact: { shot, step: 0, at: c.hit.at[0], timing: 'late', error: 0, fit: 0.5, how: 'edge', v: c.task === 'slip' ? { x: 14, y: 14, z: 0 } : v, loft: c.task === 'high' } };
 }
 
-export function Drill({ view, task, level, seed, goes = GOES, soft = 1, rounds, onDone }: { view: View; task: Task; level: Level; seed: number; goes?: number; /** how much more forgiving your hands are, once you've trained them */ soft?: number; /** three rounds, each harder, and what to say about them */ rounds?: readonly string[]; onDone: (good: number, goes: number) => void }) {
+export function Drill({ view, task, level, seed, goes = GOES, soft = 1, rounds, deep = false, onDone }: { view: View; task: Task; /** throws from the boundary */ deep?: boolean; level: Level; seed: number; goes?: number; /** how much more forgiving your hands are, once you've trained them */ soft?: number; /** three rounds, each harder, and what to say about them */ rounds?: readonly string[]; onDone: (good: number, goes: number) => void }) {
   const round = (go: number) => (rounds ? Math.min(2, Math.floor(go / (goes / 3))) : 0);
   const make = (s: State) => {
-    s.t = -READY;
+    // In a match there's only the one, and it comes out of nowhere.
+    s.t = goes === 1 ? -2.2 : -READY;
     s.how = s.thrown = s.shied = null;
     s.end = 0;
     s.cues.clear();
     if (task === 'throw') {
-      s.y = shy(s.random, level, round(s.go));
+      s.y = shy(s.random, level, round(s.go), deep);
       s.hands = { ...s.y.start };
     } else {
       s.c = chance(s.random, task, level, round(s.go));

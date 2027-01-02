@@ -116,6 +116,8 @@ export interface Batter {
   read: number;
   /** they've been set up: how far from the middle of the bat it is, metres. Above zero is the outside edge */
   fooled?: number;
+  /** they only just get away with it: an edge goes down, not to hand */
+  near?: boolean;
   /** they've gone much too hard, much too soon: it's in the air */
   skied?: boolean;
   /** the extra shots they have; none unless said */
@@ -254,7 +256,7 @@ export function meet(r: Rng, d: Delivery, s: Swing, b: Batter): Contact {
     const a = outer * side * (b.fooled ? 166 + 11 * r() : 178 - (1 - thin) * 36 - r() * 6) * D;
     const go = pace * (0.55 + 0.3 * thin) * (shot.id === 'defend' && !b.fooled ? 0.7 : 1);
     const far = (d.bowler.spin ? 4 : 15) / go;
-    const up = b.fooled ? Math.atan((0.75 + 0.5 * r() - at.z + 5.1 * far * far) / (far * go)) : (r() * 16 - 5 + (loft ? 6 : 0)) * D;
+    const up = b.near ? -14 * D : b.fooled ? Math.atan((0.75 + 0.5 * r() - at.z + 5.1 * far * far) / (far * go)) : (r() * 16 - 5 + (loft ? 6 : 0)) * D;
     return { ...base, how: 'edge', gap, v: { x: Math.sin(a) * Math.cos(up) * go, y: Math.cos(a) * Math.cos(up) * go, z: Math.sin(up) * go } };
   }
 

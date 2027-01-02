@@ -1,5 +1,5 @@
 import { EARNED, lean, meet, past, stepAt, type Can, type Contact, type Out, type Pad, type Swing } from './batting.ts';
-import { BOWLERS, overstep, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Bowler, type Delivery } from './bowling.ts';
+import { BOWLERS, EFFORT, overstep, beyond, bowl, bowlAt, between3, gripOf, type Aim, type Ball, type Bowler, type Delivery, type Style } from './bowling.ts';
 import { SIDES, field, guard, illegal, menAt, planField, spotOf, type Fielder, type Play, type Side11, type Spot } from './field.ts';
 import { HZ, PITCHES, type Surface } from './flight.ts';
 import { ballsLeft, capOf, draw, limited, man, now, team, type Cricketer, type Match, type Outcome } from './match.ts';
@@ -8,8 +8,8 @@ import { LEVELS, SET, type Level, type Result } from './nets.ts';
 import { confidence } from './confidence.ts';
 import { bouncersLeft } from './laws.ts';
 import { askAgain, freshness, movedTo, noticed, timesUsed, tried, weakOf } from './notebook.ts';
-import { landed, trapOf, weakness, type Target, type Way } from './plans.ts';
-import { answer, fooledBy, readOf } from './robot.ts';
+import { helped, landed, strain, trapOf, weakness, type Target, type Way } from './plans.ts';
+import { answer, fooledBy, readOf, RUSHED } from './robot.ts';
 import { conditions, ringLimit, urgency } from './simulate.ts';
 import { boost, DRILL, skill } from './skills.ts';
 
@@ -120,6 +120,8 @@ function umpire(r: () => number, pad: Pad, out: boolean): Played['pad'] {
   return { ...pad, close, given: out !== wrong };
 }
 
+/** What each kind of bowler tries after being hit. */
+const CHANGES: Record<Style, Ball[]> = { fast: ['bouncer', 'slower', 'cutter', 'yorker'], swing: ['slower', 'bouncer', 'inswing', 'yorker'], offspin: ['arm', 'topspin'], legspin: ['googly', 'topspin'] };
 /** The computer's bowler runs in at you. */
 export function sendDown(m: Match, difficulty: Level): Delivery {
   const i = now(m)!;
@@ -137,7 +139,10 @@ export function sendDown(m: Match, difficulty: Level): Delivery {
   // Word gets round about how you've been getting out.
   const known = m.laws ? noticed(m.eyes?.[i.striker!]) : null;
   const again = known && draw(m) < 0.4 ? askAgain(known.tag, b, side) : null;
-  const only = again && (again !== 'bouncer' || short) ? again : !b.spin && level > 0.7 && draw(m) < (death ? 0.3 : c.reverse * 0.25) ? 'yorker' : !b.spin && death && level > 1 && draw(m) < 0.25 ? 'slower' : undefined;
+  // Hit them for four, and they think again.
+  const stung = m.laws && (i.over.at(-1)?.runs ?? 0) >= 4 && draw(m) < 0.45;
+  const change = stung ? CHANGES[b.id].filter((x) => x !== 'bouncer' || short) : [];
+  const only = change.length ? change[Math.floor(draw(m) * change.length)] : again && (again !== 'bouncer' || short) ? again : !b.spin && level > 0.7 && draw(m) < (death ? 0.3 : c.reverse * 0.25) ? 'yorker' : !b.spin && death && level > 1 && draw(m) < 0.25 ? 'slower' : undefined;
   let d = bowl(() => draw(m), b, level, surfaceOf(m), side, only);
   for (let k = 0; !short && d.ball === 'bouncer' && k < 9; k++) d = bowl(() => draw(m), b, level, surfaceOf(m), side, k > 5 ? 'stock' : undefined);
   return d;
@@ -151,6 +156,8 @@ function learnt(p: Cricketer, s: Swing): Swing {
   if (Math.abs(az) >= 168 && !canPlay(p)('scoop')) return { ...s, aim: -150 * p.hand };
   return s;
 }
+/** Batting a little harder than it first was, once it had been played for a while. */
+const CHALLENGE = 0.975;
 /** You bat. A null swing leaves it. */
 export function faceUp(m: Match, d: Delivery, s: Swing | null, difficulty: Level, men = menFor(m)): Played {
   const i = now(m)!;
@@ -160,7 +167,8 @@ export function faceUp(m: Match, d: Delivery, s: Swing | null, difficulty: Level
   const good = clamp((p.bat - 20) / 75, 0, 1.05);
   const kind = d.bowler.spin ? skill(p, 'spin') : d.pitch.y > 8.2 ? skill(p, 'short') : skill(p, 'gaps');
   const settled = settledOf(m);
-  const ease = edges(m).ease * help.ease * (0.92 + 0.2 * confidence(m, p.id).bat) * (0.74 + 0.3 * good) * (1 + (p.form ?? 0) * 0.05 + kind * 0.12 + (m.laws && limited(m) && ballsLeft(m) <= capOf(m) * 6 * 0.2 ? boost(p, 'finish') : 0));
+  const sure = confidence(m, p.id).bat;
+  const ease = edges(m).ease * help.ease * CHALLENGE * (0.92 + 0.2 * sure) * (s?.loft ? 0.8 + 0.24 * sure : 1) * (0.74 + 0.3 * good) * (1 + (p.form ?? 0) * 0.05 + kind * 0.12 + (m.laws && limited(m) && ballsLeft(m) <= capOf(m) * 6 * 0.2 ? boost(p, 'finish') : 0));
   const known = s && learnt(p, lean(s, d, p.hand, help.lean, canPlay(p)));
   const contact = known && meet(r, d, known.loft ? { ...known, force: known.force * (1 + skill(p, 'power') * 0.12) } : known, { side: p.hand, can: canPlay(p), strong: 1 + SET * settled, settled, ease, read: help.read * (0.93 + 0.08 * good) + 0.04 * kind });
   const b = finish(m, d, contact, !!s, p, difficulty, men, false, false);
@@ -178,6 +186,9 @@ export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], qui
   const who = bowlerFor(m, p);
   const e = edges(m);
   const sure = confidence(m, p.id).bowl;
+  // The surer you are, the more there is when you reach for it. It takes it out of you, though.
+  if (a.pace === 1) who.kmh = who.kmh.map((k) => k * (1 + 0.05 * sure)) as [number, number, number];
+  if (a.pace && m.laws) m.tired[p.id] = clamp((m.tired[p.id] ?? 0) + EFFORT[a.pace].tires * (who.spin ? 0.0045 : 0.0085), 0, 1);
   const ground = surfaceOf(m);
   if (who.spin) ground.grip *= rough(m, conditions(m).wear, a.x);
   const d = bowlAt(r, who, 1, ground, { ...a, fingers: beyond(gripOf(who, a.fingers), p.skills) ? null : a.fingers, error: a.error * (1 - neat * 0.35) * e.loose * (1.12 - 0.3 * sure) });
@@ -187,7 +198,7 @@ export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], qui
   const good = plan && !noBall && !i.free ? landed(plan, a, d, who, difficulty) : 0;
   const weak = weakIn(m, bat, who.spin);
   const fresh = m.laws && plan ? freshness(timesUsed(m.book, bat.id, plan.plan)) : 1;
-  const trap = plan && trapOf(plan, good, weak, who.spin, difficulty, level, sure, m.setup.kind === 'test' ? 0.75 : 1, fresh * (m.laws && plan ? 1 + boost(p, DRILL[plan.plan] ?? 'fool') : 1));
+  const trap = plan && trapOf(plan, good, weak, who.spin, difficulty, level, sure, m.setup.kind === 'test' ? 0.8 : 1, fresh * (m.laws && plan ? 1 + boost(p, DRILL[plan.plan] ?? 'fool') : 1), helped(plan, a.pace) * strain(m.squeeze?.[bat.id] ?? 0));
   const learnt = m.laws && plan?.last && good && tried(m, bat.id, who.spin, { id: plan.plan, way: plan.way }, weak);
   const settled = settledOf(m);
   const push = urgency(m);
@@ -196,9 +207,10 @@ export function runIn(m: Match, a: Aim, difficulty: Level, seen: Delivery[], qui
   const drawn = trap?.way === 'nick';
   const fooled = fooledBy(r, trap);
   // Drawn wider by a spinner, they sometimes miss it altogether, and they're out of their ground.
-  if (m.laws && who.spin && drawn && fooled.fooled && r() < 0.2) fooled.fooled = 0.12;
+  if (swing && fooled.near && trap!.way === 'skied') swing.step -= Math.round(RUSHED * HZ);
+  if (m.laws && who.spin && drawn && fooled.fooled && !fooled.near && r() < 0.2) fooled.fooled = 0.12;
   const contact = swing && meet(r, d, swing, { side: bat.hand, settled, ease: between3([0.7, 0.8, 0.94], level) * e.ease, read: readOf(d, level, seen) + (m.laws && who.spin ? 0.07 : 0), ...fooled });
-  const b: Played = { ...finish(m, d, contact, !!swing, bat, difficulty, men, noBall, true, drawn && !!fooled.fooled), landed: good, ...(learnt ? { learnt: weak } : {}), ...(high ? { high } : {}) };
+  const b: Played = { ...finish(m, d, contact, !!swing, bat, difficulty, men, noBall, true, drawn && !!fooled.fooled && !fooled.near), landed: good, ...(learnt ? { learnt: weak } : {}), ...(high ? { high } : {}) };
   // They push for one more than there is: sometimes the throw's wide, and sometimes it isn't.
   if (m.laws && b.play?.by && !b.play.caught && !b.out && !b.edge && b.runs < 3 && r() < 0.007 + 0.014 * Math.max(0, push)) {
     if (r() < 0.5 - boost(p, 'throw')) { b.runs++; b.play.back += Math.round(1.6 * HZ); }

@@ -172,7 +172,7 @@ test('a captain’s puzzle: move a fielder, bowl, and the skill grows', async ({
   await begin(page);
   await page.getByRole('tab', { name: 'Train' }).click();
   await page.getByRole('button', { name: /Captain’s puzzle/ }).click();
-  await page.getByText('Club', { exact: true }).click();
+  await page.getByRole('button', { name: 'Captain’s puzzle, Club' }).click();
   await expect(page.getByText('After a gold')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (let n = 1; n <= 3; n++) {
@@ -214,7 +214,9 @@ test('bowls in a match with a plan and a confidence meter, and can skip the rest
   await page.getByRole('button', { name: 'Take over' }).click();
   await expect(page.locator('.in-plan')).toContainText('Ball 1 of 3', { timeout: 40_000 });
   await expect(page.locator('.in-sure')).toContainText('Steady');
-  await page.getByRole('button', { name: 'Skip the rest of this over' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.screenshot({ path: 'test-results/look/skip.png' });
+  await page.getByRole('button', { name: 'This over' }).click();
   // The last over can end level, and then there's a super over to come.
   await expect(page.getByRole('dialog', { name: /Result|Between innings/ })).toContainText(/won|tied|super over/i, { timeout: 15_000 });
 });
@@ -245,7 +247,8 @@ test('a mini-game says what each round wants, and shows how to weigh a shot in t
   await begin(page);
   await page.getByRole('tab', { name: 'Train' }).click();
   await page.getByRole('button', { name: /^Hit the gaps/ }).first().click();
-  await page.getByText('Club', { exact: true }).first().click();
+  await page.screenshot({ path: 'test-results/look/drills.png' });
+  await page.getByRole('button', { name: 'Hit the gaps, Club' }).click();
   await expect(page.getByText('After a gold')).toBeVisible();
   await fitsCard(page);
   await page.getByRole('button', { name: 'Free practice' }).click();

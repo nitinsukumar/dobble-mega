@@ -9,11 +9,11 @@ const clamp = (n: number) => Math.max(0.05, Math.min(1, n));
 
 /** It drifts back to level: you have to keep earning it. */
 const settle = (n: number) => n - (n - LEVEL) * 0.07;
-interface Ball { runs: number; out?: unknown; extra?: string | null; landed?: number; contact?: { how: string; shot: { id: string } } | null }
+interface Ball { runs: number; out?: unknown; extra?: string | null; landed?: number; /** bowled at the change of pace the plan wanted */ varied?: boolean; contact?: { how: string; shot: { id: string } } | null }
 /** What the ball just bowled by you did for it. */
 export function afterBowling(c: Confidence, b: Ball) {
   const how = b.contact?.how;
-  const by = b.out ? 0.25 : b.extra ? -0.08 : b.runs >= 6 ? -0.14 : b.runs >= 4 ? -0.1 : (b.landed ? 0.04 : 0) + (how === 'miss' || how === 'edge' ? 0.06 : 0) + (b.runs ? -0.01 : 0.01);
+  const by = b.out ? 0.25 : b.extra ? -0.08 : b.runs >= 6 ? -0.14 : b.runs >= 4 ? -0.1 : (b.landed ? 0.04 : 0) + (b.landed && b.varied ? 0.03 : 0) + (how === 'miss' || how === 'edge' ? 0.06 : 0) + (b.runs ? -0.01 : 0.01);
   c.bowl = clamp(settle(c.bowl) + by);
 }
 /** And the ball you just faced. */

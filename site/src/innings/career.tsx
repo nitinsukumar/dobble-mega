@@ -6,12 +6,13 @@ import type { Level } from '../../../shared/innings/nets.ts';
 import type { Seat, Way } from '../../../shared/innings/seat.ts';
 import { WAYS } from '../../../shared/innings/seat.ts';
 import { playOut } from '../../../shared/innings/simulate.ts';
-import { GAMES, STANDARD } from '../../../shared/innings/training.ts';
+import { GAMES, STANDARD, TRIALS, type Trial } from '../../../shared/innings/training.ts';
 import type { Tag } from '../../../shared/innings/notebook.ts';
 import type { SeasonPack } from '../../../shared/innings/world.ts';
 import {
   BATTING, BOWLING, FIELDING, GOALS, STAGES, aTour, age, answer, bats, bowls, buildMatch, compOf, dateOf, finish, fit, freeDays, joinLeague, leading, legacy, money, nearly, netRate, nextFixture, openYear, ranking, scouted, suggest, pass, pick, rating, retire, skip, spirit, standings, standardOpen, sum, tiring, train, turnYear, unlocks,
   type Career, type Fixture, type Skill, type Totals, type Where,
+  bestMedal, medalsIn,
 } from '../../../shared/innings/career.ts';
 import { grads, haggle, life, settleUp } from '../../../shared/innings/wealth.ts';
 import { coachFor, JOBS } from '../../../shared/innings/people.ts';
@@ -34,7 +35,7 @@ type Tab = 'next' | 'train' | 'life' | 'diary' | 'record';
 export function CareerHub({ c, stage, onSave, onPlay, onLeave }: Props) {
   const [, draw] = useState(0);
   const [tab, setTab] = useState<Tab>('next');
-  const [session, setSession] = useState<{ skill: Skill; tier: Level; against?: Tag } | null>(null);
+  const [session, setSession] = useState<{ trial: Trial; tier: Level; against?: Tag } | null>(null);
   const [side, setSide] = useState<{ f: Fixture; ours: Candidate[]; theirs: Candidate[] } | null>(null);
   const top = useRef<HTMLDivElement>(null);
   /** Something changed: keep it, and show it. */
@@ -45,7 +46,7 @@ export function CareerHub({ c, stage, onSave, onPlay, onLeave }: Props) {
   if (c.report) return <After c={c} onGo={() => { c.report = null; kept(); }} />;
   if (c.planned !== c.year) return <NewYear c={c} onReady={() => kept(true)} onLeave={onLeave} />;
   if (c.offers.length) return <Auction c={c} onDone={() => kept(true)} onLeave={onLeave} />;
-  if (session) return <Training stage={stage} c={c} skill={session.skill} tier={session.tier} against={session.against} stop={noTraining(c)} onLeave={() => setSession(null)} onDone={(medal) => { const grew = train(c, session.skill, session.tier, medal); onSave(true); return grew; }} />;
+  if (session) return <Training stage={stage} c={c} trial={session.trial} tier={session.tier} against={session.against} stop={noTraining(c)} onLeave={() => setSession(null)} onDone={(medal) => { const grew = train(c, session.trial, session.tier, medal); onSave(true); return grew; }} />;
   const begin = (f: Fixture, ours: Candidate[], theirs: Candidate[], ids?: string[], quick = false) => {
     const { match, seat } = buildMatch(c, f, ours, theirs, ids && eleven(f.us, ours, ids, c.me.id));
     c.day = Math.max(c.day, f.day);
@@ -70,7 +71,7 @@ export function CareerHub({ c, stage, onSave, onPlay, onLeave }: Props) {
       </header>
       <div className="in-tabs in-tabs-n" role="tablist">{tabs.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
       {tab === 'next' && <Next c={c} kept={kept} onSide={(f, ours, theirs) => setSide({ f, ours, theirs })} onGo={begin} />}
-      {tab === 'train' && <Skills c={c} onPick={(skill, tier, against) => setSession({ skill, tier, against })} />}
+      {tab === 'train' && <Skills c={c} onPick={(trial, tier, against) => setSession({ trial, tier, against })} />}
       {tab === 'life' && <Life c={c} kept={kept} />}
       {tab === 'diary' && <Diary c={c} />}
       {tab === 'record' && <RecordBook c={c} kept={kept} />}
@@ -186,7 +187,7 @@ function PickSide({ c, f, ours, theirs, onBack, onGo }: { c: Career; f: Fixture;
 /** Why a session can't count just now, if it can't. */
 const noTraining = (c: Career) => (freeDays(c) < 1 ? 'There’s no time to train before your next match.' : c.body.tired > 0.85 ? 'You’re too tired to train. Rest first.' : c.body.sore ? 'You can’t train until you’re fit.' : null);
 const GROUPS: [string, Skill[]][] = [['Batting', BATTING], ['Bowling', BOWLING], ['Fielding and mind', FIELDING]];
-function Skills({ c, onPick }: { c: Career; onPick: (s: Skill, tier: Level, against?: Tag) => void }) {
+function Skills({ c, onPick }: { c: Career; onPick: (t: Trial, tier: Level, against?: Tag) => void }) {
   const [open, setOpen] = useState<Skill | null>(null);
   const free = freeDays(c);
   const r = rating(c);
@@ -198,8 +199,8 @@ function Skills({ c, onPick }: { c: Career; onPick: (s: Skill, tier: Level, agai
       <p className="in-lede">{stop ? `${stop} Free practice is always open.` : `${count(free, 'free day')} before your next match. Each session takes one.`}</p>
       {best && (
         <section className="in-asked">
-          <h2>{GAMES[best.skill].name}</h2><p>{best.why}</p>
-          <button type="button" className="in-go" onClick={() => onPick(best.skill, best.tier, best.against)}>Work on this</button>
+          <h2>{GAMES[best.trial].name}</h2><p>{best.why}</p>
+          <button type="button" className="in-go" onClick={() => onPick(best.trial, best.tier, best.against)}>Work on this</button>
         </section>
       )}
       <dl className="in-ratings"><div><dt>Batting</dt><dd>{r.bat}</dd></div>{c.me.bowls && <div><dt>Bowling</dt><dd>{r.bowl}</dd></div>}</dl>
@@ -209,17 +210,23 @@ function Skills({ c, onPick }: { c: Career; onPick: (s: Skill, tier: Level, agai
           <ul className="in-skills">
             {list.map((s) => {
               const x = c.skills[s];
+              const shut = [1, 2].find((t) => !standardOpen(c, s, t));
               return (
                 <li key={s}>
                   <button type="button" aria-expanded={open === s} onClick={() => setOpen(open === s ? null : s)}>
                     <span><strong>{GAMES[s].name}</strong><small>{GAMES[s].teaches}</small></span><b>{Math.round(x.at * 100)}</b><Bar n={x.at} />
                   </button>
                   {open === s && (
-                    <div className="in-tiers">
-                      {([0, 1, 2] as Level[]).map((t) => {
-                        const ok = standardOpen(c, s, t);
-                        return <button key={t} type="button" className="in-second" disabled={!ok} onClick={() => onPick(s, t)}><Medal n={x.medals[t]!} /><span>{STANDARD[t]}</span><small>{ok ? '' : x.medals[t - 1]! < 2 ? `Win silver at ${STANDARD[t - 1]} first` : `Needs better nets, or a ${JOBS[coachFor(s)].name.toLowerCase()}`}</small></button>;
-                      })}
+                    <div className="in-trials">
+                      {TRIALS(s).map((d) => (
+                        <div key={d}>
+                          <strong>{GAMES[d].name}</strong>{d !== s && <p>{GAMES[d].teaches}</p>}
+                          <div className="in-tiers">
+                            {([0, 1, 2] as Level[]).map((t) => <button key={t} type="button" className="in-second" disabled={!standardOpen(c, s, t)} aria-label={`${GAMES[d].name}, ${STANDARD[t]}`} onClick={() => onPick(d, t)}><Medal n={medalsIn(c, d)[t]!} /><span>{STANDARD[t]}</span></button>)}
+                          </div>
+                        </div>
+                      ))}
+                      {shut !== undefined && <p>{bestMedal(c, s, shut - 1) < 2 ? `Win silver in any of these at ${STANDARD[shut - 1]} to open ${STANDARD[shut]}.` : `${STANDARD[shut]} needs better nets, or a ${JOBS[coachFor(s)].name.toLowerCase()}.`}</p>}
                     </div>
                   )}
                 </li>

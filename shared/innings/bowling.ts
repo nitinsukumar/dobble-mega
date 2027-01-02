@@ -170,7 +170,14 @@ export interface Aim {
   error: number;
   /** how forgiving the timing is, when bowling to a plan: 0 is the most */
   steady?: 0 | 1 | 2;
+  /** pace taken off, the usual, or everything you've got */
+  pace?: Pace;
 }
+export type Pace = -1 | 0 | 1;
+/** What changing your pace does: how fast it goes for a quick and for a spinner, how much a bad moment to let go costs, and how much more tiring it is. */
+export const EFFORT: Record<Pace, { name: string; pace: number; spin: number; room: number; tires: number }> = {
+  [-1]: { name: 'Pace off', pace: 0.86, spin: 0.9, room: 0.9, tires: -0.1 }, 0: { name: 'Normal', pace: 1, spin: 1, room: 1, tires: 0 }, 1: { name: 'Extra pace', pace: 1.04, spin: 1.1, room: 1.35, tires: 0.7 },
+};
 /** Seconds either side of perfect that still land on the mark, and the metres each second beyond that costs. */
 const STEADY = [{ free: 0.25, slope: 8 }, { free: 0.035, slope: 10 }, { free: 0.02, slope: 12 }] as const;
 /** Let go later than this and the front foot is over the line. */
@@ -182,12 +189,13 @@ export const REACH = { x: 1.1, short: 12, full: 0.5 };
 /** A ball bowled by hand. Letting go early sends it full, late drags it short, and either sprays it. */
 export function bowlAt(r: Rng, bowler: Bowler, level: number, surface: Surface, a: Aim): Delivery {
   const arm = bowler.arm ?? 1;
+  const effort = EFFORT[a.pace ?? 0];
   const ball = gripOf(bowler, a.fingers);
   const b = BALLS[ball];
   const help = a.steady === undefined ? null : STEADY[a.steady];
   const most = help ? help.free + 0.2 : 0.25;
   const off = Math.max(-most, Math.min(most, a.error));
-  const missed = Math.max(0, Math.abs(off) - (help?.free ?? 0.02));
+  const missed = Math.max(0, Math.abs(off) - (help?.free ?? 0.02)) * effort.room;
   const loose = 0.05 + missed * 2.6;
   const long = help ? Math.sign(off) * missed * help.slope : Math.abs(off) > 0.02 ? off * 13 : 0;
   const to = {
@@ -205,5 +213,5 @@ export function bowlAt(r: Rng, bowler: Bowler, level: number, surface: Surface, 
   move.turn *= work;
   if (flight) move.dip += 1.2;
   if (ball === 'stock') move.turn *= r() < 0.5 ? -1 : 1;
-  return send(r, bowler, ball, to, between3(bowler.kmh, level) * b.pace * crisp * (flight ? 0.88 : 1), move, surface);
+  return send(r, bowler, ball, to, between3(bowler.kmh, level) * b.pace * crisp * (flight ? 0.88 : 1) * (bowler.spin ? effort.spin : effort.pace), move, surface);
 }

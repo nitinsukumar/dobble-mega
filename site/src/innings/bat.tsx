@@ -41,6 +41,8 @@ export interface Facing {
   now?(): string;
   /** somewhere to hit it, for the little map */
   gate?(): { x: number; y: number; r: number } | null;
+  /** lets some of the match go by */
+  skip?(): void;
   /** a decision that can be sent upstairs */
   query?(r: Result): Query | null;
   score(): { big: ReactNode; small: ReactNode; about: string; last: { runs: number; out: boolean }[]; under?: ReactNode };
@@ -83,6 +85,14 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
   const used = useRef(false);
   const holding = useRef(0);
   const stop = useRef(false);
+  /** asked to skip with a ball still to be dealt with */
+  const [leaving, setLeaving] = useState(false);
+  const off = useRef(false);
+  const skip = () => {
+    if (g.phase === 'wait' || g.phase === 'run') return on.skip!();
+    off.current = true;
+    setLeaving(true);
+  };
   stop.current = paused || !!query;
   const done = useCallbackRef(onDone);
 
@@ -207,6 +217,11 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
             } else tell(r, line);
           }
           if (g.told && !g.asking && g.t > g.end) {
+            if (off.current) {
+              cancelAnimationFrame(raf);
+              on.skip!();
+              return;
+            }
             if (!on.more()) {
               cancelAnimationFrame(raf);
               done.current();
@@ -339,7 +354,10 @@ export function Bat({ view, on, finish, onDone, onFinish, extra }: { view: View;
         <>
           <div className="in-touch" ref={touch} onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} />
           <header className="in-hud">
-            <button type="button" className="in-quit" onClick={() => setPaused(true)}>Pause</button>
+            <div className="in-leave">
+              <button type="button" className="in-quit" onClick={() => setPaused(true)}>Pause</button>
+              {on.skip && <button type="button" className="in-quit" disabled={leaving} onClick={skip}>Skip</button>}
+            </div>
             <p className="in-score" aria-live="polite">
               <strong>{score.big}</strong>
               <span>{score.small}</span>

@@ -19,4 +19,4 @@ export const DOES: Record<string, { what: string; most: number }> = {
 export const skill = (p: Pick<Cricketer, 'skills'> | null | undefined, name: string) => p?.skills?.[name] ?? 0;
 export const boost = (p: Pick<Cricketer, 'skills'> | null | undefined, name: string) => DOES[name]!.most * skill(p, name);
 /** Which drill makes each plan work better. */
-export const DRILL: Record<string, string> = { nick: 'swing', back: 'swing', wider: 'swing', full: 'yorker', pace: 'fool', toss: 'fool', wrong: 'fool', jump: 'fool' };
+export const DRILL: Record<string, string> = { nick: 'swing', back: 'swing', wider: 'swing', full: 'yorker', pace: 'fool', toss: 'fool', wrong: 'fool', jump: 'fool', hook: 'length', hold: 'swing', quick: 'fool', drop: 'length' };

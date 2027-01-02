@@ -264,3 +264,9 @@ body.innings { margin: 0; background: #12331f; color: #fff; font-family: 'Figtre
 .in-power button[aria-checked='true'] { background: #fff; color: #17331f; } .in-power button:last-child[aria-checked='true'] { background: #ffb768; }
 .in-power button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 2px; }
 @media (orientation: landscape) and (max-height: 500px) { .in-power { justify-self: end; width: 230px; margin-bottom: -40px; } .in-power + .in-line { margin-right: 246px; } }
+.in-leave { display: grid; justify-items: start; } .in-leave .in-quit + .in-quit { margin-top: -6px; } .in-quit:disabled { opacity: 0.5; }
+.in-pace { width: min(330px, 100%); } .in-pace button:disabled { cursor: default; }
+.in-far { display: grid; gap: 10px; }
+.in-trials { display: grid; gap: 14px; padding: 2px 0 16px; } .in-trials > div { display: grid; gap: 7px; } .in-trials strong { font-size: 17px; } .in-trials p { margin: 0; font-size: 15px; line-height: 1.35; color: #cfe3d4; }
+.in-trials .in-tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; } .in-trials .in-tiers button { grid-template-columns: 1fr; justify-items: center; gap: 4px; min-height: 60px; padding: 7px 2px; font-size: 13px; text-align: center; }
+@media (orientation: landscape) and (max-height: 500px) { .in-stage > .in-strip .in-tips span + span { display: none; } .in-leave { display: flex; } .in-leave .in-quit + .in-quit { margin-top: 0; } .in-pace { order: 7; width: 280px; margin-bottom: 0; } }

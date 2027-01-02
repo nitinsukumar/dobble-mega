@@ -1,3 +1,4 @@
+import { LEVEL } from './confidence.ts';
 import { edges } from './factors.ts';
 import type { PitchName } from './flight.ts';
 import { outside } from './laws.ts';
@@ -164,14 +165,29 @@ function shares(m: Match, spin: boolean): number[] {
   const all = w.reduce((s, x) => s + x, 0);
   return w.map((x) => x / all);
 }
-/** One ball without anyone watching. */
-export function simulate(m: Match, push?: number): Outcome {
+/** What the one you play as brings to a ball you didn't play: the skills you've trained, how sure of yourself you are, and the pressure you've built. */
+function yourself(m: Match, o: Odds) {
+  const i = now(m)!;
+  const you = m.setup.star;
+  if (!m.laws || !you || (i.striker !== you && i.bowler !== you)) return;
+  const bat = i.striker === you;
+  const s = man(m, you)?.skills;
+  const mean = (list: string[]) => (s ? list.reduce((n, k) => n + (s[k] ?? 0), 0) / list.length : 0);
+  const sure = (m.sure?.[you]?.[bat ? 'bat' : 'bowl'] ?? LEVEL) - LEVEL;
+  if (bat) { o.wicket *= 1 - 0.15 * mean(['gaps', 'short', 'spin']) - 0.3 * sure; o.runs *= 1 + 0.12 * mean(['power', 'finish', 'running']) + 0.15 * sure; }
+  else { o.wicket *= 1 + 0.15 * mean(['swing', 'yorker', 'fool']) + 0.4 * sure + 0.25 * (m.squeeze?.[i.striker!] ?? 0); o.runs *= 1 - 0.08 * mean(['length']) - 0.12 * sure; }
+}
+/** One ball without anyone watching. `bowlHard` is how much your side is going for wickets, -1 to 1. */
+export function simulate(m: Match, push?: number, bowlHard = 0): Outcome {
   const i = now(m)!;
   const { kind } = m.setup;
   const o = odds(m, push);
   const tilt = edges(m).ease - 1;
   o.wicket *= 1 - tilt * 2.2;
   o.runs *= 1 + tilt * 1.2;
+  yourself(m, o);
+  o.wicket *= 1 + 0.22 * bowlHard;
+  o.runs *= 1 + 0.18 * bowlHard;
   const r = () => draw(m);
   if (r() < o.wide) return { runs: 0, extra: 'wide', extras: r() < 0.06 ? 4 : 0 };
   const noBall = r() < (kind === 'test' ? 0.006 : 0.003);

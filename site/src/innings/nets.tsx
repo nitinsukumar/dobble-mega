@@ -10,7 +10,7 @@ import { count as record, deliverTo, facingId, weakIn, newSpell, overs, type Spe
 import { count, How, Pick, Radar, type Line } from './bits.tsx';
 import { CHASE, DEFEND } from '../../../shared/innings/targets.ts';
 import { Bat, BAT_HOW, usualPower, type Facing } from './bat.tsx';
-import { Bowl, BOWL_HOW, plansOf, type Attack } from './bowl.tsx';
+import { usualPace, Bowl, BOWL_HOW, plansOf, type Attack } from './bowl.tsx';
 import { Drill, DRILL_HOW, GOES } from './drills.tsx';
 import { FACES, type FaceId, type Kit } from './people.ts';
 import { unlock } from './sound.ts';
@@ -73,7 +73,7 @@ function attack(spell: Spell, defend: boolean, you: string, lines: Line[]): Atta
   const target = DEFEND.runs[style][level];
   const plans = plansOf(newWork(), BOWLERS[style], spell.setup.side, { who: () => facingId(spell), weak: () => weakIn(spell) });
   return {
-    level, bowler: BOWLERS[style], side: spell.setup.side, men: () => spell.men, plans, deliver: (a) => deliverTo(spell, a, plans.target()),
+    level, bowler: BOWLERS[style], side: spell.setup.side, men: () => spell.men, plans, pace: true, deliver: (a) => deliverTo(spell, a, plans.target()),
     book: (b, line) => { record(spell, b); if (line) lines.push(line); },
     more: () => !defend || !(spell.balls >= DEFEND.balls || spell.wickets >= DEFEND.wickets || spell.runs >= target),
     hint: () => ['Hold, then let go as the ring closes.', 'Two balls to set them up, then the wicket ball.', `${plans.weak()!.say}.`, 'Hold to bowl the next one.', 'Hold to bowl the next one.'][spell.balls + spell.extras] ?? '',
@@ -132,6 +132,7 @@ export function Nets({ stage, onLeave }: { stage: () => Promise<View>; onLeave: 
       await view.current.cast(look, nets.men);
       const lines: Line[] = [];
       usualPower();
+      usualPace();
       game.current = { nets, mode, lines, on: facing(nets, mode, p.calls, lines) };
       setScreen('play');
     } catch (e) {

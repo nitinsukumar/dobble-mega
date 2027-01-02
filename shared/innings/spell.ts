@@ -4,13 +4,13 @@ import { BOWLERS, overstep, bowlAt, type Aim, type Delivery, type Rng, type Styl
 import { SIDES, field, setField, type Fielder, type FieldName } from './field.ts';
 import { HZ, PITCHES, type PitchName } from './flight.ts';
 import type { Level, Result } from './nets.ts';
-import { landed, trapOf, weakness, type Target, type Way } from './plans.ts';
-import { answer, fooledBy, readOf } from './robot.ts';
+import { helped, landed, squeeze, strain, trapOf, weakness, type Target, type Way } from './plans.ts';
+import { answer, fooledBy, readOf, RUSHED } from './robot.ts';
 
 /** How forgiving timing is for the computer's batters, by level. */
 const EASE = [0.74, 0.8, 0.92] as const;
 
-export interface SpellSetup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; mood: number; seed: number; /** how they all tend to get out, when that's what you've come to practise */ weak?: Way }
+export interface SpellSetup { style: Style; level: Level; pitch: PitchName; field: FieldName; side: Side; mood: number; seed: number; /** which arm, if not the usual */ arm?: 1 | -1; /** how they all tend to get out, when that's what you've come to practise */ weak?: Way }
 export type Extra = 'wide' | 'no-ball' | null;
 export interface Bowled extends Result { extra: Extra; /** how well it carried out the plan, 0 to 1 */ landed?: number }
 export interface Spell {
@@ -26,11 +26,13 @@ export interface Spell {
   settled: number;
   /** dot balls in a row */
   quiet: number;
+  /** how much pressure whoever's in is under, 0 to 1 */
+  pressure: number;
   seen: Delivery[];
   log: { runs: number; out: boolean; extra: Extra }[];
 }
 export const newSpell = (setup: SpellSetup): Spell => ({
-  setup, random: rng(setup.seed), men: setField(setup.field, setup.side, BOWLERS[setup.style].spin), balls: 0, runs: 0, wickets: 0, extras: 0, dots: 0, settled: 0, quiet: 0, seen: [], log: [],
+  setup, random: rng(setup.seed), men: setField(setup.field, setup.side, BOWLERS[setup.style].spin), balls: 0, runs: 0, wickets: 0, extras: 0, dots: 0, settled: 0, quiet: 0, pressure: 0, seen: [], log: [],
 });
 
 /** Who's batting, in the nets: a new face after each wicket. */
@@ -39,12 +41,15 @@ export const weakIn = (s: Spell): Way => s.setup.weak ?? weakness(facingId(s), B
 /** Bowls one and has the batter play it. Nothing is counted until `count`. */
 export function deliverTo(s: Spell, a: Aim, plan: Target | null = null): Bowled {
   const { style, level, pitch, side, mood } = s.setup;
-  const d = bowlAt(s.random, BOWLERS[style], level, PITCHES[pitch], a);
+  const who = { ...BOWLERS[style], ...(s.setup.arm ? { arm: s.setup.arm } : {}) };
+  const d = bowlAt(s.random, who, level, PITCHES[pitch], a);
   const noBall = a.error > overstep(a.steady);
-  const good = plan && !noBall ? landed(plan, a, d, BOWLERS[style], level) : 0;
-  const trap = plan && trapOf(plan, good, weakIn(s), BOWLERS[style].spin, level, level);
+  const good = plan && !noBall ? landed(plan, a, d, who, level) : 0;
+  const trap = plan && trapOf(plan, good, weakIn(s), BOWLERS[style].spin, level, level, 0.4, 1, 1, helped(plan, a.pace) * strain(s.pressure));
   const swing = answer(s.random, d, { side, level, mood: noBall ? 1 : mood, settled: s.settled, pressure: Math.min(1, s.quiet / 6), seen: s.seen, trap });
-  const contact = swing && meet(s.random, d, swing, { side, settled: s.settled, ease: EASE[level], read: readOf(d, level, s.seen), ...fooledBy(s.random, trap) });
+  const fooled = fooledBy(s.random, trap);
+  if (swing && fooled.near && trap!.way === 'skied') swing.step -= Math.round(RUSHED * HZ);
+  const contact = swing && meet(s.random, d, swing, { side, settled: s.settled, ease: EASE[level], read: readOf(d, level, s.seen), ...fooled });
   s.seen.push(d);
   if (s.seen.length > 6) s.seen.shift();
   if (contact?.v) {
@@ -75,6 +80,7 @@ export function takeOrDrop(b: Bowled, held: boolean): Bowled {
 
 export function count(s: Spell, b: Bowled): Bowled {
   const extra = b.extra ? 1 : 0;
+  s.pressure = squeeze(s.pressure, b);
   s.extras += extra;
   s.runs += b.runs + extra;
   if (b.extra === null) s.balls++;

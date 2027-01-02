@@ -5,6 +5,7 @@ import type { PitchName } from './flight.ts';
 import { BALLS, GRIPS, LEARNT } from './bowling.ts';
 import { EARNED, shotOf, type ShotId } from './batting.ts';
 import type { Level } from './nets.ts';
+import { GAMES, TRIALS, type Trial } from './trials.ts';
 import { LEVEL } from './confidence.ts';
 import { SEAT, type Seat, type Way } from './seat.ts';
 import { lawsFor } from './laws.ts';
@@ -19,7 +20,7 @@ export type Skill = 'gaps' | 'short' | 'spin' | 'power' | 'finish' | 'yorker' | 
 export const BATTING: Skill[] = ['gaps', 'short', 'spin', 'power', 'finish'];
 export const BOWLING: Skill[] = ['length', 'swing', 'yorker', 'fool'];
 export const FIELDING: Skill[] = ['slip', 'throw', 'running', 'captain'];
-export interface Learnt { /** 0 to 1 */ at: number; /** best medal at each standard: 0 none, 3 gold */ medals: number[]; /** when it was last worked on, in days since 2000 */ last: number }
+export interface Learnt { /** 0 to 1 */ at: number; /** best medal at each standard: 0 none, 3 gold */ medals: number[]; /** the same for the skill's other drills, once you've won one */ more?: Partial<Record<Trial, number[]>>; /** when it was last worked on, in days since 2000 */ last: number }
 export type Where = 'club' | 'league' | 'a' | 'country';
 export interface Me {
   id: string; name: string; country: Nation; born: number; hand: 'L' | 'R'; arm: 'L' | 'R'; bowls: Bowls | null; role: Role; face: string; number: string;
@@ -820,30 +821,45 @@ export function treat(c: Career): boolean {
 
 // ---------- training ----------
 
-/** How far a standard can take a skill. Beyond it, you need better nets, a better coach, or both. */
+/** How far a standard can take a skill. Beyond it, you need better nets, a better coach, or a new medal. */
 export const LIMITS = [0.4, 0.72, 1] as const;
-export const standardOpen = (c: Career, skill: Skill, tier: number) => tier === 0 || (c.skills[skill].medals[tier - 1]! >= 2 && (tier === 1 ? c.base.nets + grade(c, coachFor(skill)) >= 1 : c.base.nets + c.base.machine + grade(c, coachFor(skill)) >= 4));
+/** Your medals in one drill. A skill's first drill keeps them where they always were. */
+export const medalsIn = (c: Career, t: Trial): readonly number[] => { const x = c.skills[GAMES[t].skill]; return t === GAMES[t].skill ? x.medals : x.more?.[t] ?? [0, 0, 0]; };
+/** The best you've done at a standard in any of a skill's drills: that's what opens the next. */
+export const bestMedal = (c: Career, skill: Skill, tier: number) => Math.max(...TRIALS(skill).map((t) => medalsIn(c, t)[tier]!));
+export const standardOpen = (c: Career, skill: Skill, tier: number) => tier === 0 || (bestMedal(c, skill, tier - 1) >= 2 && (tier === 1 ? c.base.nets + grade(c, coachFor(skill)) >= 1 : c.base.nets + c.base.machine + grade(c, coachFor(skill)) >= 4));
 export const TIRING = 0.07;
 /** How much a session on this takes out of you. */
 export const tiring = (c: Career, skill: Skill) => TIRING * (1 - help(c, 'fitness') * 0.1) * (who(c, coachFor(skill))?.trait === 'hard' ? 1.3 : 1);
 /** What your coach adds to a session with this medal. */
 const taught = (c: Career, skill: Skill, medal: number) => { const p = who(c, coachFor(skill)); return 1 + help(c, coachFor(skill)) * 0.12 + (p?.trait === 'hard' ? 0.1 : p?.trait === 'patient' && medal < 2 ? 0.35 : 0); };
-/** A session's over: medal 0 to 3 at a standard 0 to 2. Returns how much the skill grew. */
-export function train(c: Career, skill: Skill, tier: number, medal: number): number {
-  const x = c.skills[skill];
-  const first = medal > x.medals[tier]!;
+/** What each step up in medals teaches, even past what the standard can usually give. */
+const STEP = 0.012;
+const gain = (c: Career, t: Trial, tier: number, medal: number): number => {
+  const x = c.skills[GAMES[t].skill];
   const room = Math.max(0, LIMITS[tier]! - x.at);
-  const grow = Math.min(room, room * [0.06, 0.13, 0.19, 0.27][medal]! * taught(c, skill, medal) + (first ? 0.012 * medal : 0));
+  return Math.min(1 - x.at, Math.min(room, room * [0.06, 0.13, 0.19, 0.27][medal]! * taught(c, GAMES[t].skill, medal)) + STEP * Math.max(0, medal - medalsIn(c, t)[tier]!));
+};
+/** A session's over: medal 0 to 3 at a standard 0 to 2. Returns how much the skill grew. */
+export function train(c: Career, t: Trial, tier: number, medal: number): number {
+  const skill = GAMES[t].skill;
+  const x = c.skills[skill];
+  const grow = gain(c, t, tier, medal);
   x.at += grow;
   x.last = dayNo(c);
-  if (first) x.medals[tier] = medal;
+  if (medal > medalsIn(c, t)[tier]!) {
+    const m = [...medalsIn(c, t)];
+    m[tier] = medal;
+    if (t === skill) x.medals = m;
+    else x.more = { ...x.more, [t]: m };
+  }
   const load = tiring(c, skill);
   pass(c, 1, 0);
   c.body.tired = clamp(c.body.tired + load, 0, 1);
   return grow;
 }
 /** What a session could do for a skill: at best, with a gold. */
-export const couldGrow = (c: Career, skill: Skill, tier: number): number => { const x = c.skills[skill]; const room = Math.max(0, LIMITS[tier]! - x.at); return Math.min(room, room * 0.27 * taught(c, skill, 3) + (x.medals[tier]! < 3 ? 0.036 : 0)); };
+export const couldGrow = (c: Career, t: Trial, tier: number): number => gain(c, t, tier, 3);
 /** The drill for each way of getting out. */
 export const CURE: Record<Tag, Skill> = { short: 'short', yorker: 'finish', slower: 'finish', away: 'gaps', in: 'gaps', googly: 'spin', turn: 'spin' };
 /** How you've been getting out lately, most often first. */
@@ -854,19 +870,19 @@ export function trouble(c: Career): { tag: Tag; times: number; skill: Skill }[] 
 }
 const CRAFT: Record<Bowls, Skill> = { fast: 'yorker', medium: 'swing', offspin: 'length', orthodox: 'length', legspin: 'fool', wrist: 'fool' };
 /** The one drill that would do most for you now, and why. */
-export function suggest(c: Career): { skill: Skill; tier: Level; why: string; against?: Tag } | null {
+export function suggest(c: Career): { skill: Skill; trial: Trial; tier: Level; why: string; against?: Tag } | null {
   const top = (s: Skill): Level => (standardOpen(c, s, 2) ? 2 : standardOpen(c, s, 1) ? 1 : 0);
   const seen = noticed(c.eye);
-  if (seen && bats(c)) { const s = CURE[seen.tag]; if (couldGrow(c, s, top(s)) > 0.004) return { skill: s, tier: top(s), against: seen.tag, why: `You’ve been out to ${TAG_SAYS[seen.tag]} ${seen.times} times lately, and bowlers have noticed.` }; }
+  if (seen && bats(c)) { const s = CURE[seen.tag]; if (couldGrow(c, s, top(s)) > 0.004) return { skill: s, trial: s, tier: top(s), against: seen.tag, why: `You’ve been out to ${TAG_SAYS[seen.tag]} ${seen.times} times lately, and bowlers have noticed.` }; }
   const next = nextFixture(c);
   const worth = (s: Skill): number => (BATTING.includes(s) ? (bats(c) ? 1 : 0.35) * (s === 'power' && next?.format === 'test' ? 0.4 : 1) * (s === 'spin' && next?.pitch === 'turning' ? 1.5 : 1) * (s === 'short' && next?.pitch === 'lively' ? 1.5 : 1)
     : BOWLING.includes(s) ? (bowls(c) ? 1.1 : 0) * (c.me.bowls && CRAFT[c.me.bowls] === s ? 1.25 : 1) : s === 'captain' ? (c.leads.club || c.leads.country || c.leads.league ? 0.7 : 0) : 0.3);
-  const list = [...BATTING, ...BOWLING, ...FIELDING].map((s) => ({ s, tier: top(s), n: worth(s) * couldGrow(c, s, top(s)) })).sort((a, b) => b.n - a.n);
+  const list = [...BATTING, ...BOWLING, ...FIELDING].flatMap((s) => TRIALS(s).map((trial) => ({ s, trial, tier: top(s), n: worth(s) * couldGrow(c, trial, top(s)) }))).sort((a, b) => b.n - a.n);
   const best = list[0]!;
   if (best.n <= 0.002) return null;
   const why = next && best.s === 'spin' && next.pitch === 'turning' ? 'Your next match is on a dusty pitch, so expect spin.' : next && best.s === 'short' && next.pitch === 'lively' ? 'Your next match is on a green pitch, so expect it short.'
     : unlocks(c).some((u) => !u.got && u.skill === best.s) ? `It gets you nearer to a new ${BATTING.includes(best.s) ? 'shot' : 'ball'}, and there’s plenty to gain.` : 'It’s where a session gains you most.';
-  return { skill: best.s, tier: best.tier, why };
+  return { skill: best.s, trial: best.trial, tier: best.tier, why };
 }
 /** The shots and deliveries that have to be earned, for you. */
 export function unlocks(c: Career): { skill: Skill; at: number; what: string; got: boolean }[] {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Candidate } from './eleven.ts';
 import type { Format, Role } from './library.ts';
-import { answer, auction, buildMatch, candidate, finish, freeDays, build, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, netRate, settle, standings, suggest, trouble, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
+import { answer, auction, buildMatch, candidate, couldGrow, medalsIn, finish, freeDays, build, joinLeague, justThis, newCareer, nextFixture, openYear, pass, pick, player, ranking, rating, skip, standardOpen, standing, sum, train, treat, netRate, settle, standings, suggest, trouble, turnYear, unlocks, type Career, type Me, type Want } from './career.ts';
 import { playOut } from './simulate.ts';
 import type { SeasonPack, Side } from './world.ts';
 
@@ -276,4 +276,17 @@ test('the drill suggested is the one for what’s getting you out, and otherwise
   const b = make({ me: me({ role: 'bowler', bowls: 'fast', nat: { bat: 12, bowl: 46 } }) });
   openYear(b, pack(2008));
   assert.equal(suggest(b)!.skill, 'yorker');
+});
+test('a skill’s other drills have medals of their own, teach something past the usual limit, and can open the next standard', () => {
+  const c = make();
+  c.skills.gaps.at = 0.6;
+  assert.equal(train(c, 'gaps', 0, 0), 0, 'nothing more at club standard without a medal');
+  const grew = train(c, 'tick', 0, 2);
+  assert.ok(grew > 0.02 && grew < 0.03, `${grew}`);
+  assert.deepEqual([medalsIn(c, 'tick')[0], medalsIn(c, 'gaps')[0], medalsIn(c, 'soft')[0]], [2, 0, 0]);
+  assert.equal(train(c, 'tick', 0, 2), 0, 'the same medal twice teaches nothing new');
+  c.base.nets = 1;
+  assert.equal(standardOpen(c, 'gaps', 1), true);
+  assert.ok(Math.abs(couldGrow(c, 'tick', 0) - 0.012) < 1e-9);
+  assert.deepEqual(JSON.parse(JSON.stringify(c)).skills.gaps.more, { tick: [2, 0, 0] });
 });

@@ -1,3 +1,5 @@
+import { LEVEL } from './confidence.ts';
+import type { Dare } from './dares.ts';
 import type { Side } from './batting.ts';
 import type { Style } from './bowling.ts';
 import type { Confidence } from './confidence.ts';
@@ -106,6 +108,10 @@ export interface Match {
   tired: Record<string, number>;
   /** how confident the players you've played as are; matches saved before this have none */
   sure?: Record<string, Confidence>;
+  /** how much pressure you've put each batter under, 0 to 1 */
+  squeeze?: Record<string, number>;
+  /** something to aim for this over */
+  dare?: Dare | null;
   reviews: [number, number];
   news: string[];
   done: Result | null;
@@ -344,6 +350,9 @@ export function record(m: Match, o: Outcome): Mark {
     line.how = out;
     line.out = describeOut(m, out, bowler!, o.fielder ?? null);
     i.wickets++;
+    // However they got out, they start again next time.
+    if (m.squeeze) delete m.squeeze[gone];
+    if (m.sure?.[gone]) m.sure[gone]!.bat = LEVEL;
     if (credit.has(out)) bowl.wickets++;
     i.falls.push({ runs: i.runs, balls: i.balls, id: gone });
     i.stand = { runs: 0, balls: 0 };
@@ -491,6 +500,7 @@ function another(m: Match) {
   x.toss = { won: first, chose: 'bat' };
   for (const id in x.tired) x.tired[id] = Math.max(0, (m.tired[id] ?? 0) - 0.2);
   if (m.sure) x.sure = m.sure;
+  if (m.squeeze) x.squeeze = m.squeeze;
   if (m.book) x.book = m.book;
   if (m.eyes) x.eyes = m.eyes;
   x.news.push(m.extra?.length ? 'Still level. There’ll be another super over.' : 'Scores level. It goes to a super over: one over each, and two wickets.');
